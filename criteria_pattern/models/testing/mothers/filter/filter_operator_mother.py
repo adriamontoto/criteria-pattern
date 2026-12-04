@@ -65,6 +65,8 @@ class FilterOperatorMother(BaseMother[FilterOperator]):
                     Operator.NOT_BETWEEN,
                     Operator.IN,
                     Operator.NOT_IN,
+                    Operator.OVERLAPS,
+                    Operator.NOT_OVERLAPS,
                 )
             )
         )

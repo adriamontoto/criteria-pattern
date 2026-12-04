@@ -3,6 +3,8 @@ MySQL SQL converter for Criteria objects.
 """
 
 from collections.abc import Iterator, Mapping, Sequence
+from json import dumps
+from math import isfinite
 from typing import Any, assert_never
 
 from criteria_pattern import Criteria, Direction, Operator
@@ -116,12 +118,18 @@ class CriteriaToMysqlConverter:
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
 
         Raises:
-            IntegrityError: Limit exceeded (`max_criteria_depth`, `max_in_values`, `max_operator_allowlist`).
+            IntegrityError: If criteria nesting exceeds `max_criteria_depth`.
+            IntegrityError: If a list exceeds `max_in_values`.
+            IntegrityError: If the operator allowlist exceeds `max_operator_allowlist`.
+            IntegrityError: If overlap values are invalid.
             InvalidTableError: Table not allowed when `check_table_injection` is enabled.
-            InvalidColumnError: Column or field not allowed when column/criteria checks are enabled.
+            InvalidColumnError: If a selected column is not allowed when column checking is enabled.
+            InvalidColumnError: If a mapping target is not allowed when column checking is enabled.
+            InvalidColumnError: If a criteria field is not allowed when criteria checking is enabled.
             InvalidOperatorError: Operator not allowed when `check_operator_injection` is enabled.
             InvalidDirectionError: Direction not allowed when `check_direction_injection` is enabled.
-            PaginationBoundsError: Pagination above maxima when `check_pagination_bounds` is enabled.
+            PaginationBoundsError: If page size exceeds its maximum when `check_pagination_bounds` is enabled.
+            PaginationBoundsError: If page number exceeds its maximum when `check_pagination_bounds` is enabled.
 
         Returns:
             tuple[str, list[Any]]: MySQL query string and positional query parameters.
@@ -450,6 +458,7 @@ class CriteriaToMysqlConverter:
                     for value in values:
                         parameters.append(value)
                         placeholders.append('%s')
+
                     filter_conditions.append(f'{quoted_filter_field} IN ({", ".join(placeholders)})')
 
                 case Operator.NOT_IN:
@@ -458,7 +467,13 @@ class CriteriaToMysqlConverter:
                     for value in values:
                         parameters.append(value)
                         placeholders_not_in.append('%s')
+
                     filter_conditions.append(f'{quoted_filter_field} NOT IN ({", ".join(placeholders_not_in)})')
+
+                case Operator.OVERLAPS | Operator.NOT_OVERLAPS:
+                    overlap = f'JSON_OVERLAPS({quoted_filter_field}, {placeholder})'
+                    filter_conditions.append(f'NOT ({overlap})' if operator is Operator.NOT_OVERLAPS else overlap)
+                    parameters.append(dumps(cls._validate_overlap_values(value=filter.value), allow_nan=False))
 
                 case _:  # pragma: no cover
                     assert_never(operator)
@@ -540,13 +555,16 @@ class CriteriaToMysqlConverter:
             valid_columns (Sequence[str]): Allowed column names.
 
         Raises:
-            InvalidColumnError: If a column is not allowed.
+            InvalidColumnError: If a selected column is not allowed.
+            InvalidColumnError: If a mapped column is not allowed.
         """
         for column in columns:
             if column == '*':
                 continue
+
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
+
         for column in columns_mapping.values():
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
@@ -567,12 +585,14 @@ class CriteriaToMysqlConverter:
             valid_columns (Sequence[str]): Allowed SQL column names.
 
         Raises:
-            InvalidColumnError: If a resolved field maps to a column that is not allowed.
+            InvalidColumnError: If a resolved filter field is not allowed.
+            InvalidColumnError: If a resolved order field is not allowed.
         """
         for filter in criteria.filters:
             column = cls._resolve_sql_column(field=filter.field, columns_mapping=columns_mapping)
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
+
         for order in criteria.orders:
             column = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
             if column not in valid_columns:
@@ -608,9 +628,7 @@ class CriteriaToMysqlConverter:
         """
         for order in criteria.orders:
             if order.direction not in valid_directions:
-                raise InvalidDirectionError(
-                    direction=Direction(value=order.direction), valid_directions=valid_directions
-                )
+                raise InvalidDirectionError(direction=Direction(value=order.direction), valid_directions=valid_directions)  # noqa: E501  # fmt: skip
 
     @classmethod
     def _validate_pagination_bounds(cls, *, criteria: Criteria, max_page_size: int, max_page_number: int) -> None:
@@ -623,10 +641,12 @@ class CriteriaToMysqlConverter:
             max_page_number (int): Maximum allowed page_number.
 
         Raises:
-            PaginationBoundsError: If pagination parameters exceed maximum bounds.
+            PaginationBoundsError: If page size exceeds its maximum.
+            PaginationBoundsError: If page number exceeds its maximum.
         """
         if criteria.page_size is not None and criteria.page_size > max_page_size:
             raise PaginationBoundsError(parameter='page_size', value=criteria.page_size, max_value=max_page_size)
+
         if criteria.page_number is not None and criteria.page_number > max_page_number:
             raise PaginationBoundsError(parameter='page_number', value=criteria.page_number, max_value=max_page_number)
 
@@ -682,6 +702,7 @@ class CriteriaToMysqlConverter:
         """
         if not isinstance(value, str):
             return value
+
         return value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
 
     @classmethod
@@ -702,9 +723,7 @@ class CriteriaToMysqlConverter:
             IntegrityError: If the allowlist exceeds the limit.
         """
         if len(operators) > limit:
-            raise IntegrityError(
-                message=f'{cls.__name__} valid_operators exceeds maximum limit of <<<{limit}>>>.',
-            )
+            raise IntegrityError(message=f'{cls.__name__} valid_operators exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
 
     @classmethod
     def _criteria_composition_depth(cls, *, criteria: Criteria) -> int:
@@ -722,8 +741,10 @@ class CriteriaToMysqlConverter:
                 cls._criteria_composition_depth(criteria=criteria.left),
                 cls._criteria_composition_depth(criteria=criteria.right),
             )
+
         if isinstance(criteria, NotCriteria):
             return 1 + cls._criteria_composition_depth(criteria=criteria.criteria)
+
         return 0
 
     @classmethod
@@ -740,11 +761,7 @@ class CriteriaToMysqlConverter:
         """
         depth = cls._criteria_composition_depth(criteria=criteria)
         if depth > limit:
-            raise IntegrityError(
-                message=(
-                    f'{cls.__name__} criteria composition depth <<<{depth}>>> exceeds maximum limit of <<<{limit}>>>.'
-                ),
-            )
+            raise IntegrityError(message=f'{cls.__name__} criteria composition depth <<<{depth}>>> exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
 
     @classmethod
     def _iter_criteria_filters(cls, *, criteria: Criteria) -> Iterator[Any]:
@@ -761,9 +778,11 @@ class CriteriaToMysqlConverter:
             yield from cls._iter_criteria_filters(criteria=criteria.left)
             yield from cls._iter_criteria_filters(criteria=criteria.right)
             return
+
         if isinstance(criteria, NotCriteria):
             yield from cls._iter_criteria_filters(criteria=criteria.criteria)
             return
+
         yield from criteria.filters
 
     @classmethod
@@ -780,17 +799,14 @@ class CriteriaToMysqlConverter:
         """
         for filter in cls._iter_criteria_filters(criteria=criteria):
             operator = Operator(value=filter.operator)
-            if operator not in (Operator.IN, Operator.NOT_IN):
+            if operator not in (Operator.IN, Operator.NOT_IN, Operator.OVERLAPS, Operator.NOT_OVERLAPS):
                 continue
+
             if not isinstance(filter.value, (list, tuple)):
                 continue
+
             if len(filter.value) > limit:
-                raise IntegrityError(
-                    message=(
-                        f'{cls.__name__} IN values for field <<<{filter.field}>>> '
-                        f'exceeds maximum limit of <<<{limit}>>>.'
-                    ),
-                )
+                raise IntegrityError(message=f'{cls.__name__} IN values for field <<<{filter.field}>>> exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
 
     @classmethod
     def _validate_criteria_bounds(
@@ -809,7 +825,37 @@ class CriteriaToMysqlConverter:
             max_in_values (int): Maximum allowed values per IN list.
 
         Raises:
-            IntegrityError: If any configured bound is exceeded.
+            IntegrityError: If criteria nesting exceeds its limit.
+            IntegrityError: If a list exceeds its size limit.
         """
         cls._ensure_criteria_composition_depth(criteria=criteria, limit=max_criteria_depth)
         cls._ensure_criteria_in_list_sizes(criteria=criteria, limit=max_in_values)
+
+    @staticmethod
+    def _validate_overlap_values(*, value: object) -> list[Any]:
+        """
+        Validate the values supplied to an overlap filter.
+
+        Args:
+            value (object): Non-empty list or tuple of strings, integers, finite floats, or booleans of one type.
+
+        Raises:
+            IntegrityError: If the value is neither a list nor a tuple.
+            IntegrityError: If the list is empty.
+            IntegrityError: If values are not all of one supported scalar type.
+            IntegrityError: If values are floats and any are not finite.
+
+        Returns:
+            list[Any]: Validated values as a list.
+        """
+        if not isinstance(value, (list, tuple)) or not value:
+            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require a non-empty list of values.')
+
+        item_type = type(value[0])
+        if item_type not in (str, int, float, bool) or any(type(item) is not item_type for item in value):
+            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require values of one supported scalar type.')
+
+        if item_type is float and not all(isfinite(item) for item in value):
+            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require finite numeric values.')
+
+        return list(value)

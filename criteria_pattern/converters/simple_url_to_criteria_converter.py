@@ -3,6 +3,7 @@ Converter from flat URL query parameters to Criteria objects.
 """
 
 from collections.abc import Mapping, Sequence
+from math import isfinite
 from typing import Any, ClassVar
 from urllib.parse import parse_qs, urlparse
 
@@ -63,6 +64,8 @@ class SimpleUrlToCriteriaConverter:
         'is_not_null': Operator.IS_NOT_NULL,
         'in': Operator.IN,
         'not_in': Operator.NOT_IN,
+        'overlaps': Operator.OVERLAPS,
+        'not_overlaps': Operator.NOT_OVERLAPS,
     }
 
     _PAGE_SIZE_PARAMETER: ClassVar[str] = 'page_size'
@@ -109,10 +112,12 @@ class SimpleUrlToCriteriaConverter:
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
 
         Raises:
-            IntegrityError: Unparseable parameter or exceeded a structural limit.
+            IntegrityError: If a parameter cannot be parsed.
+            IntegrityError: If a structural limit is exceeded.
             InvalidColumnError: Field not allowed when `check_field_injection` is enabled.
             InvalidOperatorError: Operator not allowed when `check_operator_injection` is enabled.
-            PaginationBoundsError: Pagination above maxima when bounds check is enabled.
+            PaginationBoundsError: If page size exceeds its maximum when bounds checking is enabled.
+            PaginationBoundsError: If page number exceeds its maximum when bounds checking is enabled.
 
         Returns:
             Criteria: Parsed criteria.
@@ -175,7 +180,11 @@ class SimpleUrlToCriteriaConverter:
 
     @classmethod
     def _validate_criteria(
-        cls, *, criteria: Criteria, columns_mapping: Mapping[str, str], valid_columns: Sequence[str]
+        cls,
+        *,
+        criteria: Criteria,
+        columns_mapping: Mapping[str, str],
+        valid_columns: Sequence[str],
     ) -> None:
         """
         Validate criteria filter and order fields against an allowlist.
@@ -189,12 +198,14 @@ class SimpleUrlToCriteriaConverter:
             valid_columns (Sequence[str]): Allowed SQL column names.
 
         Raises:
-            InvalidColumnError: If a resolved field maps to a column that is not allowed.
+            InvalidColumnError: If a resolved filter field is not allowed.
+            InvalidColumnError: If a resolved order field is not allowed.
         """
         for filter in criteria.filters:
             column = cls._resolve_sql_column(field=filter.field, columns_mapping=columns_mapping)
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
+
         for order in criteria.orders:
             column = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
             if column not in valid_columns:
@@ -227,10 +238,12 @@ class SimpleUrlToCriteriaConverter:
             max_page_number (int): Maximum allowed page_number.
 
         Raises:
-            PaginationBoundsError: If pagination parameters exceed maximum bounds.
+            PaginationBoundsError: If page size exceeds its maximum.
+            PaginationBoundsError: If page number exceeds its maximum.
         """
         if criteria.page_size is not None and criteria.page_size > max_page_size:
             raise PaginationBoundsError(parameter='page_size', value=criteria.page_size, max_value=max_page_size)
+
         if criteria.page_number is not None and criteria.page_number > max_page_number:
             raise PaginationBoundsError(parameter='page_number', value=criteria.page_number, max_value=max_page_number)
 
@@ -308,6 +321,8 @@ class SimpleUrlToCriteriaConverter:
 
         Raises:
             IntegrityError: If a filter value is invalid for its operator.
+            IntegrityError: If the number of filters exceeds its limit.
+            IntegrityError: If a list value exceeds its size limit.
 
         Returns:
             list[Filter[Any]]: The parsed filters.
@@ -337,13 +352,12 @@ class SimpleUrlToCriteriaConverter:
                     max_in_values=max_in_values,
                 )
 
-            except IntegrityError as exception:
-                if 'exceeds maximum limit' in str(exception):
-                    raise
+            except IntegrityError as error:
+                if 'exceeds maximum limit' in str(error):
+                    raise error
+
                 raw_value = ','.join(values)
-                raise IntegrityError(
-                    message=f'SimpleUrlToCriteriaConverter filter <<<{name}>>> has invalid value <<<{raw_value}>>> for operator <<<{operator.value}>>>.'  # noqa: E501
-                ) from exception
+                raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{name}>>> has invalid value <<<{raw_value}>>> for operator <<<{operator.value}>>>.') from error  # noqa: E501  # fmt: skip
 
             filters.append(Filter(field=actual_field, operator=operator, value=parsed_value))
 
@@ -384,7 +398,10 @@ class SimpleUrlToCriteriaConverter:
             operator (Operator): The operator to use for parsing.
 
         Raises:
-            IntegrityError: If raw values are invalid for the operator.
+            IntegrityError: If a range value does not contain exactly two items.
+            IntegrityError: If a list value is empty.
+            IntegrityError: If a list value exceeds its size limit.
+            IntegrityError: If overlap values are invalid.
 
         Returns:
             object: The parsed filter value.
@@ -397,6 +414,10 @@ class SimpleUrlToCriteriaConverter:
 
         if operator in (Operator.IN, Operator.NOT_IN):
             return cls._parse_list_values(raw_values=raw_values, max_in_values=max_in_values)
+
+        if operator in (Operator.OVERLAPS, Operator.NOT_OVERLAPS):
+            values = cls._parse_list_values(raw_values=raw_values, max_in_values=max_in_values)
+            return cls._validate_overlap_values(value=values)
 
         return cls._convert_primitive(value=raw_values[0])
 
@@ -416,31 +437,28 @@ class SimpleUrlToCriteriaConverter:
         """
         parts = cls._split_values(raw_values=raw_values, keep_empty=True)
         if len(parts) != 2:
-            raise IntegrityError(
-                message=f'SimpleUrlToCriteriaConverter filter <<<{",".join(raw_values)}>>> expects exactly two values.'
-            )
+            raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{",".join(raw_values)}>>> expects exactly two values.')  # noqa: E501  # fmt: skip
 
         return [cls._convert_primitive(value=part) for part in parts]
 
     @classmethod
     def _parse_list_values(cls, *, raw_values: Sequence[str], max_in_values: int) -> list[Any]:
         """
-        Parse IN and NOT_IN operator values.
+        Parse list-valued operator values.
 
         Args:
             raw_values (Sequence[str]): The raw values from the query parameter.
 
         Raises:
-            IntegrityError: If at least one value is not provided.
+            IntegrityError: If the list is empty.
+            IntegrityError: If the list exceeds its size limit.
 
         Returns:
             list[Any]: The parsed list values.
         """
         parts = cls._split_values(raw_values=raw_values, keep_empty=False)
         if not parts:
-            raise IntegrityError(
-                message=f'SimpleUrlToCriteriaConverter filter <<<{",".join(raw_values)}>>> expects at least one value.'
-            )
+            raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{",".join(raw_values)}>>> expects at least one value.')  # noqa: E501  # fmt: skip
 
         parsed_values = [cls._convert_primitive(value=part) for part in parts]
         cls._ensure_sequence_size(
@@ -448,6 +466,7 @@ class SimpleUrlToCriteriaConverter:
             limit=max_in_values,
             resource=f'IN values for filter <<<{",".join(raw_values)}>>>',
         )
+
         return parsed_values
 
     @staticmethod
@@ -559,12 +578,10 @@ class SimpleUrlToCriteriaConverter:
             resource (str): Human-readable resource name such as filters or orders.
 
         Raises:
-            IntegrityError: If the index reaches or exceeds the limit.
+            IntegrityError: If the index is at least the limit.
         """
         if index >= limit:
-            raise IntegrityError(
-                message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.',
-            )
+            raise IntegrityError(message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
 
     @classmethod
     def _ensure_sequence_size(cls, *, values: Sequence[Any], limit: int, resource: str) -> None:
@@ -580,9 +597,7 @@ class SimpleUrlToCriteriaConverter:
             IntegrityError: If the sequence exceeds the limit.
         """
         if len(values) > limit:
-            raise IntegrityError(
-                message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.',
-            )
+            raise IntegrityError(message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
 
     @classmethod
     def _ensure_operator_allowlist_size(
@@ -602,6 +617,33 @@ class SimpleUrlToCriteriaConverter:
             IntegrityError: If the allowlist exceeds the limit.
         """
         if len(operators) > limit:
-            raise IntegrityError(
-                message=f'{cls.__name__} valid_operators exceeds maximum limit of <<<{limit}>>>.',
-            )
+            raise IntegrityError(message=f'{cls.__name__} valid_operators exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
+
+    @staticmethod
+    def _validate_overlap_values(*, value: object) -> list[Any]:
+        """
+        Validate the values supplied to an overlap filter.
+
+        Args:
+            value (object): Non-empty list or tuple of strings, integers, finite floats, or booleans of one type.
+
+        Raises:
+            IntegrityError: If the value is neither a list nor a tuple.
+            IntegrityError: If the list is empty.
+            IntegrityError: If values are not all of one supported scalar type.
+            IntegrityError: If values are floats and any are not finite.
+
+        Returns:
+            list[Any]: Validated values as a list.
+        """
+        if not isinstance(value, (list, tuple)) or not value:
+            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require a non-empty list of values.')
+
+        item_type = type(value[0])
+        if item_type not in (str, int, float, bool) or any(type(item) is not item_type for item in value):
+            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require values of one supported scalar type.')
+
+        if item_type is float and not all(isfinite(item) for item in value):
+            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require finite numeric values.')
+
+        return list(value)

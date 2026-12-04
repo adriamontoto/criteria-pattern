@@ -43,3 +43,5 @@ class Operator(StrEnum):
     IS_NOT_NULL = 'IS_NOT_NULL'
     IN = 'IN'
     NOT_IN = 'NOT_IN'
+    OVERLAPS = 'OVERLAPS'
+    NOT_OVERLAPS = 'NOT_OVERLAPS'

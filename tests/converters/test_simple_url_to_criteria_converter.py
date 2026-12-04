@@ -647,3 +647,132 @@ def test_simple_url_to_criteria_converter_rejects_large_operator_allowlist() -> 
             valid_fields=['name'],
             valid_operators=operators,
         )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_array_overlap_filters_with_overlaps() -> None:
+    """
+    Test simple url to criteria array overlap filters with overlaps.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url=f'?regions_{Operator.OVERLAPS.value.lower()}=spain&regions_{Operator.OVERLAPS.value.lower()}=andorra',
+        valid_fields=['regions'],
+        valid_operators=[Operator.OVERLAPS],
+    )
+
+    assert criteria.filters[0].field == 'regions'
+    assert criteria.filters[0].operator == Operator.OVERLAPS
+    assert criteria.filters[0].value == ['spain', 'andorra']
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_array_overlap_filters_with_not_overlaps() -> None:
+    """
+    Test simple url to criteria array overlap filters with not overlaps.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url=f'?regions_{Operator.NOT_OVERLAPS.value.lower()}=spain&regions_{Operator.NOT_OVERLAPS.value.lower()}=andorra',
+        valid_fields=['regions'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+    )
+
+    assert criteria.filters[0].field == 'regions'
+    assert criteria.filters[0].operator == Operator.NOT_OVERLAPS
+    assert criteria.filters[0].value == ['spain', 'andorra']
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_overlaps() -> None:
+    """
+    Test simple url to criteria array overlap rejects mixed values and limits with overlaps.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<regions_overlaps>>> has invalid value <<<spain,1>>> for operator <<<OVERLAPS>>>\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url=f'?regions_{Operator.OVERLAPS.value.lower()}=spain,1',
+            valid_fields=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+        )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter IN values for filter <<<spain,andorra>>> exceeds maximum limit of <<<1>>>\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url=f'?regions_{Operator.OVERLAPS.value.lower()}=spain&regions_{Operator.OVERLAPS.value.lower()}=andorra',
+            valid_fields=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            max_in_values=1,
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_not_overlaps() -> None:
+    """
+    Test simple url to criteria array overlap rejects mixed values and limits with not overlaps.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<regions_not_overlaps>>> has invalid value <<<spain,1>>> for operator <<<NOT_OVERLAPS>>>\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url=f'?regions_{Operator.NOT_OVERLAPS.value.lower()}=spain,1',
+            valid_fields=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+        )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter IN values for filter <<<spain,andorra>>> exceeds maximum limit of <<<1>>>\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url=f'?regions_{Operator.NOT_OVERLAPS.value.lower()}=spain&regions_{Operator.NOT_OVERLAPS.value.lower()}=andorra',
+            valid_fields=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            max_in_values=1,
+        )
+
+
+@mark.unit_testing
+def test_simple_url_overlap_validation_rejects_empty_list() -> None:
+    """
+    Test SimpleUrlToCriteriaConverter overlap validation rejects a empty list.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
+    ):
+        SimpleUrlToCriteriaConverter._validate_overlap_values(value=[])
+
+
+@mark.unit_testing
+def test_simple_url_overlap_validation_rejects_non_list() -> None:
+    """
+    Test SimpleUrlToCriteriaConverter overlap validation rejects a non list.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
+    ):
+        SimpleUrlToCriteriaConverter._validate_overlap_values(value='spain')
+
+
+@mark.unit_testing
+def test_simple_url_overlap_rejects_non_finite_values() -> None:
+    """
+    Test SimpleUrlToCriteriaConverter rejects non-finite overlap values.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<regions_overlaps>>> has invalid value <<<1e9999>>> for operator <<<OVERLAPS>>>\.$',  # noqa: E501
+    ) as exception:
+        SimpleUrlToCriteriaConverter.convert(
+            url='?regions_overlaps=1e9999',
+            valid_fields=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+        )
+
+    assert isinstance(exception.value.__cause__, IntegrityError)
+    assert str(exception.value.__cause__) == 'OVERLAPS and NOT_OVERLAPS require finite numeric values.'

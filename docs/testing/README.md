@@ -1,7 +1,6 @@
 # 🧪 Testing Guide
 
-Criteria Pattern includes object mother helpers for downstream tests. They help you create valid criteria objects without
-duplicating construction boilerplate.
+Criteria Pattern includes object mother helpers for downstream tests. They help you create valid criteria objects without duplicating construction boilerplate.
 
 ## Main Helpers
 
@@ -42,8 +41,7 @@ criteria = CriteriaMother.with_filters(
 )
 ```
 
-Random mothers are useful for validation and broad object-construction tests, but exact converter output should use fixed
-inputs.
+Random mothers are useful for validation and broad object-construction tests, but exact converter output should use fixed inputs.
 
 ## Creating Filters And Orders
 

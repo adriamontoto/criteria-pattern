@@ -51,11 +51,9 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 )
 ```
 
-`columns` defaults to `['*']`. `'*'` skips selected-column allowlist validation, but criteria fields and order fields
-still need `valid_columns` when criteria validation is enabled.
+`columns` defaults to `['*']`. `'*'` skips selected-column allowlist validation, but criteria fields and order fields still need `valid_columns` when criteria validation is enabled.
 
-`columns_mapping` maps criteria field names to SQL column names during SQL rendering. Criteria validation checks fields
-after applying `columns_mapping`, so `valid_columns` must contain the SQL column names that will appear in the query.
+`columns_mapping` maps criteria field names to SQL column names during SQL rendering. Criteria validation checks fields after applying `columns_mapping`, so `valid_columns` must contain the SQL column names that will appear in the query.
 
 ### SQL Example
 
@@ -169,13 +167,11 @@ criteria = UrlToCriteriaConverter.convert(
 )
 ```
 
-Values are parsed into Python primitives where possible: booleans, `null`/`none`, integers, and floats. `BETWEEN` and
-`NOT_BETWEEN` expect exactly two comma-separated values. `IN` and `NOT_IN` expect at least one value.
+Values are parsed into Python primitives where possible: booleans, `null`/`none`, integers, and floats. `BETWEEN` and `NOT_BETWEEN` expect exactly two comma-separated values. `IN`, `NOT_IN`, `OVERLAPS` and `NOT_OVERLAPS` expect at least one value.
 
 ## SimpleUrlToCriteriaConverter
 
-Use `SimpleUrlToCriteriaConverter` for compact public query formats where each non-pagination parameter becomes a
-filter. It accepts a full URL or bare query string.
+Use `SimpleUrlToCriteriaConverter` for compact public query formats where each non-pagination parameter becomes a filter. It accepts a full URL or bare query string.
 
 ```python
 criteria = SimpleUrlToCriteriaConverter.convert(
@@ -205,8 +201,7 @@ criteria = SimpleUrlToCriteriaConverter.convert(
 )
 ```
 
-This converter does not parse orders. Use `UrlToCriteriaConverter` or `BodyToCriteriaConverter` when clients must choose
-ordering.
+This converter does not parse orders. Use `UrlToCriteriaConverter` or `BodyToCriteriaConverter` when clients must choose ordering.
 
 Repeated parameters and comma-separated values can both produce list/range values:
 
@@ -224,5 +219,4 @@ SQL converters render:
 - `OFFSET` when `criteria.has_pagination()` is true.
 - `OFFSET` value as `page_size * (page_number - 1)`.
 
-PostgreSQL and SQLite add limit/offset as named parameters. MySQL and MariaDB append them to the positional parameter
-list.
+PostgreSQL and SQLite add limit/offset as named parameters. MySQL and MariaDB append them to the positional parameter list.

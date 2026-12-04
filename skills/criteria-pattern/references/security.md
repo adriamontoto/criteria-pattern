@@ -6,8 +6,7 @@ Criteria Pattern is designed for safe dynamic filtering, but the caller must use
 
 SQL converters parameterize filter values. That protects values such as `'Doe'`, `18`, or `['ACTIVE', 'PENDING']`.
 
-Database drivers do not parameterize identifiers. Table names, selected column names, filter fields, and order fields
-must be controlled by application code or validated with allowlists.
+Database drivers do not parameterize identifiers. Table names, selected column names, filter fields, and order fields must be controlled by application code or validated with allowlists.
 
 ## Validation Defaults
 
@@ -29,8 +28,7 @@ SQL converters:
 - `check_direction_injection=True`
 - `check_pagination_bounds=True`
 
-Treat every `valid_*` allowlist as a complete enumeration. When a check is enabled and the allowlist is omitted or empty,
-nothing is allowed for that dimension:
+Treat every `valid_*` allowlist as a complete enumeration. When a check is enabled and the allowlist is omitted or empty, nothing is allowed for that dimension:
 
 - Omitted or empty `valid_fields`: no request fields allowed.
 - Omitted or empty `valid_columns`: no SQL columns or criteria fields allowed.
@@ -122,14 +120,11 @@ Pass `query` and `parameters` to the database driver without string-formatting v
 
 ## Field Mapping Rule
 
-Request converters apply `fields_mapping` before validating request fields. Therefore `valid_fields` should contain
-mapped internal names.
+Request converters apply `fields_mapping` before validating request fields. Therefore `valid_fields` should contain mapped internal names.
 
-SQL converters apply `columns_mapping` before validating criteria fields and order fields. Therefore `valid_columns`
-must contain mapped SQL column names, not only public names.
+SQL converters apply `columns_mapping` before validating criteria fields and order fields. Therefore `valid_columns` must contain mapped SQL column names, not only public names.
 
-For public APIs, prefer mapping public names in the request converter so the final `Criteria` contains internal field
-names before SQL conversion.
+For public APIs, prefer mapping public names in the request converter so the final `Criteria` contains internal field names before SQL conversion.
 
 ## Operator Exposure
 

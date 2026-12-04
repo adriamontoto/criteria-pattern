@@ -38,8 +38,7 @@ from criteria_pattern.models.testing.mothers.order import (
 
 ## Deterministic Converter Tests
 
-Use explicit values when asserting exact SQL, parameters, dictionaries, primitive output, or ordering. Random object
-mothers are useful for construction and validation tests, but can make exact-output tests flaky.
+Use explicit values when asserting exact SQL, parameters, dictionaries, primitive output, or ordering. Random object mothers are useful for construction and validation tests, but can make exact-output tests flaky.
 
 ```python
 from criteria_pattern import Criteria, Filter, Operator
@@ -60,8 +59,7 @@ assert query == 'SELECT * FROM "users" WHERE "name" LIKE \'%%\' || %(parameter_0
 assert parameters == {'parameter_0': 'Doe'}
 ```
 
-If a criteria has no orders, either pass `valid_directions=[Direction.ASC, Direction.DESC]` or disable direction checks in
-focused tests. For public-path integration tests, prefer passing the explicit allowlist.
+If a criteria has no orders, either pass `valid_directions=[Direction.ASC, Direction.DESC]` or disable direction checks in focused tests. For public-path integration tests, prefer passing the explicit allowlist.
 
 ## Security Regression Tests
 

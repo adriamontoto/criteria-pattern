@@ -8,7 +8,7 @@ from criteria_pattern import Direction, Operator
 
 ## Operators
 
-`Operator` is a `StrEnum` with exactly 20 values in criteria-pattern 4.0.0.
+`Operator` is a `StrEnum` with 22 values.
 
 | Operator | Value shape | SQL meaning |
 | --- | --- | --- |
@@ -32,9 +32,12 @@ from criteria_pattern import Direction, Operator
 | `Operator.IS_NOT_NULL` | ignored; use `None` | `IS NOT NULL` |
 | `Operator.IN` | one or more values | `IN (...)` |
 | `Operator.NOT_IN` | one or more values | `NOT IN (...)` |
+| `Operator.OVERLAPS` | non-empty homogeneous scalar list | arrays share at least one element |
+| `Operator.NOT_OVERLAPS` | non-empty homogeneous scalar list | arrays share no elements |
 
-The base `Filter` model stores the value as supplied. Request converters normalize value shapes for range, list, null,
-boolean, numeric, and null-like strings.
+The base `Filter` model stores the value as supplied. Request converters normalize value shapes for range, list, null, boolean, numeric, and null-like strings.
+
+`OVERLAPS` and `NOT_OVERLAPS` accept strings, integers, finite floats or booleans of one type; null and nested values are rejected. PostgreSQL uses native arrays, while MySQL 8.0.17+, MariaDB 10.9+ and SQLite with JSON1 use JSON arrays. SQL NULL produces an unknown result. The existing `max_in_values` bound applies to overlap lists.
 
 ## Direction
 
@@ -64,11 +67,12 @@ boolean, numeric, and null-like strings.
 | `BETWEEN`, `NOT_BETWEEN` | Range operators |
 | `IS_NULL`, `IS_NOT_NULL` | Null operators |
 | `IN`, `NOT_IN` | List operators |
+| `OVERLAPS` | Array overlap operator |
+| `NOT_OVERLAPS` | Negated array overlap operator |
 
 Directions accept `ASC` and `DESC`, case-insensitively.
 
-`BodyToCriteriaConverter.convert(..., operator_mapping={...})` can add aliases or override existing aliases before
-validation. Use this when an API wants public words such as `after` mapped to `Operator.GREATER`.
+`BodyToCriteriaConverter.convert(..., operator_mapping={...})` can add aliases or override existing aliases before validation. Use this when an API wants public words such as `after` mapped to `Operator.GREATER`.
 
 ## Simple URL Suffixes
 
@@ -89,5 +93,7 @@ validation. Use this when an API wants public words such as `after` mapped to `O
 | `_between`, `_not_between` | Range operators |
 | `_is_null`, `_is_not_null` | Null operators |
 | `_in`, `_not_in` | List operators |
+| `_overlaps` | Array overlap operator |
+| `_not_overlaps` | Negated array overlap operator |
 
 `suffix_operator_mapping` can add or override suffix behavior.

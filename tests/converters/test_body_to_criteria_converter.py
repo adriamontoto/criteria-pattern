@@ -868,3 +868,137 @@ def test_body_to_criteria_converter_export() -> None:
     from criteria_pattern.converters import BodyToCriteriaConverter as ExportedBodyToCriteriaConverter
 
     assert ExportedBodyToCriteriaConverter is BodyToCriteriaConverter
+
+
+@mark.unit_testing
+def test_body_to_criteria_array_overlap_filters_with_overlaps() -> None:
+    """
+    Test body to criteria array overlap filters with overlaps.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'regions', 'operator': Operator.OVERLAPS.value, 'value': ['spain', 'andorra']}]},
+        valid_fields=['regions'],
+        valid_operators=[Operator.OVERLAPS],
+    )
+
+    assert criteria.filters[0].field == 'regions'
+    assert criteria.filters[0].operator == Operator.OVERLAPS
+    assert criteria.filters[0].value == ['spain', 'andorra']
+
+
+@mark.unit_testing
+def test_body_to_criteria_array_overlap_filters_with_not_overlaps() -> None:
+    """
+    Test body to criteria array overlap filters with not overlaps.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={
+            'filters': [{'field': 'regions', 'operator': Operator.NOT_OVERLAPS.value, 'value': ['spain', 'andorra']}]
+        },
+        valid_fields=['regions'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+    )
+
+    assert criteria.filters[0].field == 'regions'
+    assert criteria.filters[0].operator == Operator.NOT_OVERLAPS
+    assert criteria.filters[0].value == ['spain', 'andorra']
+
+
+@mark.unit_testing
+def test_body_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_overlaps() -> None:
+    """
+    Test body to criteria array overlap rejects mixed values and limits with overlaps.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'regions', 'operator': Operator.OVERLAPS.value, 'value': ['spain', 1]}]},
+            valid_fields=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+        )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter IN values for filter <<<filters\[0\]>>> exceeds maximum limit of <<<1>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={
+                'filters': [{'field': 'regions', 'operator': Operator.OVERLAPS.value, 'value': ['spain', 'andorra']}]
+            },
+            valid_fields=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            max_in_values=1,
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_not_overlaps() -> None:
+    """
+    Test body to criteria array overlap rejects mixed values and limits with not overlaps.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'regions', 'operator': Operator.NOT_OVERLAPS.value, 'value': ['spain', 1]}]},
+            valid_fields=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+        )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter IN values for filter <<<filters\[0\]>>> exceeds maximum limit of <<<1>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={
+                'filters': [
+                    {'field': 'regions', 'operator': Operator.NOT_OVERLAPS.value, 'value': ['spain', 'andorra']}
+                ]
+            },
+            valid_fields=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            max_in_values=1,
+        )
+
+
+@mark.unit_testing
+def test_body_overlap_validation_rejects_empty_list() -> None:
+    """
+    Test BodyToCriteriaConverter overlap validation rejects a empty list.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
+    ):
+        BodyToCriteriaConverter._validate_overlap_values(value=[])
+
+
+@mark.unit_testing
+def test_body_overlap_validation_rejects_non_list() -> None:
+    """
+    Test BodyToCriteriaConverter overlap validation rejects a non list.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
+    ):
+        BodyToCriteriaConverter._validate_overlap_values(value='spain')
+
+
+@mark.unit_testing
+def test_body_overlap_rejects_non_finite_values() -> None:
+    """
+    Test BodyToCriteriaConverter rejects non-finite overlap values.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require finite numeric values\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'regions', 'operator': 'OVERLAPS', 'value': [float('inf')]}]},
+            valid_fields=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+        )

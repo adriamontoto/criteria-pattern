@@ -1,7 +1,6 @@
 # 🔄 Converter Guide
 
-Converters move between `Criteria` objects and external representations: SQL, decoded request bodies and URL query
-strings.
+Converters move between `Criteria` objects and external representations: SQL, decoded request bodies and URL query strings.
 
 ## Choosing A Converter
 
@@ -183,8 +182,7 @@ Values are converted to Python primitives where possible: booleans, `null` / `no
 
 ## SimpleUrlToCriteriaConverter
 
-Use `SimpleUrlToCriteriaConverter` for compact public query formats where each non-pagination parameter becomes one
-filter. It accepts a full URL or a bare query string.
+Use `SimpleUrlToCriteriaConverter` for compact public query formats where each non-pagination parameter becomes one filter. It accepts a full URL or a bare query string.
 
 ```python
 from criteria_pattern import Operator
@@ -226,8 +224,7 @@ criteria = SimpleUrlToCriteriaConverter.convert(
 )
 ```
 
-`SimpleUrlToCriteriaConverter` does not parse orders. Use `UrlToCriteriaConverter` or `BodyToCriteriaConverter` when the
-client needs to choose ordering.
+`SimpleUrlToCriteriaConverter` does not parse orders. Use `UrlToCriteriaConverter` or `BodyToCriteriaConverter` when the client needs to choose ordering.
 
 ## Field Mapping
 
@@ -258,5 +255,4 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 )
 ```
 
-For user-facing APIs, prefer mapping in the request converter so the final criteria contains internal field names before
-SQL conversion.
+For user-facing APIs, prefer mapping in the request converter so the final criteria contains internal field names before SQL conversion.

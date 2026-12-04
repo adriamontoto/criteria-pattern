@@ -73,8 +73,7 @@ criteria = criteria.or_(criteria=has_company_email)
 criteria = criteria.not_()
 ```
 
-Composition nodes are `AndCriteria`, `OrCriteria`, and `NotCriteria` in `criteria_pattern.models.criteria`. They are
-not usually constructed directly. SQL converters preserve the boolean tree with parentheses and `NOT`.
+Composition nodes are `AndCriteria`, `OrCriteria`, and `NotCriteria` in `criteria_pattern.models.criteria`. They are not usually constructed directly. SQL converters preserve the boolean tree with parentheses and `NOT`.
 
 For `AndCriteria` and `OrCriteria`, filters and orders are exposed as left followed by right. Pagination prefers the left side when set and falls back to the right side. `clean_orders()` and `clean_pagination()` propagate to children. `NotCriteria` exposes the wrapped criteria through `.criteria` and propagates both cleanup methods to it.
 
@@ -124,8 +123,7 @@ Properties:
 
 ## Pagination Value Objects
 
-`PageSize(value=...)` and `PageNumber(value=...)` wrap positive integers and raise `IntegrityError` for non-integers,
-zero, or negative values. Most users pass integers directly to `Criteria` instead of constructing these wrappers.
+`PageSize(value=...)` and `PageNumber(value=...)` wrap positive integers and raise `IntegrityError` for non-integers, zero, or negative values. Most users pass integers directly to `Criteria` instead of constructing these wrappers.
 
 ## Errors
 
@@ -142,5 +140,4 @@ from criteria_pattern.errors import (
 )
 ```
 
-Use `IntegrityError` for model-shape and parser-shape problems. Use the specific validation errors when converter
-allowlists reject tables, columns/fields, operators, directions, or pagination bounds.
+Use `IntegrityError` for model-shape and parser-shape problems. Use the specific validation errors when converter allowlists reject tables, columns/fields, operators, directions, or pagination bounds.

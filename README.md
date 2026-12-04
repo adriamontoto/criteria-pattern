@@ -66,8 +66,7 @@ You can install the companion AI-agent skill from [skills.sh](https://www.skills
 npx skills add adriamontoto/criteria-pattern
 ```
 
-Review the skill source in [`skills/criteria-pattern`](skills/criteria-pattern) before installing it in sensitive
-environments.
+Review the skill source in [`skills/criteria-pattern`](skills/criteria-pattern) before installing it in sensitive environments.
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
@@ -83,8 +82,7 @@ The root README is the entry point. Deeper guides live in this repository and ar
 - [`🔄 Converter Guide`](docs/converters/README.md): SQL converters, request converters, placeholder styles and mapping.
 - [`🔐 Security Guide`](docs/security/README.md): User-facing criteria safety and injection prevention.
 - [`🧪 Testing Guide`](docs/testing/README.md): Object mother helpers and testing recommendations.
-- [`AI Skill`](skills/README.md): Installable skill package that teaches AI agents how to use Criteria Pattern
-  safely.
+- [`AI Skill`](skills/README.md): Installable skill package that teaches AI agents how to use Criteria Pattern safely.
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
@@ -98,7 +96,7 @@ The root README is the entry point. Deeper guides live in this repository and ar
 
 - 🧱 **Composable criteria objects** with filters, orders, page size and page number.
 - 🔗 **Boolean composition** with `&`, `|` and `~` for `AND`, `OR` and `NOT` logic.
-- 🔎 **20 filter operators** covering equality, comparison, pattern matching, ranges, null checks and list membership.
+- 🔎 **22 filter operators** covering equality, comparison, pattern matching, ranges, null checks and list membership.
 - ↕️ **Ordering primitives** with duplicate order-field protection.
 - 📄 **Pagination primitives** that enforce positive integer values and consistent page-number usage.
 - 🗄️ **SQL converters** for PostgreSQL, MySQL, MariaDB and SQLite.
@@ -204,6 +202,8 @@ Pagination is optional. `page_size` can be used alone for `LIMIT`, while `page_n
 | `IS_NOT_NULL` | Field is not null | ignored / `None` |
 | `IN` | Field is one of many values | one or more values |
 | `NOT_IN` | Field is not one of many values | one or more values |
+| `OVERLAPS` | Array field shares at least one value with the requested list | one or more values |
+| `NOT_OVERLAPS` | Array field shares no values with the requested list | one or more values |
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
@@ -551,6 +551,8 @@ Common suffixes:
 | `age_not_between=18&age_not_between=30` | `Filter(field='age', operator=Operator.NOT_BETWEEN, value=[18, 30])` |
 | `status_in=ACTIVE&status_in=PENDING` | `Filter(field='status', operator=Operator.IN, value=['ACTIVE', 'PENDING'])` |
 | `status_not_in=DELETED` | `Filter(field='status', operator=Operator.NOT_IN, value=['DELETED'])` |
+| `regions_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])` |
+| `regions_not_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])` |
 | `deleted_at_is_null=true` | `Filter(field='deleted_at', operator=Operator.IS_NULL, value=None)` |
 | `deleted_at_is_not_null=true` | `Filter(field='deleted_at', operator=Operator.IS_NOT_NULL, value=None)` |
 

@@ -1,7 +1,6 @@
 # 🔐 Security Guide
 
-This guide explains how to use Criteria Pattern safely when criteria comes from user-facing inputs such as URLs, JSON
-bodies, forms, dashboards or admin tools.
+This guide explains how to use Criteria Pattern safely when criteria comes from user-facing inputs such as URLs, JSON bodies, forms, dashboards or admin tools.
 
 ## Secure Defaults
 
@@ -25,20 +24,15 @@ SQL converters also quote identifiers in generated SQL:
 
 Filter values remain parameterized in all dialects.
 
-Treat each `valid_*` allowlist as a **complete** enumeration of permitted values. When a check is enabled and the
-allowlist is omitted or empty, **nothing** is allowed for that dimension: any filter field, operator, direction, or SQL
-column outside the list raises the corresponding validation error (`InvalidColumnError`, `InvalidOperatorError`, and so
-on). Pass `valid_fields=['name', 'email']` to allow only those fields, or `valid_fields=[]` to reject every field.
+Treat each `valid_*` allowlist as a **complete** enumeration of permitted values. When a check is enabled and the allowlist is omitted or empty, **nothing** is allowed for that dimension: any filter field, operator, direction, or SQL column outside the list raises the corresponding validation error (`InvalidColumnError`, `InvalidOperatorError`, and so on). Pass `valid_fields=['name', 'email']` to allow only those fields, or `valid_fields=[]` to reject every field.
 
 Set individual `check_*` flags to `False` only for trusted, application-built criteria in tests or internal tooling.
 
 ## Main Rule
 
-Criteria Pattern parameterizes **filter values** in SQL converters. That protects predicate values such as `'Doe'`, `18`
-or `['ACTIVE', 'PENDING']`.
+Criteria Pattern parameterizes **filter values** in SQL converters. That protects predicate values such as `'Doe'`, `18` or `['ACTIVE', 'PENDING']`.
 
-SQL identifiers are different. Database drivers do not parameterize table names, selected column names, filter field
-names or order field names. Those values must be controlled by application code or validated with allowlists.
+SQL identifiers are different. Database drivers do not parameterize table names, selected column names, filter field names or order field names. Those values must be controlled by application code or validated with allowlists.
 
 ## Risk Matrix
 
@@ -158,12 +152,9 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 )
 ```
 
-SQL converters validate criteria fields **after** applying `columns_mapping`, using the SQL column name that will appear
-in the generated query. The safest pattern is to map public field names in the request converter, then pass internal
-criteria fields to the SQL converter.
+SQL converters validate criteria fields **after** applying `columns_mapping`, using the SQL column name that will appear in the generated query. The safest pattern is to map public field names in the request converter, then pass internal criteria fields to the SQL converter.
 
-`valid_columns` must contain every mapped SQL column name that filters or orders may reference. The public criteria field
-name alone is not enough when `columns_mapping` redirects it to a different database column.
+`valid_columns` must contain every mapped SQL column name that filters or orders may reference. The public criteria field name alone is not enough when `columns_mapping` redirects it to a different database column.
 
 ## Operator Allowlisting
 
@@ -182,8 +173,7 @@ valid_operators = [Operator.CONTAINS]
 
 ## Pagination Bounds
 
-Always set maximums for user-facing pagination. Defaults are intentionally broad because libraries cannot know your
-application limits.
+Always set maximums for user-facing pagination. Defaults are intentionally broad because libraries cannot know your application limits.
 
 ```python
 check_pagination_bounds=True
@@ -210,5 +200,4 @@ Use explicit allowlists instead.
 
 ## Reporting Security Issues
 
-Security vulnerabilities should be reported through the repository security process, not public issues. See the root
-[`README.md`](../../README.md) and the repository security policy for current reporting links.
+Security vulnerabilities should be reported through the repository security process, not public issues. See the root [`README.md`](../../README.md) and the repository security policy for current reporting links.

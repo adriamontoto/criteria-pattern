@@ -3,6 +3,7 @@ Test CriteriaToMysqlConverter class.
 """
 
 from collections.abc import Mapping, Sequence
+from json import dumps
 from typing import Any
 
 from object_mother_pattern import IntegerMother
@@ -2677,3 +2678,357 @@ def test_criteria_to_mysql_converter_ignores_non_list_in_values_during_bounds_ch
         criteria=criteria,
         limit=CriteriaToMysqlConverter.DEFAULT_MAX_IN_VALUES,
     )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_binds_values_with_overlaps() -> None:
+    """
+    Test mysql array overlap binds values with overlaps.
+    """
+    criteria = Criteria(
+        filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])]
+    ) & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='example')])
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='catalog',
+        valid_columns=['regions', 'name'],
+        valid_operators=[Operator.OVERLAPS, Operator.EQUAL],
+        valid_directions=[],
+    )
+
+    assert 'spain' not in query
+    assert 'andorra' not in query
+    assert 'example' not in query
+    assert 'NOT (' not in query
+    assert 'JSON_OVERLAPS(`regions`, %s)' in query
+    assert parameters == [dumps(['spain', 'andorra']), 'example']
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_binds_values_with_not_overlaps() -> None:
+    """
+    Test mysql array overlap binds values with not overlaps.
+    """
+    criteria = Criteria(
+        filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])]
+    ) & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='example')])
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='catalog',
+        valid_columns=['regions', 'name'],
+        valid_operators=[Operator.NOT_OVERLAPS, Operator.EQUAL],
+        valid_directions=[],
+    )
+
+    assert 'spain' not in query
+    assert 'andorra' not in query
+    assert 'example' not in query
+    assert 'NOT (' in query
+    assert 'JSON_OVERLAPS(`regions`, %s)' in query
+    assert parameters == [dumps(['spain', 'andorra']), 'example']
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_overlaps_and_empty_list() -> None:
+    """
+    Test mysql array overlap rejects invalid values with overlaps and empty list.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non\-empty list of values\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_overlaps_and_scalar() -> None:
+    """
+    Test mysql array overlap rejects invalid values with overlaps and scalar.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value='spain')])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non\-empty list of values\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_overlaps_and_null_element() -> None:
+    """
+    Test mysql array overlap rejects invalid values with overlaps and null element.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[None])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_overlaps_and_mixed_elements() -> None:
+    """
+    Test mysql array overlap rejects invalid values with overlaps and mixed elements.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 1])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_overlaps_and_non_finite_element() -> None:
+    """
+    Test mysql array overlap rejects invalid values with overlaps and non finite element.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[float('inf')])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require finite numeric values\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_overlaps_and_nested_list() -> None:
+    """
+    Test mysql array overlap rejects invalid values with overlaps and nested list.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[['spain']])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_not_overlaps_and_empty_list() -> None:
+    """
+    Test mysql array overlap rejects invalid values with not overlaps and empty list.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non\-empty list of values\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_not_overlaps_and_scalar() -> None:
+    """
+    Test mysql array overlap rejects invalid values with not overlaps and scalar.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value='spain')])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require a non\-empty list of values\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_not_overlaps_and_null_element() -> None:
+    """
+    Test mysql array overlap rejects invalid values with not overlaps and null element.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[None])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_not_overlaps_and_mixed_elements() -> None:
+    """
+    Test mysql array overlap rejects invalid values with not overlaps and mixed elements.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 1])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_not_overlaps_and_non_finite_element() -> None:
+    """
+    Test mysql array overlap rejects invalid values with not overlaps and non finite element.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[float('inf')])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require finite numeric values\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_rejects_invalid_values_with_not_overlaps_and_nested_list() -> None:
+    """
+    Test mysql array overlap rejects invalid values with not overlaps and nested list.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[['spain']])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_obeys_limits_and_allowlists_with_overlaps() -> None:
+    """
+    Test mysql array overlap obeys limits and allowlists with overlaps.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^CriteriaToMysqlConverter IN values for field <<<regions>>> exceeds maximum limit of <<<1>>>\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.OVERLAPS],
+            valid_directions=[],
+            max_in_values=1,
+        )
+
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match=r'^Invalid operator specified <<<OVERLAPS>>>\. Valid operators are <<<IN>>>\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.IN],
+            valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_mysql_array_overlap_obeys_limits_and_allowlists_with_not_overlaps() -> None:
+    """
+    Test mysql array overlap obeys limits and allowlists with not overlaps.
+    """
+    criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^CriteriaToMysqlConverter IN values for field <<<regions>>> exceeds maximum limit of <<<1>>>\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+            valid_directions=[],
+            max_in_values=1,
+        )
+
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match=r'^Invalid operator specified <<<NOT_OVERLAPS>>>\. Valid operators are <<<IN>>>\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='catalog',
+            valid_columns=['regions'],
+            valid_operators=[Operator.IN],
+            valid_directions=[],
+        )

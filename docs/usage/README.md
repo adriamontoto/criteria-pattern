@@ -1,7 +1,6 @@
 # 🧱 Usage Guide
 
-This guide explains the core Criteria Pattern models and how to compose them before converting to SQL or another query
-representation.
+This guide explains the core Criteria Pattern models and how to compose them before converting to SQL or another query representation.
 
 ## Core Models
 
@@ -26,9 +25,7 @@ criteria = Criteria(
 
 `Filter` represents one field/operator/value condition. `Order` represents one field/direction sorting rule.
 
-The field names are backend-neutral strings. They can be public API field names, internal domain fields or database
-column names depending on where you create the criteria. Request converters and SQL converters can map those names before
-validation or SQL rendering.
+The field names are backend-neutral strings. They can be public API field names, internal domain fields or database column names depending on where you create the criteria. Request converters and SQL converters can map those names before validation or SQL rendering.
 
 ## Composition
 
@@ -51,8 +48,7 @@ has_company_email = Criteria(filters=[Filter(field='email', operator=Operator.EN
 criteria = is_active & (is_adult | has_company_email)
 ```
 
-Converters preserve the boolean structure when they render nested filters. Orders from composed criteria are exposed in
-left-to-right order. Pagination prefers the left side when it exists, then falls back to the right side.
+Converters preserve the boolean structure when they render nested filters. Orders from composed criteria are exposed in left-to-right order. Pagination prefers the left side when it exists, then falls back to the right side.
 
 Named methods are also available:
 
@@ -80,8 +76,7 @@ Criteria Pattern supports these filter operators:
 | `IS_NULL`, `IS_NOT_NULL` | value is ignored and treated as `None` by request converters |
 | `IN`, `NOT_IN` | one or more values |
 
-The base `Filter` object stores the value you provide. Request converters parse incoming raw strings or body values into
-the expected shapes before constructing filters.
+The base `Filter` object stores the value you provide. Request converters parse incoming raw strings or body values into the expected shapes before constructing filters.
 
 ## Pagination
 
@@ -107,8 +102,7 @@ You can remove pagination from an existing criteria:
 criteria.clean_pagination()
 ```
 
-`clean_pagination()` mutates the criteria and returns the same instance. On composed criteria it clears pagination from
-the wrapped child criteria.
+`clean_pagination()` mutates the criteria and returns the same instance. On composed criteria it clears pagination from the wrapped child criteria.
 
 ## Validation Behavior
 

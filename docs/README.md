@@ -1,8 +1,6 @@
 # 🤏🏻 Criteria Pattern Documentation
 
-This directory contains deeper guides for using **Criteria Pattern** in real applications. The project root
-[`README.md`](../README.md) is the quick overview; these pages explain the decisions, safety rules and converter
-behaviors in more detail.
+This directory contains deeper guides for using **Criteria Pattern** in real applications. The project root [`README.md`](../README.md) is the quick overview; these pages explain the decisions, safety rules and converter behaviors in more detail.
 
 ## Guides
 
@@ -20,6 +18,4 @@ behaviors in more detail.
 
 ## Quick Safety Rule
 
-Criteria Pattern parameterizes filter values in SQL converters, but SQL identifiers are different: table names, selected
-columns, filter fields and order fields must come from trusted code or explicit allowlists. See the
-[Security Guide](security/README.md) before wiring request data to SQL conversion.
+Criteria Pattern parameterizes filter values in SQL converters, but SQL identifiers are different: table names, selected columns, filter fields and order fields must come from trusted code or explicit allowlists. See the [Security Guide](security/README.md) before wiring request data to SQL conversion.
