@@ -53,7 +53,8 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 `columns` defaults to `['*']`. `'*'` skips selected-column allowlist validation, but criteria fields and order fields still need `valid_columns` when criteria validation is enabled.
 
-`columns_mapping` maps criteria field names to SQL column names during SQL rendering. Criteria validation checks fields after applying `columns_mapping`, so `valid_columns` must contain the SQL column names that will appear in the query.
+`columns_mapping` maps criteria field names to SQL column names or `JsonField` targets. Include the resolved SQL column
+names in `valid_columns`, including backing columns for JSON filters.
 
 ### SQL Example
 
@@ -80,6 +81,25 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     max_page_number=1000,
 )
 ```
+
+### Filtering JSON text
+
+Use the same filter and repository-owned mapping with PostgreSQL, SQLite, MySQL, and MariaDB.
+
+```python
+from criteria_pattern import Criteria, Filter, JsonField, Operator
+from criteria_pattern.converters import CriteriaToPostgresqlConverter
+
+query, parameters = CriteriaToPostgresqlConverter.convert(
+    criteria=Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')]),
+    table='events',
+    columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+    valid_columns=['metadata'],
+    valid_operators=[Operator.EQUAL],
+)
+```
+
+Allowlist the backing SQL column. The request converter's field allowlist uses the exposed filter name. `JsonField` entries are for filters. Ordering by a JSON entry raises `IntegrityError`. Each key names a top-level member, so `provider.name` refers to the literal key containing a dot. Use strings with `EQUAL` and `NOT_EQUAL`, or non-empty lists or tuples of strings with `IN` and `NOT_IN`. A missing key, JSON null, or non-string JSON value yields SQL `NULL` in the comparison. The key or its encoded path and all comparison values stay in driver parameters.
 
 ## BodyToCriteriaConverter
 

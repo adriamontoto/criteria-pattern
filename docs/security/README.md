@@ -156,6 +156,8 @@ SQL converters validate criteria fields **after** applying `columns_mapping`, us
 
 `valid_columns` must contain every mapped SQL column name that filters or orders may reference. The public criteria field name alone is not enough when `columns_mapping` redirects it to a different database column.
 
+Keep `columns_mapping` in repository configuration. For a JSON filter, allowlist its backing column in `valid_columns` and its public field name in the request converter's `valid_fields`. The SQL converter binds the configured top-level key or its encoded path and the comparison values as driver parameters.
+
 ## Operator Allowlisting
 
 Do not expose every operator by default. Operators change query cost and behavior.

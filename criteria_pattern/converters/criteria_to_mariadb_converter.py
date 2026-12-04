@@ -9,10 +9,8 @@ class CriteriaToMariadbConverter(CriteriaToMysqlConverter):
     """
     Convert `Criteria` objects into MariaDB `SELECT` statements.
 
-    MariaDB is highly compatible with MySQL, so this converter inherits MySQL rendering, validation, and positional
-    parameter behavior. See `CriteriaToMysqlConverter.convert` for the full parameter reference, including allowlist and
-    structural limit arguments such as `max_operator_allowlist` and `max_criteria_depth`. This separate class keeps the
-    public API explicit and leaves room for future MariaDB-specific behavior.
+    Inherit SQL rendering, validation, and positional parameter binding from the MySQL converter. See
+    `CriteriaToMysqlConverter.convert` for the arguments, return value, and exceptions.
 
     Example:
     ```python

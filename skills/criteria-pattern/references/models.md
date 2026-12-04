@@ -3,7 +3,7 @@
 Criteria Pattern exposes public model imports from `criteria_pattern`:
 
 ```python
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order, PageNumber, PageSize
+from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order, PageNumber, PageSize
 ```
 
 The package is typed (`criteria_pattern/py.typed`) and supports Python `>=3.11`.
@@ -98,6 +98,10 @@ Properties:
 | `field` | Returns a string. |
 | `operator` | Returns the operator value as a string such as `'EQUAL'`. |
 | `value` | Returns the original value after value-object storage. |
+
+## JsonField
+
+`JsonField(column='metadata', key='provider')` describes a backing JSON column and top-level key for a SQL converter's `columns_mapping`. Both arguments are strings, and dots in the key are literal. The `column` and `key` properties are read-only. Use the same names for `from_primitives()` and `to_primitives()`.
 
 ## Order
 

@@ -10,7 +10,7 @@ from object_mother_pattern import IntegerMother
 from pytest import mark, raises as assert_raises
 from sqlglot import parse_one
 
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order
+from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order
 from criteria_pattern.converters import CriteriaToMariadbConverter
 from criteria_pattern.errors import (
     IntegrityError,
@@ -3024,3 +3024,50 @@ def test_mariadb_array_overlap_obeys_limits_and_allowlists_with_not_overlaps() -
             valid_operators=[Operator.IN],
             valid_directions=[],
         )
+
+
+@mark.unit_testing
+def test_mariadb_json_text_filters_in_composed_criteria() -> None:
+    """
+    Render a mapped JSON filter with ordinary filters, ordering, and pagination.
+    """
+    key = "provider.name's"
+    path = '$."provider.name\'s"'
+    provider = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value="O'Reilly")])
+    source = Criteria(
+        filters=[Filter(field='source', operator=Operator.EQUAL, value='web')],
+        orders=[Order(field='source', direction=Direction.ASC)],
+        page_size=10,
+        page_number=2,
+    )
+    excluded = Criteria(filters=[Filter(field='provider', operator=Operator.IN, value=['openai', 'local'])])
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=(provider | source) & ~excluded,
+        table='events',
+        columns_mapping={'source': 'channel', 'provider': JsonField(column='metadata', key=key)},
+        valid_columns=['metadata', 'channel'],
+        valid_operators=[Operator.EQUAL, Operator.IN],
+        valid_directions=[Direction.ASC],
+    )
+
+    assert query == (
+        'SELECT * FROM `events` WHERE '
+        "((CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
+        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END = %s OR `channel` = %s) '
+        "AND NOT (CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
+        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END IN (%s, %s))) '
+        'ORDER BY `channel` ASC LIMIT %s OFFSET %s;'
+    )
+    assert parameters == [
+        path,
+        path,
+        "O'Reilly",
+        'web',
+        path,
+        path,
+        'openai',
+        'local',
+        10,
+        10,
+    ]

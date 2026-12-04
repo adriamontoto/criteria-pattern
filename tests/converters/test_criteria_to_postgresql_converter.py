@@ -9,7 +9,7 @@ from object_mother_pattern import IntegerMother
 from pytest import mark, raises as assert_raises
 from sqlglot import parse_one
 
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order
+from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order
 from criteria_pattern.converters import CriteriaToPostgresqlConverter
 from criteria_pattern.errors import (
     IntegrityError,
@@ -3034,4 +3034,129 @@ def test_postgresql_array_overlap_obeys_limits_and_allowlists_with_not_overlaps(
             valid_columns=['regions'],
             valid_operators=[Operator.IN],
             valid_directions=[],
+        )
+
+
+@mark.unit_testing
+def test_postgresql_json_text_filters_in_composed_criteria() -> None:
+    """
+    Render a mapped JSON filter with ordinary filters, ordering, and pagination.
+    """
+    key = "provider.name's"
+    provider = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value="O'Reilly")])
+    source = Criteria(
+        filters=[Filter(field='source', operator=Operator.EQUAL, value='web')],
+        orders=[Order(field='source', direction=Direction.ASC)],
+        page_size=10,
+        page_number=2,
+    )
+    excluded = Criteria(filters=[Filter(field='provider', operator=Operator.IN, value=['openai', 'local'])])
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=(provider | source) & ~excluded,
+        table='events',
+        columns_mapping={'source': 'channel', 'provider': JsonField(column='metadata', key=key)},
+        valid_columns=['metadata', 'channel'],
+        valid_operators=[Operator.EQUAL, Operator.IN],
+        valid_directions=[Direction.ASC],
+    )
+
+    assert query == (
+        'SELECT * FROM "events" WHERE '
+        """((CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = 'string' """
+        'THEN "metadata" ->> CAST(%(json_key_0)s AS text) END = %(parameter_1)s OR "channel" = %(parameter_2)s) '
+        """AND NOT (CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_3)s AS text) AS json)) = 'string' """
+        'THEN "metadata" ->> CAST(%(json_key_3)s AS text) END IN (%(parameter_4)s, %(parameter_5)s))) '
+        'ORDER BY "channel" ASC LIMIT %(limit_6)s OFFSET %(offset_7)s;'
+    )
+    assert parameters == {
+        'json_key_0': key,
+        'parameter_1': "O'Reilly",
+        'parameter_2': 'web',
+        'json_key_3': key,
+        'parameter_4': 'openai',
+        'parameter_5': 'local',
+        'limit_6': 10,
+        'offset_7': 10,
+    }
+
+
+@mark.unit_testing
+def test_postgresql_json_filter_requires_backing_column_for_column_validation() -> None:
+    """
+    Check the backing JSON column when validating mapped columns.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<metadata>>>\. Valid columns are <<<provider>>>\.$',
+    ):
+        CriteriaToPostgresqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['provider'],
+            valid_operators=[Operator.EQUAL],
+            check_criteria_injection=False,
+        )
+
+
+@mark.unit_testing
+def test_postgresql_json_filter_requires_backing_column_for_criteria_validation() -> None:
+    """
+    Check the backing JSON column when validating criteria fields.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<metadata>>>\. Valid columns are <<<provider>>>\.$',
+    ):
+        CriteriaToPostgresqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['provider'],
+            valid_operators=[Operator.EQUAL],
+            check_column_injection=False,
+        )
+
+
+@mark.unit_testing
+def test_postgresql_rejects_json_sort_order() -> None:
+    """
+    Reject a sort order on a mapped JSON field.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
+    ):
+        CriteriaToPostgresqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_directions=[Direction.ASC],
+        )
+
+
+@mark.unit_testing
+def test_postgresql_rejects_json_sort_order_without_criteria_validation() -> None:
+    """
+    Reject a JSON sort order during rendering when criteria validation is disabled.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
+    ):
+        CriteriaToPostgresqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_directions=[Direction.ASC],
+            check_criteria_injection=False,
         )

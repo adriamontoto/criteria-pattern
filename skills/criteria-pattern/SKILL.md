@@ -57,6 +57,8 @@ Use the converter that matches the user's boundary:
 
 SQL converters return `(query, parameters)`. PostgreSQL and SQLite return named-parameter dictionaries; MySQL and MariaDB return positional parameter lists.
 
+For filters on top-level JSON strings, use `JsonField` in the SQL converter's `columns_mapping`. See the JSON text example in `references/converters.md`.
+
 ## Secure Production Recipe
 
 For public APIs:

@@ -7,7 +7,7 @@ from json import dumps
 from math import isfinite
 from typing import Any, assert_never
 
-from criteria_pattern import Criteria, Direction, Operator
+from criteria_pattern import Criteria, Direction, JsonField, Operator
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -74,7 +74,7 @@ class CriteriaToSqliteConverter:
         criteria: Criteria,
         table: str,
         columns: Sequence[str] | None = None,
-        columns_mapping: Mapping[str, str] | None = None,
+        columns_mapping: Mapping[str, str | JsonField] | None = None,
         check_table_injection: bool = True,
         check_column_injection: bool = True,
         check_criteria_injection: bool = True,
@@ -94,14 +94,16 @@ class CriteriaToSqliteConverter:
         """
         Convert criteria into a SQLite query and parameter mapping.
 
-        Filter values are parameterized. Validation is on by default. Each `valid_*` allowlist is complete; omitting it
-        or passing `[]` denies that dimension. Omitted `valid_tables` allows only the `table` argument.
+        The query binds comparison values and JSON keys or paths as parameters. Validation is enabled by default.
+        An omitted or empty allowlist denies all entries for its dimension. Omitted `valid_tables` defaults to the
+        given `table`.
 
         Args:
             criteria (Criteria): Criteria to convert.
             table (str): Table to query.
             columns (Sequence[str], optional): Selected columns. Default `['*']` (`'*'` skips column allowlist check).
-            columns_mapping (Mapping[str, str], optional): Criteria field to SQL column names.
+            columns_mapping (Mapping[str, str | JsonField], optional): Maps criteria field names to SQL column names
+            or `JsonField` targets. Use JSON targets for filters and column names for filters or orders.
             check_table_injection (bool, optional): Validate `table` against `valid_tables`. Default `True`.
             check_column_injection (bool, optional): Validate `columns` and mapping targets. Default `True`.
             check_criteria_injection (bool, optional): Validate criteria fields after mapping. Default `True`.
@@ -109,7 +111,8 @@ class CriteriaToSqliteConverter:
             check_direction_injection (bool, optional): Validate directions against `valid_directions`. Default `True`.
             check_pagination_bounds (bool, optional): Cap criteria pagination. Default `True`.
             valid_tables (Sequence[str], optional): Allowed tables; omitted allows only `table`.
-            valid_columns (Sequence[str], optional): Allowed columns and criteria fields; omitted or `[]` allows none.
+            valid_columns (Sequence[str], optional): Allowed SQL column names, including backing columns for JSON
+                filters. An omitted or empty sequence allows no column names.
             valid_operators (Sequence[Operator], optional): Allowed operators; omitted or `[]` allows none.
             valid_directions (Sequence[Direction], optional): Allowed directions; omitted or `[]` allows none.
             max_page_size (int, optional): Max `criteria.page_size`. Default `1000`.
@@ -123,6 +126,7 @@ class CriteriaToSqliteConverter:
             IntegrityError: If a list exceeds `max_in_values`.
             IntegrityError: If the operator allowlist exceeds `max_operator_allowlist`.
             IntegrityError: If overlap values are invalid.
+            IntegrityError: If an order refers to a JSON field.
             InvalidTableError: Table not allowed when `check_table_injection` is enabled.
             InvalidColumnError: If a selected column is not allowed when column checking is enabled.
             InvalidColumnError: If a mapping target is not allowed when column checking is enabled.
@@ -240,16 +244,24 @@ class CriteriaToSqliteConverter:
         return f'{query};', parameters
 
     @classmethod
-    def _process_filters(cls, *, criteria: Criteria, columns_mapping: Mapping[str, str]) -> tuple[str, dict[str, Any]]:
+    def _process_filters(
+        cls,
+        *,
+        criteria: Criteria,
+        columns_mapping: Mapping[str, str | JsonField],
+    ) -> tuple[str, dict[str, Any]]:
         """
-        Process the Criteria object to return an SQL WHERE clause.
+        Render the filter predicate for an SQL `WHERE` clause.
 
         Args:
-            criteria (Criteria): Criteria to process.
-            columns_mapping (Mapping[str, str]): Mapping of column names to aliases.
+            criteria (Criteria): Criteria tree containing the filters.
+            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+
+        Raises:
+            IntegrityError: If an overlap filter contains invalid comparison values.
 
         Returns:
-            tuple[str, dict[str, Any]]: Processed filter string for SQL WHERE clause and parameters for the SQL query.
+            tuple[str, dict[str, Any]]: SQL predicate and named bindings for filter values and JSON paths.
         """
         return cls._process_filters_recursive(criteria=criteria, columns_mapping=columns_mapping)
 
@@ -258,19 +270,22 @@ class CriteriaToSqliteConverter:
         cls,
         *,
         criteria: Criteria,
-        columns_mapping: Mapping[str, str],
+        columns_mapping: Mapping[str, str | JsonField],
         parameters_counter: int = 0,
     ) -> tuple[str, dict[str, Any]]:
         """
-        Process the Criteria object to return an SQL WHERE clause.
+        Render a criterion and its nested filter predicates.
 
         Args:
-            criteria (Criteria): Criteria to process.
-            columns_mapping (Mapping[str, str]): Mapping of column names to aliases.
-            parameters_counter (int): Counter for parameter names to ensure uniqueness.
+            criteria (Criteria): Criteria subtree containing the filters.
+            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+            parameters_counter (int): Starting index for the generated parameter names.
+
+        Raises:
+            IntegrityError: If an overlap filter contains invalid comparison values.
 
         Returns:
-            tuple[str, dict[str, Any]]: Processed filter string for SQL WHERE clause and parameters for the SQL query.
+            tuple[str, dict[str, Any]]: SQL predicate and named bindings for filter values and JSON paths.
         """
         filters = ''
         parameters: dict[str, Any] = {}
@@ -347,9 +362,15 @@ class CriteriaToSqliteConverter:
 
         filter_conditions = []
         for filter in criteria.filters:
-            filter_field = cls._resolve_sql_column(field=filter.field, columns_mapping=columns_mapping)
+            filter_field, json_key = cls._resolve_filter_column(field=filter.field, columns_mapping=columns_mapping)
             quoted_filter_field = cls._quote_double_quoted_identifier(identifier=filter_field)
             operator = Operator(value=filter.operator)
+            if json_key is not None:
+                path_parameter = f'json_path_{parameters_counter}'
+                parameters[path_parameter] = f'$.{dumps(json_key, ensure_ascii=False)}'
+                quoted_filter_field = f"CASE WHEN json_type({quoted_filter_field}, :{path_parameter}) = 'text' THEN json_extract({quoted_filter_field}, :{path_parameter}) END"  # noqa: E501
+                parameters_counter += 1
+
             parameter_name = f'parameter_{parameters_counter}'
             parameter_value = (
                 cls._escape_like_pattern_value(value=filter.value)
@@ -505,16 +526,19 @@ class CriteriaToSqliteConverter:
         return filters, parameters
 
     @classmethod
-    def _process_orders(cls, *, criteria: Criteria, columns_mapping: Mapping[str, str]) -> str:
+    def _process_orders(cls, *, criteria: Criteria, columns_mapping: Mapping[str, str | JsonField]) -> str:
         """
-        Process the Criteria object to return an SQL ORDER BY clause.
+        Render the sort expressions for an SQL `ORDER BY` clause.
 
         Args:
-            criteria (Criteria): Criteria to process.
-            columns_mapping (Mapping[str, str]): Mapping of column names to aliases.
+            criteria (Criteria): Criteria containing the sort orders.
+            columns_mapping (Mapping[str, str | JsonField]): Column mappings used to resolve each order field.
+
+        Raises:
+            IntegrityError: If an order field maps to a `JsonField`.
 
         Returns:
-            str: Processed order string for SQL ORDER BY clause.
+            str: Comma-separated sort expressions.
         """
         orders = ''
 
@@ -536,18 +560,44 @@ class CriteriaToSqliteConverter:
         return orders.rstrip(', ')
 
     @classmethod
-    def _resolve_sql_column(cls, *, field: str, columns_mapping: Mapping[str, str]) -> str:
+    def _resolve_sql_column(cls, *, field: str, columns_mapping: Mapping[str, str | JsonField]) -> str:
         """
-        Resolve a criteria field to the SQL column used in generated queries.
+        Resolve an order field to its SQL column name.
 
         Args:
-            field (str): Criteria field name.
-            columns_mapping (Mapping[str, str]): Criteria field to SQL column mapping.
+            field (str): Criteria order field name.
+            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+
+        Raises:
+            IntegrityError: If the field maps to a `JsonField`.
 
         Returns:
-            str: SQL column name.
+            str: Mapped SQL column name, or the original field name when no mapping applies.
         """
-        return columns_mapping.get(field, field)
+        column, json_key = cls._resolve_filter_column(field=field, columns_mapping=columns_mapping)
+        if json_key is not None:
+            raise IntegrityError(message=f'JSON field <<<{field}>>> is only supported in filters.')
+
+        return column
+
+    @staticmethod
+    def _resolve_filter_column(*, field: str, columns_mapping: Mapping[str, str | JsonField]) -> tuple[str, str | None]:
+        """
+        Resolve a filter field to its backing SQL column and optional JSON key.
+
+        Args:
+            field (str): Criteria filter field name.
+            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+
+        Returns:
+            tuple[str, str | None]: The resolved SQL column name and the literal key for a JSON target. The key is
+                `None` for a regular column.
+        """
+        target = columns_mapping.get(field, field)
+        if isinstance(target, JsonField):
+            return target.column, target.key
+
+        return target, None
 
     @classmethod
     def _validate_table(cls, *, table: str, valid_tables: Sequence[str]) -> None:
@@ -566,15 +616,19 @@ class CriteriaToSqliteConverter:
 
     @classmethod
     def _validate_columns(
-        cls, *, columns: Sequence[str], columns_mapping: Mapping[str, str], valid_columns: Sequence[str]
+        cls,
+        *,
+        columns: Sequence[str],
+        columns_mapping: Mapping[str, str | JsonField],
+        valid_columns: Sequence[str],
     ) -> None:
         """
         Validate selected and mapped column names against an allowlist.
 
         Args:
-            columns (Sequence[str]): Columns of the table to select.
-            columns_mapping (Mapping[str, str]): Mapping of criteria fields to SQL columns.
-            valid_columns (Sequence[str]): Allowed column names.
+            columns (Sequence[str]): SQL columns to select. A `'*'` entry skips its own allowlist check.
+            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+            valid_columns (Sequence[str]): Allowed SQL column names, including backing columns for JSON targets.
 
         Raises:
             InvalidColumnError: If a selected column is not allowed.
@@ -587,7 +641,8 @@ class CriteriaToSqliteConverter:
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
 
-        for column in columns_mapping.values():
+        for target in columns_mapping.values():
+            column = target.column if isinstance(target, JsonField) else target
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
 
@@ -596,26 +651,24 @@ class CriteriaToSqliteConverter:
         cls,
         *,
         criteria: Criteria,
-        columns_mapping: Mapping[str, str],
+        columns_mapping: Mapping[str, str | JsonField],
         valid_columns: Sequence[str],
     ) -> None:
         """
         Validate criteria filter and order fields against an allowlist.
 
-        Filter and order fields are validated after applying `columns_mapping`, so `valid_columns` must contain the SQL
-        column names that will appear in the generated query.
-
         Args:
             criteria (Criteria): Criteria to validate.
-            columns_mapping (Mapping[str, str]): Mapping of criteria fields to SQL columns.
+            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
             valid_columns (Sequence[str]): Allowed SQL column names.
 
         Raises:
             InvalidColumnError: If a resolved filter field is not allowed.
             InvalidColumnError: If a resolved order field is not allowed.
+            IntegrityError: If an order field maps to a `JsonField`.
         """
         for filter in criteria.filters:
-            column = cls._resolve_sql_column(field=filter.field, columns_mapping=columns_mapping)
+            column, _ = cls._resolve_filter_column(field=filter.field, columns_mapping=columns_mapping)
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
 

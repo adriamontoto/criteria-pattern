@@ -104,6 +104,7 @@ Test conventions:
 - Test data helpers come from `object_mother_pattern` and `criteria_pattern.models.testing.mothers`.
 - Tests use `pytest-randomly`, so do not write assertions whose expected value depends on random object-mother output ordering or primitive conversion side effects.
 - Keep exact string and `to_primitives()` assertions deterministic. Prefer fixed values over object mothers when testing formatting or serialization output.
+- Keep unit tests independent of database connections, including in-memory SQLite. Assert generated SQL and bound parameters for converter behavior.
 - Converter tests use `sqlglot`/`sqlglotrs` for SQL parsing and validation where useful.
 
 Coverage is configured in `pyproject.toml` with branch coverage enabled for `criteria_pattern`. CI expects 100% minimum coverage for published reports, so consider uncovered branches and failure paths when changing behavior.
@@ -125,10 +126,11 @@ The canonical style is defined in `pyproject.toml`.
 
 Architecture conventions:
 
-- New criteria models should follow the existing value-object-backed model style.
+- Use `BaseModel` for criteria models, with an explicit `__init__`, underscore-prefixed attributes, and read-only public properties.
 - New filter operators belong in `criteria_pattern/models/filter/operator.py`; update validation, converters, and tests together.
 - New order directions belong in `criteria_pattern/models/order/direction.py`; update validation, converters, and tests together.
 - SQL converter behavior is dialect-specific. Update each dialect converter only when the behavior applies to that dialect.
+- Keep helper functions in the module that uses them. Prefer existing model validation and avoid duplicating it in converters.
 - URL parsing behavior belongs in `criteria_pattern/converters/url_to_criteria_converter.py`.
 - Package-specific exceptions belong under `criteria_pattern/errors/`.
 - Test-only object mothers belong under `criteria_pattern/models/testing/mothers/`.

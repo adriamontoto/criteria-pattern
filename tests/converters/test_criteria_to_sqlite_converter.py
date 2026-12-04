@@ -10,7 +10,7 @@ from object_mother_pattern import IntegerMother
 from pytest import mark, raises as assert_raises
 from sqlglot import parse_one
 
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order
+from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order
 from criteria_pattern.converters import CriteriaToSqliteConverter
 from criteria_pattern.errors import (
     IntegrityError,
@@ -3090,3 +3090,211 @@ def test_criteria_to_sqlite_converter_with_non_string_like_value() -> None:
 
     assert '"name" LIKE :parameter_0' in query
     assert parameters == {'parameter_0': 42}
+
+
+@mark.unit_testing
+def test_sqlite_json_text_filters_in_composed_criteria() -> None:
+    """
+    Render a mapped JSON filter with ordinary filters, ordering, and pagination.
+    """
+    key = "provider.name's"
+    path = '$."provider.name\'s"'
+    provider = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value="O'Reilly")])
+    source = Criteria(
+        filters=[Filter(field='source', operator=Operator.EQUAL, value='web')],
+        orders=[Order(field='source', direction=Direction.ASC)],
+        page_size=10,
+        page_number=2,
+    )
+    excluded = Criteria(filters=[Filter(field='provider', operator=Operator.IN, value=['openai', 'local'])])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=(provider | source) & ~excluded,
+        table='events',
+        columns_mapping={'source': 'channel', 'provider': JsonField(column='metadata', key=key)},
+        valid_columns=['metadata', 'channel'],
+        valid_operators=[Operator.EQUAL, Operator.IN],
+        valid_directions=[Direction.ASC],
+    )
+
+    assert query == (
+        'SELECT * FROM "events" WHERE '
+        """((CASE WHEN json_type("metadata", :json_path_0) = 'text' """
+        'THEN json_extract("metadata", :json_path_0) END = :parameter_1 OR "channel" = :parameter_2) '
+        """AND NOT (CASE WHEN json_type("metadata", :json_path_3) = 'text' """
+        'THEN json_extract("metadata", :json_path_3) END IN (:parameter_4, :parameter_5))) '
+        'ORDER BY "channel" ASC LIMIT :limit_6 OFFSET :offset_7;'
+    )
+    assert parameters == {
+        'json_path_0': path,
+        'parameter_1': "O'Reilly",
+        'parameter_2': 'web',
+        'json_path_3': path,
+        'parameter_4': 'openai',
+        'parameter_5': 'local',
+        'limit_6': 10,
+        'offset_7': 10,
+    }
+
+
+@mark.unit_testing
+def test_sqlite_json_filter_requires_backing_column_for_column_validation() -> None:
+    """
+    Check the backing JSON column when validating mapped columns.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<metadata>>>\. Valid columns are <<<provider>>>\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['provider'],
+            valid_operators=[Operator.EQUAL],
+            check_criteria_injection=False,
+        )
+
+
+@mark.unit_testing
+def test_sqlite_json_filter_requires_backing_column_for_criteria_validation() -> None:
+    """
+    Check the backing JSON column when validating criteria fields.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<metadata>>>\. Valid columns are <<<provider>>>\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['provider'],
+            valid_operators=[Operator.EQUAL],
+            check_column_injection=False,
+        )
+
+
+@mark.unit_testing
+def test_sqlite_rejects_json_sort_order() -> None:
+    """
+    Reject a sort order on a mapped JSON field.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_directions=[Direction.ASC],
+        )
+
+
+@mark.unit_testing
+def test_sqlite_rejects_json_sort_order_without_criteria_validation() -> None:
+    """
+    Reject a JSON sort order during rendering when criteria validation is disabled.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_directions=[Direction.ASC],
+            check_criteria_injection=False,
+        )
+
+
+@mark.unit_testing
+def test_sqlite_json_filter_treats_dotted_keys_as_literal() -> None:
+    """
+    Bind the key with punctuation as one quoted JSON path segment.
+    """
+    key = "provider.name's"
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')]),
+        table='events',
+        columns=['id'],
+        columns_mapping={'provider': JsonField(column='metadata', key=key)},
+        valid_columns=['id', 'metadata'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == (
+        'SELECT "id" FROM "events" WHERE '
+        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
+        'THEN json_extract("metadata", :json_path_0) END = :parameter_1;'
+    )
+    assert parameters == {'json_path_0': '$."provider.name\'s"', 'parameter_1': 'openai'}
+
+
+@mark.unit_testing
+def test_sqlite_json_filter_uses_the_operator_allowlist() -> None:
+    """
+    Apply the same operator allowlist to JSON-backed filters.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.GREATER, value='a')])
+
+    with assert_raises(expected_exception=InvalidOperatorError, match='Invalid operator specified <<<GREATER>>>'):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_sqlite_json_filter_renders_inequality_for_text() -> None:
+    """
+    Render inequality against the text-only JSON expression.
+    """
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=Criteria(filters=[Filter(field='provider', operator=Operator.NOT_EQUAL, value='openai')]),
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_EQUAL],
+    )
+
+    assert query == (
+        'SELECT * FROM "events" WHERE '
+        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
+        'THEN json_extract("metadata", :json_path_0) END != :parameter_1;'
+    )
+    assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'openai'}
+
+
+@mark.unit_testing
+def test_sqlite_json_filter_binds_each_not_in_value() -> None:
+    """
+    Bind the JSON path and each value in the exclusion list.
+    """
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=Criteria(filters=[Filter(field='provider', operator=Operator.NOT_IN, value=('chrome', 'true'))]),
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert query == (
+        'SELECT * FROM "events" WHERE '
+        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
+        'THEN json_extract("metadata", :json_path_0) END NOT IN (:parameter_1, :parameter_2);'
+    )
+    assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'chrome', 'parameter_2': 'true'}

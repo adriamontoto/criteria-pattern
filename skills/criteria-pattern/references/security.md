@@ -125,6 +125,8 @@ Request converters apply `fields_mapping` before validating request fields. Ther
 
 SQL converters apply `columns_mapping` before validating criteria fields and order fields. Therefore `valid_columns` must contain mapped SQL column names, not only public names.
 
+Keep `columns_mapping` in repository code. Allowlist the backing SQL column in `valid_columns` and the exposed filter name in the request converter. Bindings include the configured top-level key or its encoded path and comparison values.
+
 For public APIs, prefer mapping public names in the request converter so the final `Criteria` contains internal field names before SQL conversion.
 
 ## Operator Exposure
