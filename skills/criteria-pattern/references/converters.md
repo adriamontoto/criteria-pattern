@@ -88,6 +88,7 @@ Use `BodyToCriteriaConverter` for decoded mappings, usually JSON request bodies.
 Accepted top-level keys:
 
 - `filters`
+- `where`
 - `orders`
 - `page_size`
 - `page_number`
@@ -112,6 +113,7 @@ criteria = BodyToCriteriaConverter.convert(
     max_orders=100,
     max_in_values=100,
     max_operator_allowlist=len(Operator),
+    max_criteria_depth=32,
 )
 ```
 
@@ -131,6 +133,30 @@ body = {
 
 `fields_mapping` is applied before validation, so `valid_fields` should contain mapped internal names.
 
+For boolean expressions use `where` instead of `filters`. A leaf uses the same keys as a flat filter. `and` and `or` contain lists of at least two expressions; `not` contains one expression. These can be nested:
+
+```python
+body = {
+    'where': {
+        'and': [
+            {'field': 'status', 'operator': 'EQUAL', 'value': 'ACTIVE'},
+            {'or': [
+                {'field': 'role', 'operator': 'EQUAL', 'value': 'ADMIN'},
+                {'field': 'role', 'operator': 'EQUAL', 'value': 'OWNER'},
+            ]},
+        ],
+    },
+    'page_size': 20,
+}
+criteria = BodyToCriteriaConverter.convert(
+    body=body,
+    valid_fields=['status', 'role'],
+    valid_operators=[Operator.EQUAL],
+)
+```
+
+Supplying `filters` and `where` together is an error. Field/operator mappings and allowlists apply to every leaf; `max_filters` counts all leaves, `max_in_values` limits each `IN`, `NOT_IN`, `OVERLAPS`, and `NOT_OVERLAPS` list, and `max_criteria_depth` bounds both nesting and the generated criteria tree. `BETWEEN` and `NOT_BETWEEN` require exactly two values. Orders and pagination apply to the complete expression. SQL converters enforce their own depth limits separately.
+
 ## UrlToCriteriaConverter
 
 Use `UrlToCriteriaConverter` for explicit bracketed URL query parameters:
@@ -145,7 +171,7 @@ page_size=20
 page_number=1
 ```
 
-Signature shape is like the body converter except there is no `operator_mapping`:
+Signature shape is like the body converter except there is no `operator_mapping` or `max_criteria_depth`:
 
 ```python
 criteria = UrlToCriteriaConverter.convert(

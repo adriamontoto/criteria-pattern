@@ -40,13 +40,14 @@ Disable `check_*` flags only for trusted application-built criteria in internal 
 
 ## Structural Limits
 
-Defaults in criteria-pattern 4.0.0:
+Defaults for the current API:
 
 | Limit | Default |
 | --- | --- |
 | Request `max_filters` | 100 |
 | Request `max_orders` | 100 |
 | Request `max_in_values` | 100 |
+| Body `max_criteria_depth` for `where` | 32 |
 | Request `max_page_size` | 1000 |
 | Request `max_page_number` | 10000 |
 | SQL `max_criteria_depth` | 32 |

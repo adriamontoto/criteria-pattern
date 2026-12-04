@@ -88,6 +88,7 @@ Use `BodyToCriteriaConverter` for decoded dictionaries, usually from JSON reques
 Accepted top-level keys:
 
 - `filters`
+- `where`
 - `orders`
 - `page_size`
 - `page_number`
@@ -113,6 +114,29 @@ criteria = BodyToCriteriaConverter.convert(
     valid_directions=[Direction.DESC],
 )
 ```
+
+For nested conditions, use `where` instead of `filters`:
+
+```python
+criteria = BodyToCriteriaConverter.convert(
+    body={
+        'where': {
+            'and': [
+                {'field': 'status', 'operator': 'EQUAL', 'value': 'ACTIVE'},
+                {'or': [
+                    {'field': 'role', 'operator': 'EQUAL', 'value': 'ADMIN'},
+                    {'field': 'role', 'operator': 'EQUAL', 'value': 'OWNER'},
+                ]},
+            ],
+        },
+        'page_size': 20,
+    },
+    valid_fields=['status', 'role'],
+    valid_operators=[Operator.EQUAL],
+)
+```
+
+Each `where` expression is a filter, an `and` or `or` group containing at least two expressions, or a `not` group containing one expression (for example, `{'not': {'field': 'status', 'operator': 'EQUAL', 'value': 'DELETED'}}`). Groups can be nested. `filters` and `where` cannot be supplied together. Orders and pagination still apply to the whole expression. Field and operator mappings and allowlists apply to every nested filter, and `max_filters` counts all filters. `max_in_values` limits each `IN`, `NOT_IN`, `OVERLAPS`, and `NOT_OVERLAPS` list; `BETWEEN` and `NOT_BETWEEN` require exactly two values. `max_criteria_depth` limits request nesting and the resulting criteria tree; it defaults to 32. The SQL converters also enforce their own criteria depth limit, which defaults to 32.
 
 Body operator aliases are intentionally forgiving. Examples include:
 

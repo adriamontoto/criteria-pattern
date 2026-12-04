@@ -20,11 +20,14 @@ class BodyToCriteriaConverter:
     """
     Convert mapping-based request bodies into `Criteria` objects.
 
-    The expected body shape is a mapping with optional `filters`, `orders`, `page_size`, and `page_number` keys. Filters
-    and orders are parsed from lists of dictionaries, with optional field and operator alias mapping before validation.
+    The expected body shape is a mapping with optional `filters` or `where`, `orders`, `page_size`, and `page_number`.
+    Filters and orders are parsed with optional field and operator alias mapping before validation. `where` supports
+    nested `and`, `or`, and `not` expressions as an alternative to the flat `filters` list. A request cannot contain
+    both `filters` and `where`. Ordering and pagination apply to the complete expression.
 
     Example:
     ```python
+    from criteria_pattern import Operator
     from criteria_pattern.converters import BodyToCriteriaConverter
 
     body = {
@@ -51,8 +54,9 @@ class BodyToCriteriaConverter:
     DEFAULT_MAX_PAGE_SIZE = 1000
     DEFAULT_MAX_PAGE_NUMBER = 10000
     DEFAULT_MAX_OPERATOR_ALLOWLIST = len(Operator)
+    DEFAULT_MAX_CRITERIA_DEPTH = 32
 
-    _ALLOWED_BODY_KEYS: ClassVar[set[str]] = {'filters', 'orders', 'page_size', 'page_number'}
+    _ALLOWED_BODY_KEYS: ClassVar[set[str]] = {'filters', 'where', 'orders', 'page_size', 'page_number'}
     _FILTER_KEYS: ClassVar[set[str]] = {'field', 'operator', 'value'}
     _ORDER_KEYS: ClassVar[set[str]] = {'field', 'direction'}
     _MISSING: ClassVar[object] = object()
@@ -121,6 +125,7 @@ class BodyToCriteriaConverter:
         max_orders: int = DEFAULT_MAX_ORDERS,
         max_in_values: int = DEFAULT_MAX_IN_VALUES,
         max_operator_allowlist: int = DEFAULT_MAX_OPERATOR_ALLOWLIST,
+        max_criteria_depth: int = DEFAULT_MAX_CRITERIA_DEPTH,
     ) -> Criteria:
         """
         Convert a decoded body mapping into criteria.
@@ -128,8 +133,12 @@ class BodyToCriteriaConverter:
         Validation is on by default. Each `valid_*` allowlist is complete; omitting it or passing `[]` denies that
         dimension. `fields_mapping` and `operator_mapping` are applied before validation.
 
+        A `where` expression is a filter mapping, an `and` or `or` mapping containing at least two expressions, or a
+        `not` mapping containing one expression. The mappings and allowlists apply to every filter in the tree. The
+        `filters` and `where` keys are mutually exclusive, including when `filters` is empty.
+
         Args:
-            body (Mapping[str, Any]): Decoded body (`filters`, `orders`, `page_size`, `page_number`).
+            body (Mapping[str, Any]): Decoded body (`filters` or `where`, `orders`, `page_size`, `page_number`).
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
             operator_mapping (Mapping[str, Operator], optional): Extra operator aliases for the body parser.
             check_field_injection (bool, optional): Validate fields against `valid_fields`. Default `True`.
@@ -141,10 +150,13 @@ class BodyToCriteriaConverter:
             valid_directions (Sequence[Direction], optional): Allowed directions; omitted or `[]` allows none.
             max_page_size (int, optional): Max `page_size`. Default `1000`.
             max_page_number (int, optional): Max `page_number`. Default `10000`.
-            max_filters (int, optional): Max filters in the body. Default `100`.
+            max_filters (int, optional): Max filters in the body, including all `where` leaves. Default `100`.
             max_orders (int, optional): Max orders in the body. Default `100`.
-            max_in_values (int, optional): Max values per `IN` / `NOT_IN` list. Default `100`.
+            max_in_values (int, optional): Max values per `IN`, `NOT_IN`, `OVERLAPS`, or `NOT_OVERLAPS` list.
+                Default `100`.
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
+            max_criteria_depth (int, optional): Max request nesting and generated criteria depth for `where`. The
+                generated depth includes the node used to attach orders or pagination when present. Default `32`.
 
         Raises:
             IntegrityError: If the body is invalid.
@@ -157,10 +169,36 @@ class BodyToCriteriaConverter:
 
         Returns:
             Criteria: Parsed criteria.
+
+        Example:
+        ```python
+        from criteria_pattern import Operator
+        from criteria_pattern.converters import BodyToCriteriaConverter
+
+        criteria = BodyToCriteriaConverter.convert(
+            body={
+                'where': {
+                    'and': [
+                        {'field': 'status', 'operator': 'EQUAL', 'value': 'ACTIVE'},
+                        {
+                            'or': [
+                                {'field': 'role', 'operator': 'EQUAL', 'value': 'ADMIN'},
+                                {'field': 'role', 'operator': 'EQUAL', 'value': 'OWNER'},
+                            ]
+                        },
+                    ],
+                },
+            },
+            valid_fields=['status', 'role'],
+            valid_operators=[Operator.EQUAL],
+        )
+        ```
         """
         fields_mapping = fields_mapping or {}
         operator_mapping = cls._build_operator_mapping(mapping=operator_mapping)
         body_mapping = cls._validate_body(body=body)
+        if 'filters' in body_mapping and 'where' in body_mapping:
+            raise IntegrityError(message='BodyToCriteriaConverter body cannot contain both filters and where.')
 
         criteria = Criteria(
             filters=cls._parse_filters(
@@ -180,6 +218,27 @@ class BodyToCriteriaConverter:
             page_size=body_mapping.get('page_size'),
             page_number=body_mapping.get('page_number'),
         )
+
+        if 'where' in body_mapping:
+            where, where_depth = cls._parse_where(
+                value=body_mapping['where'],
+                fields_mapping=fields_mapping,
+                operator_mapping=operator_mapping,
+                max_filters=max_filters,
+                max_in_values=max_in_values,
+                max_criteria_depth=max_criteria_depth,
+                depth=0,
+                filter_count=[0],
+                path='where',
+            )
+            if criteria.has_orders() or criteria.has_page_size():
+                if where_depth + 1 > max_criteria_depth:
+                    raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+                criteria = criteria & where
+
+            else:
+                criteria = where
 
         if check_operator_injection and valid_operators is not None:
             cls._ensure_operator_allowlist_size(
@@ -402,6 +461,8 @@ class BodyToCriteriaConverter:
             value (object): The raw filters body value.
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
             operator_mapping (Mapping[str, Operator]): The operator mapping.
+            max_filters (int): Maximum number of filters.
+            max_in_values (int): Maximum number of values in a membership or overlap filter.
 
         Raises:
             IntegrityError: If filters are not a list.
@@ -429,39 +490,210 @@ class BodyToCriteriaConverter:
                 limit=max_filters,
                 resource='filters',
             )
-            filter_body = cls._validate_filter_body(value=item, index=index)
-            operator = cls._parse_operator(
-                value=filter_body['operator'],
-                index=index,
-                operator_mapping=operator_mapping,
-            )
-            raw_field = filter_body['field']
-            field = fields_mapping.get(raw_field, raw_field) if isinstance(raw_field, str) else raw_field
             filters.append(
-                Filter.from_primitives(
-                    primitives={
-                        'field': field,
-                        'operator': operator,
-                        'value': cls._parse_filter_value(
-                            value=filter_body.get('value', cls._MISSING),
-                            operator=operator,
-                            index=index,
-                            max_in_values=max_in_values,
-                        ),
-                    }
+                cls._parse_filter(
+                    value=item,
+                    path=f'filters[{index}]',
+                    fields_mapping=fields_mapping,
+                    operator_mapping=operator_mapping,
+                    max_in_values=max_in_values,
                 )
             )
 
         return filters
 
     @classmethod
-    def _validate_filter_body(cls, *, value: object, index: int) -> Mapping[str, Any]:
+    def _parse_filter(
+        cls,
+        *,
+        value: object,
+        path: str,
+        fields_mapping: Mapping[str, str],
+        operator_mapping: Mapping[str, Operator],
+        max_in_values: int,
+    ) -> Filter[Any]:
+        """
+        Parse one filter using its body path for validation errors.
+
+        Args:
+            value (object): The raw filter mapping.
+            path (str): The filter location in the request body.
+            fields_mapping (Mapping[str, str]): External field names mapped to internal names.
+            operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
+            max_in_values (int): Maximum number of values in a membership or overlap filter.
+
+        Raises:
+            IntegrityError: If the filter or its values are invalid.
+
+        Returns:
+            Filter[Any]: The parsed filter.
+        """
+        filter_body = cls._validate_filter_body(value=value, path=path)
+        operator = cls._parse_operator(value=filter_body['operator'], path=path, operator_mapping=operator_mapping)
+        raw_field = filter_body['field']
+        field = fields_mapping.get(raw_field, raw_field) if isinstance(raw_field, str) else raw_field
+        parsed_value = cls._parse_filter_value(
+            value=filter_body.get('value', cls._MISSING),
+            operator=operator,
+            path=path,
+            max_in_values=max_in_values,
+        )
+
+        try:
+            return Filter.from_primitives(primitives={'field': field, 'operator': operator, 'value': parsed_value})
+
+        except IntegrityError as error:
+            if path.startswith('where'):
+                raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>>: {error}') from error
+
+            raise error
+
+    @classmethod
+    def _parse_where(
+        cls,
+        *,
+        value: object,
+        fields_mapping: Mapping[str, str],
+        operator_mapping: Mapping[str, Operator],
+        max_filters: int,
+        max_in_values: int,
+        max_criteria_depth: int,
+        depth: int,
+        filter_count: list[int],
+        path: str,
+    ) -> tuple[Criteria, int]:
+        """
+        Parse a bounded boolean expression into a criteria tree.
+
+        Args:
+            value (object): The expression to parse.
+            fields_mapping (Mapping[str, str]): External field names mapped to internal names.
+            operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
+            max_filters (int): Maximum number of filter leaves across the expression.
+            max_in_values (int): Maximum number of values in a membership or overlap filter.
+            max_criteria_depth (int): Maximum request nesting and generated criteria depth.
+            depth (int): Current request nesting depth, with the root at zero.
+            filter_count (list[int]): Shared single-item counter for parsed filter leaves.
+            path (str): The expression location in the request body.
+
+        Raises:
+            IntegrityError: If the expression is malformed or exceeds a structural limit.
+
+        Returns:
+            tuple[Criteria, int]: The parsed criteria and its generated tree depth, with a leaf at zero.
+        """
+        if depth > max_criteria_depth:
+            raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+        if not isinstance(value, Mapping):
+            raise IntegrityError(message=f'BodyToCriteriaConverter {path} must be a mapping. Got <<<{type(value).__name__}>>> type.')  # noqa: E501  # fmt: skip
+
+        node = cls._ensure_mapping(value=value, path=path)
+        group_keys = set(node) & {'and', 'or', 'not'}
+        if not group_keys:
+            cls._ensure_index_below_limit(index=filter_count[0], limit=max_filters, resource='filters')
+            filter = cls._parse_filter(
+                value=node,
+                path=path,
+                fields_mapping=fields_mapping,
+                operator_mapping=operator_mapping,
+                max_in_values=max_in_values,
+            )
+            filter_count[0] += 1
+
+            return Criteria(filters=[filter]), 0
+
+        if len(node) != 1:
+            raise IntegrityError(message=f'BodyToCriteriaConverter {path} groups must contain exactly one group key.')
+
+        group = next(iter(group_keys))
+        if group == 'not':
+            child, child_depth = cls._parse_where(
+                value=node[group],
+                fields_mapping=fields_mapping,
+                operator_mapping=operator_mapping,
+                max_filters=max_filters,
+                max_in_values=max_in_values,
+                max_criteria_depth=max_criteria_depth,
+                depth=depth + 1,
+                filter_count=filter_count,
+                path=f'{path}.not',
+            )
+            if child_depth + 1 > max_criteria_depth:
+                raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+            return ~child, child_depth + 1
+
+        children = node[group]
+        if not isinstance(children, list) or len(children) < 2:
+            raise IntegrityError(message=f'BodyToCriteriaConverter {path}.{group} must contain a list of at least two expressions.')  # noqa: E501  # fmt: skip
+
+        parsed = [
+            cls._parse_where(
+                value=child,
+                fields_mapping=fields_mapping,
+                operator_mapping=operator_mapping,
+                max_filters=max_filters,
+                max_in_values=max_in_values,
+                max_criteria_depth=max_criteria_depth,
+                depth=depth + 1,
+                filter_count=filter_count,
+                path=f'{path}.{group}[{index}]',
+            )
+            for index, child in enumerate(children)
+        ]
+
+        return cls._combine_where_group(parsed=parsed, group=group, max_criteria_depth=max_criteria_depth)
+
+    @classmethod
+    def _combine_where_group(
+        cls,
+        *,
+        parsed: list[tuple[Criteria, int]],
+        group: str,
+        max_criteria_depth: int,
+    ) -> tuple[Criteria, int]:
+        """
+        Build a balanced binary criteria tree for an `and` or `or` group.
+
+        Args:
+            parsed (list[tuple[Criteria, int]]): Parsed children paired with their generated tree depths.
+            group (str): The boolean group, either `and` or `or`.
+            max_criteria_depth (int): Maximum depth of the generated criteria tree.
+
+        Raises:
+            IntegrityError: If the generated tree exceeds its depth limit.
+
+        Returns:
+            tuple[Criteria, int]: The combined criteria and its generated tree depth.
+        """
+        while len(parsed) > 1:
+            combined: list[tuple[Criteria, int]] = []
+            for index in range(0, len(parsed), 2):
+                if index + 1 == len(parsed):
+                    combined.append(parsed[index])
+                    continue
+
+                left, left_depth = parsed[index]
+                right, right_depth = parsed[index + 1]
+                combined_depth = max(left_depth, right_depth) + 1
+                if combined_depth > max_criteria_depth:
+                    raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+                combined.append((left & right if group == 'and' else left | right, combined_depth))
+
+            parsed = combined
+
+        return parsed[0]
+
+    @classmethod
+    def _validate_filter_body(cls, *, value: object, path: str) -> Mapping[str, Any]:
         """
         Validate a filter body.
 
         Args:
             value (object): The raw filter body value.
-            index (int): The filter index.
+            path (str): The filter body path.
 
         Raises:
             IntegrityError: If the filter body is not a mapping.
@@ -472,12 +704,12 @@ class BodyToCriteriaConverter:
         Returns:
             Mapping[str, Any]: The validated filter body.
         """
-        filter_body = cls._ensure_mapping(value=value, path=f'filters[{index}]')
+        filter_body = cls._ensure_mapping(value=value, path=path)
         cls._validate_keys(
             keys=set(filter_body),
             allowed_keys=cls._FILTER_KEYS,
             required_keys={'field', 'operator'},
-            path=f'filters[{index}]',
+            path=path,
         )
 
         return filter_body
@@ -487,7 +719,7 @@ class BodyToCriteriaConverter:
         cls,
         *,
         value: object,
-        index: int,
+        path: str,
         operator_mapping: Mapping[str, Operator],
     ) -> Operator:
         """
@@ -495,7 +727,7 @@ class BodyToCriteriaConverter:
 
         Args:
             value (object): The raw operator value.
-            index (int): The filter index.
+            path (str): The filter body path.
             operator_mapping (Mapping[str, Operator]): The operator mapping.
 
         Raises:
@@ -509,23 +741,24 @@ class BodyToCriteriaConverter:
             return value
 
         if not isinstance(value, str):
-            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<filters[{index}]>>> has unsupported operator <<<{value}>>>.')  # noqa: E501  # fmt: skip
+            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> has unsupported operator <<<{value}>>>.')  # noqa: E501  # fmt: skip
 
         operator = operator_mapping.get(cls._normalize_operator_key(operator=value))
         if operator is None:
-            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<filters[{index}]>>> has unsupported operator <<<{value}>>>.')  # noqa: E501  # fmt: skip
+            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> has unsupported operator <<<{value}>>>.')  # noqa: E501  # fmt: skip
 
         return operator
 
     @classmethod
-    def _parse_filter_value(cls, *, value: object, operator: Operator, index: int, max_in_values: int) -> object:
+    def _parse_filter_value(cls, *, value: object, operator: Operator, path: str, max_in_values: int) -> object:
         """
         Parse a filter value according to operator value-shape requirements.
 
         Args:
             value (object): The raw filter value.
             operator (Operator): The parsed operator.
-            index (int): The filter index.
+            path (str): The filter body path.
+            max_in_values (int): Maximum number of values in a membership or overlap filter.
 
         Raises:
             IntegrityError: If the filter value is missing.
@@ -542,28 +775,36 @@ class BodyToCriteriaConverter:
             return None
 
         if value is cls._MISSING:
-            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<filters[{index}]>>> has missing value.')
+            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> has missing value.')
 
         if operator in (Operator.BETWEEN, Operator.NOT_BETWEEN):
-            return cls._parse_between_value(value=value, index=index)
+            return cls._parse_between_value(value=value, path=path)
 
         if operator in (Operator.IN, Operator.NOT_IN):
-            return cls._parse_list_value(value=value, index=index, max_in_values=max_in_values)
+            return cls._parse_list_value(value=value, path=path, max_in_values=max_in_values)
 
         if operator in (Operator.OVERLAPS, Operator.NOT_OVERLAPS):
-            values = cls._parse_list_value(value=value, index=index, max_in_values=max_in_values)
-            return cls._validate_overlap_values(value=values)
+            values = cls._parse_list_value(value=value, path=path, max_in_values=max_in_values)
+
+            try:
+                return cls._validate_overlap_values(value=values)
+
+            except IntegrityError as error:
+                if path.startswith('where'):
+                    raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>>: {error}') from error
+
+                raise
 
         return value
 
     @staticmethod
-    def _parse_between_value(*, value: object, index: int) -> list[Any]:
+    def _parse_between_value(*, value: object, path: str) -> list[Any]:
         """
         Parse a BETWEEN filter value.
 
         Args:
             value (object): The raw filter value.
-            index (int): The filter index.
+            path (str): The filter body path.
 
         Raises:
             IntegrityError: If the value is neither a list nor a tuple.
@@ -573,18 +814,19 @@ class BodyToCriteriaConverter:
             list[Any]: The parsed BETWEEN values.
         """
         if not isinstance(value, (list, tuple)) or len(value) != 2:
-            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<filters[{index}]>>> expects exactly two values for BETWEEN operators.')  # noqa: E501  # fmt: skip
+            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> expects exactly two values for BETWEEN operators.')  # noqa: E501  # fmt: skip
 
         return list(value)
 
     @classmethod
-    def _parse_list_value(cls, *, value: object, index: int, max_in_values: int) -> list[Any]:
+    def _parse_list_value(cls, *, value: object, path: str, max_in_values: int) -> list[Any]:
         """
         Parse a list-valued filter.
 
         Args:
             value (object): The raw filter value.
-            index (int): The filter index.
+            path (str): The filter body path.
+            max_in_values (int): Maximum number of values in the list.
 
         Raises:
             IntegrityError: If the value is neither a list nor a tuple.
@@ -595,13 +837,13 @@ class BodyToCriteriaConverter:
             list[Any]: The parsed list values.
         """
         if not isinstance(value, (list, tuple)) or not value:
-            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<filters[{index}]>>> expects at least one value for IN operators.')  # noqa: E501  # fmt: skip
+            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> expects at least one value for IN operators.')  # noqa: E501  # fmt: skip
 
         parsed_values = list(value)
         cls._ensure_sequence_size(
             values=parsed_values,
             limit=max_in_values,
-            resource=f'IN values for filter <<<filters[{index}]>>>',
+            resource=f'IN values for filter <<<{path}>>>',
         )
 
         return parsed_values

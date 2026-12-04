@@ -2,12 +2,17 @@
 Test BodyToCriteriaConverter class.
 """
 
+from re import escape
 from typing import Any, cast
 
 from pytest import mark, raises as assert_raises
 
 from criteria_pattern import Criteria, Direction, Filter, Operator, Order
-from criteria_pattern.converters import BodyToCriteriaConverter
+from criteria_pattern.converters import (
+    BodyToCriteriaConverter,
+    CriteriaToPostgresqlConverter,
+    CriteriaToSqliteConverter,
+)
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -1002,3 +1007,472 @@ def test_body_overlap_rejects_non_finite_values() -> None:
             valid_fields=['regions'],
             valid_operators=[Operator.OVERLAPS],
         )
+
+
+@mark.unit_testing
+def test_nested_where_filters_and_pagination_in_sqlite() -> None:
+    """
+    Test nested AND, OR, and NOT filters with ordering and pagination in SQLite SQL.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={
+            'where': {
+                'and': [
+                    {'field': 'state', 'operator': 'eq', 'value': 'ACTIVE'},
+                    {
+                        'or': [
+                            {'field': 'role', 'operator': 'EQUAL', 'value': 'ADMIN'},
+                            {'not': {'field': 'role', 'operator': 'EQUAL', 'value': 'GUEST'}},
+                        ]
+                    },
+                ]
+            },
+            'orders': [{'field': 'identifier', 'direction': 'DESC'}],
+            'page_size': 1,
+            'page_number': 2,
+        },
+        fields_mapping={'state': 'status'},
+        valid_fields=['status', 'role', 'identifier'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.DESC],
+    )
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='devices',
+        valid_columns=['status', 'role', 'identifier'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.DESC],
+    )
+
+    assert query == (
+        'SELECT * FROM "devices" WHERE ("status" = :parameter_0 '
+        'AND ("role" = :parameter_1 OR NOT ("role" = :parameter_2))) '
+        'ORDER BY "identifier" DESC LIMIT :limit_3 OFFSET :offset_4;'
+    )
+    assert parameters == {
+        'parameter_0': 'ACTIVE',
+        'parameter_1': 'ADMIN',
+        'parameter_2': 'GUEST',
+        'limit_3': 1,
+        'offset_4': 1,
+    }
+
+
+@mark.unit_testing
+def test_nested_single_filter_and_custom_operator_mapping() -> None:
+    """
+    Test a single nested filter with mapped field and operator aliases.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'where': {'field': 'external', 'operator': 'after', 'value': 12}},
+        fields_mapping={'external': 'age'},
+        operator_mapping={'after': Operator.GREATER},
+        valid_fields=['age'],
+        valid_operators=[Operator.GREATER],
+    )
+
+    assert criteria.filters[0].field == 'age'
+    assert criteria.filters[0].operator == Operator.GREATER
+    assert criteria.filters[0].value == 12
+
+
+@mark.unit_testing
+def test_nested_where_postgresql_conversion_preserves_parameters() -> None:
+    """
+    Test that nested filter values remain bound parameters in PostgreSQL SQL.
+    """
+    value = "ADMIN' OR TRUE --"
+    criteria = BodyToCriteriaConverter.convert(
+        body={
+            'where': {
+                'or': [
+                    {'field': 'role', 'operator': 'EQUAL', 'value': value},
+                    {'field': 'role', 'operator': 'EQUAL', 'value': 'OWNER'},
+                ]
+            }
+        },
+        valid_fields=['role'],
+        valid_operators=[Operator.EQUAL],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='devices',
+        valid_columns=['role'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "devices" WHERE ("role" = %(parameter_0)s OR "role" = %(parameter_1)s);'
+    assert parameters == {'parameter_0': value, 'parameter_1': 'OWNER'}
+
+
+@mark.unit_testing
+def test_nested_where_rejects_null_expression() -> None:
+    """
+    Test that a null where expression is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where must be a mapping\. Got <<<NoneType>>> type\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': None})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_list_expression() -> None:
+    """
+    Test that a list is not accepted as a where expression.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where must be a mapping\. Got <<<list>>> type\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': []})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_empty_expression() -> None:
+    """
+    Test that an empty where expression is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where has missing keys <<<field, operator>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {}})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_empty_and_group() -> None:
+    """
+    Test that an AND group cannot be empty.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where\.and must contain a list of at least two expressions\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {'and': []}})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_single_or_child() -> None:
+    """
+    Test that an OR group requires at least two expressions.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where\.or must contain a list of at least two expressions\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {'or': [1]}})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_non_list_or_group() -> None:
+    """
+    Test that an OR group must contain a list.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where\.or must contain a list of at least two expressions\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {'or': 'bad'}})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_null_not_child() -> None:
+    """
+    Test that a NOT group cannot contain a null expression.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where\.not must be a mapping\. Got <<<NoneType>>> type\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {'not': None}})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_multiple_group_keys() -> None:
+    """
+    Test that a group cannot contain both AND and OR keys.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where groups must contain exactly one group key\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {'and': [], 'or': []}})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_group_with_filter_key() -> None:
+    """
+    Test that a group cannot also contain a filter key.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where groups must contain exactly one group key\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {'not': {}, 'field': 'status'}})
+
+
+@mark.unit_testing
+def test_nested_where_rejects_missing_filter_value() -> None:
+    """
+    Test that a filter leaf requires a value for equality.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError, match=r'^BodyToCriteriaConverter filter <<<where>>> has missing value\.$'
+    ):
+        BodyToCriteriaConverter.convert(body={'where': {'field': 'status', 'operator': 'EQUAL'}})
+
+
+def _assert_nested_where_error_path(*, leaf: object, message: str, max_in_values: int = 2) -> None:
+    """
+    Assert that a nested expression error identifies the failing request path.
+    """
+    with assert_raises(expected_exception=IntegrityError, match=rf'where\.and\[1\]\.not.*{escape(message)}'):
+        BodyToCriteriaConverter.convert(
+            body={
+                'where': {
+                    'and': [
+                        {'field': 'status', 'operator': 'EQUAL', 'value': 'ACTIVE'},
+                        {'not': leaf},
+                    ]
+                }
+            },
+            max_in_values=max_in_values,
+        )
+
+
+@mark.unit_testing
+def test_nested_where_missing_operator_error_identifies_path() -> None:
+    """
+    Test that a missing operator error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(leaf={'field': 'status'}, message='missing keys')
+
+
+@mark.unit_testing
+def test_nested_where_invalid_operator_error_identifies_path() -> None:
+    """
+    Test that an unsupported operator error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(
+        leaf={'field': 'status', 'operator': 'INVALID', 'value': 1}, message='unsupported operator'
+    )
+
+
+@mark.unit_testing
+def test_nested_where_missing_value_error_identifies_path() -> None:
+    """
+    Test that a missing value error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(leaf={'field': 'status', 'operator': 'EQUAL'}, message='missing value')
+
+
+@mark.unit_testing
+def test_nested_where_invalid_between_error_identifies_path() -> None:
+    """
+    Test that an invalid BETWEEN value error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(
+        leaf={'field': 'status', 'operator': 'BETWEEN', 'value': [1]}, message='exactly two values'
+    )
+
+
+@mark.unit_testing
+def test_nested_where_empty_in_error_identifies_path() -> None:
+    """
+    Test that an empty IN value error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(
+        leaf={'field': 'status', 'operator': 'IN', 'value': []}, message='at least one value'
+    )
+
+
+@mark.unit_testing
+def test_nested_where_large_in_error_identifies_path() -> None:
+    """
+    Test that an oversized IN value error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(
+        leaf={'field': 'status', 'operator': 'IN', 'value': [1, 2]},
+        message='exceeds maximum limit',
+        max_in_values=1,
+    )
+
+
+@mark.unit_testing
+def test_nested_where_empty_field_error_identifies_path() -> None:
+    """
+    Test that an empty field error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(leaf={'field': '', 'operator': 'EQUAL', 'value': 1}, message='empty string')
+
+
+@mark.unit_testing
+def test_nested_where_invalid_overlap_error_identifies_path() -> None:
+    """
+    Test that an invalid OVERLAPS value error identifies the nested filter.
+    """
+    _assert_nested_where_error_path(
+        leaf={'field': 'status', 'operator': 'OVERLAPS', 'value': [1, 'x']}, message='one supported scalar type'
+    )
+
+
+@mark.unit_testing
+def test_nested_where_invalid_node_error_identifies_path() -> None:
+    """
+    Test that an invalid node error identifies the nested expression.
+    """
+    _assert_nested_where_error_path(leaf=None, message='must be a mapping')
+
+
+@mark.unit_testing
+def test_nested_where_empty_group_error_identifies_path() -> None:
+    """
+    Test that an empty OR group error identifies the nested expression.
+    """
+    _assert_nested_where_error_path(leaf={'or': []}, message='at least two expressions')
+
+
+@mark.unit_testing
+def test_flat_filter_error_retains_request_path() -> None:
+    """
+    Test that flat filter errors retain their existing filters[index] path.
+    """
+    with assert_raises(expected_exception=IntegrityError, match=r'filters\[0\].*missing value'):
+        BodyToCriteriaConverter.convert(body={'filters': [{'field': 'status', 'operator': 'EQUAL'}]})
+
+
+@mark.unit_testing
+def test_nested_where_invalid_node_does_not_echo_its_contents() -> None:
+    """
+    Test that invalid nested node errors report the type without echoing submitted values.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where\.not must be a mapping\. Got <<<list>>> type\.$',
+    ) as error:
+        BodyToCriteriaConverter.convert(
+            body={'where': {'not': [{'field': 'status', 'operator': 'EQUAL', 'value': 'sensitive-input'}]}}
+        )
+
+    assert 'sensitive-input' not in str(error.value)
+
+
+@mark.unit_testing
+def test_flat_filter_model_error_is_unchanged() -> None:
+    """
+    Test that flat filters preserve the existing value object validation error.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'Filter field <<<>>> is an empty string\. Only non-empty strings are allowed\.$',
+    ) as error:
+        BodyToCriteriaConverter.convert(body={'filters': [{'field': '', 'operator': 'EQUAL', 'value': 1}]})
+
+    assert 'BodyToCriteriaConverter' not in str(error.value)
+
+
+@mark.unit_testing
+def test_nested_where_rejects_flat_filters_together() -> None:
+    """
+    Test that a body cannot contain both flat filters and a nested expression.
+    """
+    with assert_raises(expected_exception=IntegrityError, match='cannot contain both filters and where'):
+        BodyToCriteriaConverter.convert(body={'filters': [], 'where': {'field': 'a', 'operator': 'eq', 'value': 1}})
+
+
+@mark.unit_testing
+def test_nested_where_validates_all_leaves_and_orders() -> None:
+    """
+    Test that nested leaves and orders respect the field, operator, and direction allowlists.
+    """
+    where = {
+        'or': [
+            {'field': 'status', 'operator': 'EQUAL', 'value': 'ACTIVE'},
+            {'not': {'field': 'role', 'operator': 'CONTAINS', 'value': 'ADMIN'}},
+        ]
+    }
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<role>>>\. Valid columns are <<<status>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(body={'where': where}, valid_fields=['status'], valid_operators=list(Operator))
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match=r'^Invalid operator specified <<<CONTAINS>>>\. Valid operators are <<<EQUAL>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'where': where}, valid_fields=['status', 'role'], valid_operators=[Operator.EQUAL]
+        )
+    with assert_raises(
+        expected_exception=InvalidDirectionError,
+        match=r'^Invalid direction specified <<<DESC>>>\. Valid directions are <<<>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'where': where, 'orders': [{'field': 'status', 'direction': 'DESC'}]},
+            valid_fields=['status', 'role'],
+            valid_operators=[Operator.EQUAL, Operator.CONTAINS],
+        )
+
+
+@mark.unit_testing
+def test_nested_where_respects_filter_and_list_limits() -> None:
+    """
+    Test filter-count and list-value limits across nested expressions.
+    """
+    with assert_raises(expected_exception=IntegrityError, match='filters exceeds maximum limit'):
+        BodyToCriteriaConverter.convert(
+            body={
+                'where': {
+                    'or': [
+                        {'field': 'a', 'operator': 'EQUAL', 'value': 1},
+                        {'not': {'field': 'b', 'operator': 'EQUAL', 'value': 2}},
+                    ]
+                }
+            },
+            max_filters=1,
+        )
+    with assert_raises(expected_exception=IntegrityError, match='IN values'):
+        BodyToCriteriaConverter.convert(
+            body={'where': {'not': {'field': 'a', 'operator': 'IN', 'value': [1, 2]}}},
+            max_in_values=1,
+        )
+
+
+@mark.unit_testing
+def test_nested_where_depth_limits_input_and_generated_tree() -> None:
+    """
+    Test depth limits on request nesting and the generated criteria tree.
+    """
+    leaf = {'field': 'a', 'operator': 'EQUAL', 'value': 1}
+
+    with assert_raises(expected_exception=IntegrityError, match='maximum criteria depth'):
+        BodyToCriteriaConverter.convert(body={'where': {'not': {'not': leaf}}}, max_criteria_depth=1)
+    with assert_raises(expected_exception=IntegrityError, match='maximum criteria depth'):
+        BodyToCriteriaConverter.convert(body={'where': {'or': [leaf, leaf, leaf]}}, max_criteria_depth=1)
+    with assert_raises(expected_exception=IntegrityError, match='maximum criteria depth'):
+        BodyToCriteriaConverter.convert(body={'where': {'not': {'or': [leaf, leaf, leaf]}}}, max_criteria_depth=2)
+    with assert_raises(expected_exception=IntegrityError, match='maximum criteria depth'):
+        BodyToCriteriaConverter.convert(body={'where': {'not': leaf}, 'page_size': 1}, max_criteria_depth=1)
+
+
+@mark.unit_testing
+def test_nested_where_balances_large_groups() -> None:
+    """
+    Test that large nested groups fit within the SQL converter's default depth limit.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'where': {'or': [{'field': 'a', 'operator': 'EQUAL', 'value': i} for i in range(100)]}},
+        valid_fields=['a'],
+        valid_operators=[Operator.EQUAL],
+    )
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='devices',
+        valid_columns=['a'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query.count(' OR ') == 99
+    assert len(parameters) == 100

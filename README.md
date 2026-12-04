@@ -409,7 +409,7 @@ print(criteria.filters[0].field, criteria.filters[0].operator, criteria.filters[
 # >>> name CONTAINS Doe
 ```
 
-Accepted body keys are `filters`, `orders`, `page_size` and `page_number`. Unknown keys, missing required filter/order keys and invalid value shapes raise `IntegrityError`.
+Accepted body keys are `filters`, `where`, `orders`, `page_size` and `page_number`. Use `where` instead of `filters` for nested `and`, `or`, and `not` expressions; the two cannot be supplied together. See the [nested body example](docs/converters/README.md#bodytocriteriaconverter). Unknown keys, missing required filter/order keys and invalid value shapes raise `IntegrityError`.
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
