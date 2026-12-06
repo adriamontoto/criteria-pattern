@@ -73,7 +73,7 @@ def test_criteria_model_str_method_happy_path() -> None:
         page_size=10,
         page_number=1,
     )
-    expected = "Criteria(filters=['Filter(field=name, operator=EQUAL, value=John)'], orders=['Order(direction=ASC, field=name)'], page_number=1, page_size=10)"  # noqa: E501
+    expected = "Criteria(filters=['Filter(field=name, ignore_case=False, operator=EQUAL, value=John)'], orders=['Order(direction=ASC, field=name)'], page_number=1, page_size=10)"  # noqa: E501
 
     assert str(criteria) == expected
 

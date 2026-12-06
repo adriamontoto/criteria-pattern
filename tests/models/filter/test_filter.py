@@ -9,14 +9,7 @@ from object_mother_pattern.models import BaseMother
 from pytest import mark, raises as assert_raises
 
 from criteria_pattern.errors import IntegrityError
-from criteria_pattern.models.filter import (
-    FieldReference,
-    Filter,
-    FilterField,
-    FilterOperator,
-    FilterValue,
-    Operator,
-)
+from criteria_pattern.models.filter import FieldReference, Filter, Operator
 from criteria_pattern.models.testing.mothers import FilterMother
 from criteria_pattern.models.testing.mothers.filter import FilterFieldMother, FilterOperatorMother, FilterValueMother
 
@@ -163,10 +156,12 @@ def test_filter_model_repr_method_happy_path() -> None:
     """
     Test Filter model repr method happy path.
     """
-    filter_value: Filter[Any] = FilterMother.create()
-    filter = Filter(field=filter_value.field, operator=filter_value.operator, value=filter_value.value)
+    filter = Filter(field='name', operator=Operator.EQUAL, value='John')
 
-    assert repr(filter) == f'Filter(field={FilterField(value=filter_value.field)!r}, operator={FilterOperator(value=filter_value.operator)!r}, value={FilterValue(value=filter_value.value)!r})'  # noqa: E501  # fmt: skip
+    assert repr(filter) == (
+        "Filter(field=FilterField(value='name'), ignore_case=FilterIgnoreCase(value=False), "
+        "operator=FilterOperator(value=<Operator.EQUAL: 'EQUAL'>), value=FilterValue(value='John'))"
+    )
 
 
 @mark.unit_testing
@@ -176,7 +171,7 @@ def test_filter_model_str_method_happy_path() -> None:
     """
     filter = Filter(field='name', operator=Operator.EQUAL, value='John')
 
-    assert str(filter) == 'Filter(field=name, operator=EQUAL, value=John)'
+    assert str(filter) == 'Filter(field=name, ignore_case=False, operator=EQUAL, value=John)'
 
 
 @mark.unit_testing
@@ -240,6 +235,7 @@ def test_filter_model_to_primitives_method_happy_path() -> None:
         'field': 'name',
         'operator': Operator.EQUAL,
         'value': 'John',
+        'ignore_case': False,
     }
 
     assert filter.to_primitives() == primitives
