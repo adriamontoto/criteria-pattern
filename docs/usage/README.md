@@ -78,6 +78,29 @@ Criteria Pattern supports these filter operators:
 
 The base `Filter` object stores the value you provide. Request converters parse incoming raw strings or body values into the expected shapes before constructing filters.
 
+### Case-insensitive text matching
+
+```python
+from criteria_pattern import Criteria, Filter, Operator
+
+criteria = Criteria(filters=[
+    Filter(field='hostname', operator=Operator.CONTAINS, value='macbook', ignore_case=True),
+])
+```
+
+This matches `MacBook-Pro-01` and `MACBOOK-02`. The table lists every operator that accepts `ignore_case=True`.
+
+| Operators | Required value |
+| --- | --- |
+| `CONTAINS`, `NOT_CONTAINS` | Literal substring |
+| `STARTS_WITH`, `NOT_STARTS_WITH` | Literal prefix |
+| `ENDS_WITH`, `NOT_ENDS_WITH` | Literal suffix |
+| `EQUAL`, `NOT_EQUAL` | Literal string |
+| `IN`, `NOT_IN` | Non-empty list or tuple of strings |
+| `OVERLAPS`, `NOT_OVERLAPS` | Non-empty list or tuple of strings |
+
+`ignore_case` defaults to `False`. Use a Python boolean or a JSON boolean. Enabled filters include `ignore_case: true` in primitive output. Other operators, non-string operands, and `FieldReference` operands raise `IntegrityError` when the flag is enabled. See [converter behavior](../converters/README.md#case-insensitive-text-matching) for JSON request configuration and SQL dialect details.
+
 ## Pagination
 
 Pagination uses positive integer value objects:

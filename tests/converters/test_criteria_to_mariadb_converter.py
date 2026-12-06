@@ -3593,3 +3593,313 @@ def test_criteria_to_mariadb_converter_field_reference_rejects_forbidden_column_
             valid_columns=['points', 'maximum'],
             valid_operators=[Operator.IN],
         )
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_contains() -> None:
+    """
+    Test that CONTAINS compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.CONTAINS, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert 'LOWER(' in query
+    assert ' LIKE ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC!%!_!!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_not_contains() -> None:
+    """
+    Test that NOT_CONTAINS compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_CONTAINS, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_CONTAINS],
+    )
+
+    assert 'LOWER(' in query
+    assert ' NOT LIKE ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC!%!_!!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_starts_with() -> None:
+    """
+    Test that STARTS_WITH compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.STARTS_WITH, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.STARTS_WITH],
+    )
+
+    assert 'LOWER(' in query
+    assert ' LIKE ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC!%!_!!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_not_starts_with() -> None:
+    """
+    Test that NOT_STARTS_WITH compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_STARTS_WITH, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_STARTS_WITH],
+    )
+
+    assert 'LOWER(' in query
+    assert ' NOT LIKE ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC!%!_!!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_ends_with() -> None:
+    """
+    Test that ENDS_WITH compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.ENDS_WITH, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.ENDS_WITH],
+    )
+
+    assert 'LOWER(' in query
+    assert ' LIKE ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC!%!_!!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_not_ends_with() -> None:
+    """
+    Test that NOT_ENDS_WITH compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_ENDS_WITH, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_ENDS_WITH],
+    )
+
+    assert 'LOWER(' in query
+    assert ' NOT LIKE ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC!%!_!!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_equal() -> None:
+    """
+    Test that EQUAL compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.EQUAL, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert 'LOWER(' in query
+    assert ' = ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC%_!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_not_equal() -> None:
+    """
+    Test that NOT_EQUAL compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_EQUAL, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_EQUAL],
+    )
+
+    assert 'LOWER(' in query
+    assert ' != ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC%_!']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_in() -> None:
+    """
+    Test that IN compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.IN, value=['MaC', 'TeSt'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert 'LOWER(' in query
+    assert ' IN ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC', 'TeSt']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_not_in() -> None:
+    """
+    Test that NOT_IN compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_IN, value=['MaC', 'TeSt'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert 'LOWER(' in query
+    assert ' NOT IN ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == ['MaC', 'TeSt']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_overlaps() -> None:
+    """
+    Test that OVERLAPS compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.OVERLAPS, value=['MaC', 'TeSt'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.OVERLAPS],
+    )
+
+    assert 'LOWER(' in query
+    assert ' EXISTS ' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == [dumps(['MaC', 'TeSt'])]
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_case_insensitive_not_overlaps() -> None:
+    """
+    Test that NOT_OVERLAPS compares text without regard to case and binds the operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_OVERLAPS, value=['MaC', 'TeSt'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+    )
+
+    assert 'LOWER(' in query
+    assert 'NOT (' in query
+    assert 'MaC' not in query
+    assert query.count('%s') == len(parameters)
+    assert parameters == [dumps(['MaC', 'TeSt'])]
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_rejects_case_insensitive_overlap_on_a_json_field() -> None:
+    """
+    Test that case-insensitive array overlap requires an array column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['Urgent'], ignore_case=True)],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Array overlap with ignore_case requires an ordinary SQL column\.$',
+    ):
+        CriteriaToMariadbConverter.convert(
+            criteria=criteria,
+            table='samples',
+            columns_mapping={'tags': JsonField(column='metadata', key='tags')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.OVERLAPS],
+        )

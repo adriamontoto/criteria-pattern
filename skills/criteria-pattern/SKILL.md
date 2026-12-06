@@ -6,12 +6,12 @@ description: >-
   SQLite, URL/body converters, allowlist security, injection checks, testing mothers, or package maintenance. Trigger
   even when the user only mentions filters, operators, directions, criteria, query conversion, user-facing search APIs,
   or secure dynamic SQL in a Criteria Pattern project.
-compatibility: Codex/Claude-style agent skills. Covers this repository's criteria-pattern API on Python 3.11 and newer.
 ---
 
 # Criteria Pattern
 
 Use this skill to help users build, review, debug, or maintain code that uses the `criteria-pattern` Python package. Criteria Pattern represents filters, sorting, pagination, and boolean query composition as typed Python objects before converting them to SQL or request formats.
+The package supports Python 3.11 and newer.
 
 ## Start Here
 
@@ -34,7 +34,7 @@ from criteria_pattern.converters import CriteriaToPostgresqlConverter
 ## High-Level API
 
 - `Criteria(filters=None, orders=None, page_size=None, page_number=None)` groups filters, orders, and optional pagination.
-- `Filter(field, operator, value)` represents one field/operator/value predicate.
+- `Filter(field, operator, value, ignore_case=False)` represents a predicate with an optional case-insensitive text comparison.
 - `Order(field, direction)` represents one ordering rule.
 - `Operator` has 22 values for equality, comparison, LIKE-style string matching, ranges, null checks, and membership.
 - `Direction` has `ASC` and `DESC`.
@@ -111,4 +111,4 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 - Request converters default to maximum 100 filters, 100 orders, 100 `IN` values, page size 1000, and page number 10000.
 - The body converter accepts nested `where` expressions as an alternative to `filters`; it defaults to depth 32.
 - SQL converters default to boolean composition depth 32, 100 `IN` values, page size 1000, page number 10000, and operator allowlist size `len(Operator)`.
-- LIKE-style values escape `%`, `_`, and backslash and generated SQL includes `ESCAPE '\'`.
+- Literal searches keep percent signs, underscores, and backslashes literal. See the security reference for details.

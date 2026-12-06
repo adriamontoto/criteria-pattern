@@ -1177,7 +1177,7 @@ def test_url_to_criteria_converter_with_complex_combined_criteria() -> None:
     name_field = StringMother.alphanumeric()
     email_field = StringMother.alphanumeric()
     age_field = StringMother.alphanumeric()
-    name_value = StringMother.create()
+    name_value = StringMother.alpha(min_length=9)
     age_value = IntegerMother.positive()
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()

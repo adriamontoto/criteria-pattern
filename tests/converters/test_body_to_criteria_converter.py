@@ -23,6 +23,111 @@ from criteria_pattern.errors import (
 
 
 @mark.unit_testing
+def test_body_to_criteria_converter_rejects_ignore_case_in_filters_without_opt_in() -> None:
+    """
+    Test that a filter in the filters list requires endpoint opt-in to set ignore_case.
+    """
+    body = {'filters': [{'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}]}
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter filters\[0\] has unsupported keys <<<ignore_case>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(body=body, valid_fields=['q'], valid_operators=[Operator.CONTAINS])
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_rejects_ignore_case_in_where_without_opt_in() -> None:
+    """
+    Test that a nested where filter requires endpoint opt-in to set ignore_case.
+    """
+    body = {'where': {'not': {'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}}}
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter where\.not has unsupported keys <<<ignore_case>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(body=body, valid_fields=['q'], valid_operators=[Operator.CONTAINS])
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_ignore_case_in_filters_with_opt_in() -> None:
+    """
+    Test that an opted-in filters list preserves the literal search string and maps the field.
+    """
+    body = {'filters': [{'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}]}
+    criteria = BodyToCriteriaConverter.convert(
+        body=body,
+        allow_ignore_case=True,
+        fields_mapping={'q': 'name'},
+        valid_fields=['name'],
+        valid_operators=[Operator.CONTAINS],
+    )
+    expected = Criteria(
+        filters=[Filter(field='name', operator=Operator.CONTAINS, value='00123', ignore_case=True)],
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_ignore_case_in_where_with_opt_in() -> None:
+    """
+    Test that an opted-in where filter preserves the literal search string, field mapping, and negation.
+    """
+    body = {'where': {'not': {'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}}}
+    criteria = BodyToCriteriaConverter.convert(
+        body=body,
+        allow_ignore_case=True,
+        fields_mapping={'q': 'name'},
+        valid_fields=['name'],
+        valid_operators=[Operator.CONTAINS],
+    )
+    expected = Criteria(
+        filters=[Filter(field='name', operator=Operator.CONTAINS, value='00123', ignore_case=True)],
+    )
+
+    assert criteria == ~expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_preserves_operator_allowlist_with_ignore_case() -> None:
+    """
+    Test that an opted-in ignore_case filter still requires an allowlisted operator.
+    """
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match=r'^Invalid operator specified <<<CONTAINS>>>\. Valid operators are <<<EQUAL>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}]},
+            allow_ignore_case=True,
+            valid_fields=['q'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_rejects_non_boolean_ignore_case_in_where() -> None:
+    """
+    Test that a string ignore_case value is rejected and the error identifies the where leaf.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=(
+            r'^BodyToCriteriaConverter filter <<<where\.not>>>: '
+            r'Filter ignore_case must be a boolean\. Got <<<str>>> type\.$'
+        ),
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'where': {'not': {'field': 'q', 'operator': 'contains', 'value': 'a', 'ignore_case': 'false'}}},
+            allow_ignore_case=True,
+            valid_fields=['q'],
+            valid_operators=[Operator.CONTAINS],
+        )
+
+
+@mark.unit_testing
 def test_body_to_criteria_converter_with_empty_body() -> None:
     """
     Test BodyToCriteriaConverter class with an empty body.

@@ -281,6 +281,32 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 For user-facing APIs, prefer mapping in the request converter so the final criteria contains internal field names before SQL conversion.
 
+## Case-insensitive text matching
+
+Set `ignore_case=True` on a `Filter` to compare literal text without regard to case. For decoded JSON requests, pass `allow_ignore_case=True` to `BodyToCriteriaConverter.convert` and set `"ignore_case": true` in the filter object. The option works on both flat `filters` and nested `where` leaves. Endpoints retain their field and operator allowlists.
+
+```python
+from criteria_pattern import Operator
+from criteria_pattern.converters import BodyToCriteriaConverter
+
+criteria = BodyToCriteriaConverter.convert(
+    body={'where': {'field': 'hostname', 'operator': 'CONTAINS', 'value': 'macbook', 'ignore_case': True}},
+    allow_ignore_case=True,
+    valid_fields=['hostname'],
+    valid_operators=[Operator.CONTAINS],
+)
+```
+
+All four SQL converters bind the search term as a parameter. Substring, prefix, and suffix searches treat `%`, `_`, and backslash as literal characters. Use ordinary text columns or `JsonField` mappings to JSON strings for scalar comparisons. A missing key, JSON null, and a non-string value produce SQL `NULL` for mapped JSON strings, including in negated filters.
+
+| SQL dialect | Case and accents |
+| --- | --- |
+| PostgreSQL | Lowercases text with the `C` collation for ASCII matching and literal accent comparison. |
+| SQLite | Uses built-in `LOWER()` for ASCII matching and compares the resulting text literally. |
+| MySQL and MariaDB | Lowercase UTF-8 text with `utf8mb4_bin` and use binary comparison. Additional Unicode case pairs follow the engine's lowercase mapping. |
+
+ASCII case matching is portable. For example, `CAFE` matches `cafe`, and `café` is distinct from `cafe`. Case-insensitive overlap compares string elements of PostgreSQL text arrays or MySQL, MariaDB, and SQLite JSON arrays. Use an ordinary SQL column for the array. SQL `NULL` produces an unknown result for both overlap operators.
+
 ## Comparing columns on the same row
 
 Use `FieldReference(field=...)` to read another column on the same row. Fields used in these comparisons must resolve to SQL columns. This example finds tasks whose completion time is later than their own deadline.

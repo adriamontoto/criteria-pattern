@@ -9,7 +9,14 @@ from object_mother_pattern.models import BaseMother
 from pytest import mark, raises as assert_raises
 
 from criteria_pattern.errors import IntegrityError
-from criteria_pattern.models.filter import FieldReference, Filter, FilterField, FilterOperator, FilterValue, Operator
+from criteria_pattern.models.filter import (
+    FieldReference,
+    Filter,
+    FilterField,
+    FilterOperator,
+    FilterValue,
+    Operator,
+)
 from criteria_pattern.models.testing.mothers import FilterMother
 from criteria_pattern.models.testing.mothers.filter import FilterFieldMother, FilterOperatorMother, FilterValueMother
 
@@ -236,6 +243,227 @@ def test_filter_model_to_primitives_method_happy_path() -> None:
     }
 
     assert filter.to_primitives() == primitives
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_property_defaults_to_false() -> None:
+    """
+    Test Filter model ignore_case property when the flag is omitted.
+    """
+    filter: Filter[Any] = FilterMother.create()
+
+    assert filter.ignore_case is False
+
+
+@mark.unit_testing
+def test_filter_model_eq_method_returns_false_if_ignore_case_differs() -> None:
+    """
+    Test Filter model eq method returns False if the case matching options differ.
+    """
+    filter1 = FilterMother.create(field='name', operator=Operator.EQUAL, value='John')
+    filter2 = Filter(field='name', operator=Operator.EQUAL, value='John', ignore_case=True)
+
+    assert filter1 != filter2
+
+
+@mark.unit_testing
+def test_filter_model_from_primitives_method_with_ignore_case_enabled() -> None:
+    """
+    Test Filter model from primitives method with ignore_case enabled.
+    """
+    filter: Filter[Any] = Filter.from_primitives(
+        primitives={
+            'field': 'name',
+            'operator': Operator.EQUAL,
+            'value': 'John',
+            'ignore_case': True,
+        }
+    )
+    expected = Filter(field='name', operator=Operator.EQUAL, value='John', ignore_case=True)
+
+    assert filter == expected
+
+
+@mark.unit_testing
+def test_filter_model_from_primitives_method_with_ignore_case_disabled() -> None:
+    """
+    Test Filter model from primitives method with an explicit false flag.
+    """
+    filter: Filter[Any] = Filter.from_primitives(
+        primitives={
+            'field': 'name',
+            'operator': Operator.EQUAL,
+            'value': 'John',
+            'ignore_case': False,
+        }
+    )
+    expected = FilterMother.create(field='name', operator=Operator.EQUAL, value='John')
+
+    assert filter == expected
+
+
+@mark.unit_testing
+def test_filter_model_to_primitives_method_with_ignore_case_enabled() -> None:
+    """
+    Test Filter model to primitives method includes the enabled case matching flag.
+    """
+    filter = Filter(field='name', operator=Operator.EQUAL, value='John', ignore_case=True)
+    primitives = {
+        'field': 'name',
+        'operator': Operator.EQUAL,
+        'value': 'John',
+        'ignore_case': True,
+    }
+
+    assert filter.to_primitives() == primitives
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_str_type() -> None:
+    """
+    Test Filter model raises IntegrityError when ignore_case is a str.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Filter ignore_case must be a boolean\. Got <<<str>>> type\.$',
+    ):
+        Filter.from_primitives(
+            primitives={'field': 'name', 'operator': Operator.EQUAL, 'value': 'John', 'ignore_case': 'false'},
+        )
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_int_type() -> None:
+    """
+    Test Filter model raises IntegrityError when ignore_case is a int.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Filter ignore_case must be a boolean\. Got <<<int>>> type\.$',
+    ):
+        Filter.from_primitives(
+            primitives={'field': 'name', 'operator': Operator.EQUAL, 'value': 'John', 'ignore_case': 0},
+        )
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_null_check() -> None:
+    """
+    Test Filter model raises IntegrityError when a null check uses ignore_case.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<IS_NULL>>> does not support ignore_case\.$',
+    ):
+        Filter(field='name', operator=Operator.IS_NULL, value=None, ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_like() -> None:
+    """
+    Test Filter model raises IntegrityError when LIKE uses ignore_case.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<LIKE>>> does not support ignore_case\.$',
+    ):
+        Filter(field='name', operator=Operator.LIKE, value='John', ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_ordered_comparison() -> None:
+    """
+    Test Filter model raises IntegrityError when an ordered comparison uses ignore_case.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<GREATER>>> does not support ignore_case\.$',
+    ):
+        Filter(field='name', operator=Operator.GREATER, value='John', ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_numeric_scalar() -> None:
+    """
+    Test Filter model raises IntegrityError when a case-insensitive scalar operand is numeric.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<EQUAL>>> with ignore_case requires a string\.$',
+    ):
+        Filter(field='name', operator=Operator.EQUAL, value=1, ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_field_reference() -> None:
+    """
+    Test Filter model raises IntegrityError when a case-insensitive scalar operand is a field reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<CONTAINS>>> with ignore_case requires a string\.$',
+    ):
+        Filter(field='name', operator=Operator.CONTAINS, value=FieldReference(field='other'), ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_scalar_membership_value() -> None:
+    """
+    Test Filter model raises IntegrityError when case-insensitive membership receives a scalar value.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<IN>>> with ignore_case requires a non-empty list or tuple of strings\.$',
+    ):
+        Filter(field='name', operator=Operator.IN, value='John', ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_empty_membership_list() -> None:
+    """
+    Test Filter model raises IntegrityError when case-insensitive membership receives an empty list.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<NOT_IN>>> with ignore_case requires a non-empty list or tuple of strings\.$',
+    ):
+        Filter(field='name', operator=Operator.NOT_IN, value=[], ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_field_reference_in_membership_list() -> None:
+    """
+    Test Filter model raises IntegrityError when a case-insensitive membership list contains a field reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<IN>>> with ignore_case requires a list or tuple of strings\.$',
+    ):
+        Filter(field='name', operator=Operator.IN, value=['John', FieldReference(field='other')], ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_non_string_overlap_value() -> None:
+    """
+    Test Filter model raises IntegrityError when a case-insensitive overlap list contains a number.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<OVERLAPS>>> with ignore_case requires a list or tuple of strings\.$',
+    ):
+        Filter(field='name', operator=Operator.OVERLAPS, value=[1, 'John'], ignore_case=True)
+
+
+@mark.unit_testing
+def test_filter_model_ignore_case_invalid_with_null_overlap_value() -> None:
+    """
+    Test Filter model raises IntegrityError when a case-insensitive overlap list contains null.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<NOT_OVERLAPS>>> with ignore_case requires a list or tuple of strings\.$',
+    ):
+        Filter(field='name', operator=Operator.NOT_OVERLAPS, value=[None], ignore_case=True)
 
 
 @mark.unit_testing

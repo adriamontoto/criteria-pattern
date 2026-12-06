@@ -219,7 +219,11 @@ class CriteriaToMysqlConverter:
         parameters_counter = 0
 
         if criteria.has_filters():
-            where_clause, parameters = cls._process_filters(criteria=criteria, columns_mapping=columns_mapping)
+            where_clause, parameters = cls._process_filters(
+                criteria=criteria,
+                columns_mapping=columns_mapping,
+                quoted_table=quoted_table,
+            )
             query += f' WHERE {where_clause}'
             parameters_counter = len(parameters)
 
@@ -246,6 +250,7 @@ class CriteriaToMysqlConverter:
         *,
         criteria: Criteria,
         columns_mapping: Mapping[str, str | JsonField],
+        quoted_table: str,
     ) -> tuple[str, list[Any]]:
         """
         Render the filter predicate for an SQL `WHERE` clause.
@@ -253,6 +258,7 @@ class CriteriaToMysqlConverter:
         Args:
             criteria (Criteria): Criteria tree containing the filters.
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+            quoted_table (str): Quoted table name for references from correlated subqueries.
 
         Raises:
             IntegrityError: If a reference maps to a JSON field or an overlap filter contains invalid values.
@@ -260,7 +266,9 @@ class CriteriaToMysqlConverter:
         Returns:
             tuple[str, list[Any]]: SQL predicate and positional bindings for filter values and JSON paths.
         """
-        return cls._process_filters_recursive(criteria=criteria, columns_mapping=columns_mapping)
+        return cls._process_filters_recursive(
+            criteria=criteria, columns_mapping=columns_mapping, quoted_table=quoted_table
+        )
 
     @classmethod
     def _process_filters_recursive(  # noqa: C901
@@ -268,6 +276,7 @@ class CriteriaToMysqlConverter:
         *,
         criteria: Criteria,
         columns_mapping: Mapping[str, str | JsonField],
+        quoted_table: str,
         parameters: list[Any] | None = None,
     ) -> tuple[str, list[Any]]:
         """
@@ -276,6 +285,7 @@ class CriteriaToMysqlConverter:
         Args:
             criteria (Criteria): Criteria subtree containing the filters.
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+            quoted_table (str): Quoted table name for references from correlated subqueries.
             parameters (list[Any], optional): Existing list to append bindings to. Defaults to a new list.
 
         Raises:
@@ -294,6 +304,7 @@ class CriteriaToMysqlConverter:
             left_conditions, left_parameters = cls._process_filters_recursive(
                 criteria=criteria.left,
                 columns_mapping=columns_mapping,
+                quoted_table=quoted_table,
                 parameters=left_parameters,
             )
 
@@ -301,6 +312,7 @@ class CriteriaToMysqlConverter:
             right_conditions, right_parameters = cls._process_filters_recursive(
                 criteria=criteria.right,
                 columns_mapping=columns_mapping,
+                quoted_table=quoted_table,
                 parameters=right_parameters,
             )
 
@@ -323,6 +335,7 @@ class CriteriaToMysqlConverter:
             left_conditions, left_parameters = cls._process_filters_recursive(
                 criteria=criteria.left,
                 columns_mapping=columns_mapping,
+                quoted_table=quoted_table,
                 parameters=left_parameters,
             )
 
@@ -330,6 +343,7 @@ class CriteriaToMysqlConverter:
             right_conditions, right_parameters = cls._process_filters_recursive(
                 criteria=criteria.right,
                 columns_mapping=columns_mapping,
+                quoted_table=quoted_table,
                 parameters=right_parameters,
             )
 
@@ -352,6 +366,7 @@ class CriteriaToMysqlConverter:
             not_conditions, not_parameters = cls._process_filters_recursive(
                 criteria=criteria.criteria,
                 columns_mapping=columns_mapping,
+                quoted_table=quoted_table,
                 parameters=not_parameters,
             )
 
@@ -363,7 +378,9 @@ class CriteriaToMysqlConverter:
             return filters, parameters
 
         filter_conditions = []
+        lowercase_text = 'CAST(LOWER(CONVERT({} USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY)'
         for filter in criteria.filters:
+            operator = Operator(value=filter.operator)
             filter_field, json_key = cls._resolve_filter_column(
                 field=filter.field,
                 columns_mapping=columns_mapping,
@@ -371,21 +388,30 @@ class CriteriaToMysqlConverter:
             )
             quoted_filter_field = cls._quote_backtick_identifier(identifier=filter_field)
             if json_key is not None:
+                if filter.ignore_case and operator.is_overlap():
+                    raise IntegrityError(message='Array overlap with ignore_case requires an ordinary SQL column.')
+
                 json_path = f'$.{dumps(json_key, ensure_ascii=False)}'
                 parameters.extend((json_path, json_path))
                 quoted_filter_field = f"CASE WHEN JSON_TYPE(JSON_EXTRACT({quoted_filter_field}, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT({quoted_filter_field}, %s)) END"  # noqa: E501
 
-            operator = Operator(value=filter.operator)
             value = filter.value
             sql_operands = cls._render_filter_operands(
                 operator=operator,
                 value=value,
+                ignore_case=filter.ignore_case,
                 columns_mapping=columns_mapping,
                 parameters=parameters,
             )
 
             wildcard = "'%'"
             escape_clause = cls.SQL_LIKE_ESCAPE_CLAUSE
+            if filter.ignore_case and not operator.is_overlap():
+                quoted_filter_field = lowercase_text.format(quoted_filter_field)
+                sql_operands = [lowercase_text.format(operand) for operand in sql_operands]
+                escape_clause = " ESCAPE '!'"
+                wildcard = 'CHAR(37 USING ascii)'
+
             if operator in cls.LIKE_VALUE_OPERATORS and isinstance(value, FieldReference):
                 wildcard = 'CHAR(37 USING ascii)'
                 escaped_wildcard = f"CONCAT('!', {wildcard})"
@@ -471,6 +497,13 @@ class CriteriaToMysqlConverter:
 
                 case Operator.OVERLAPS | Operator.NOT_OVERLAPS:
                     overlap = f'JSON_OVERLAPS({quoted_filter_field}, {sql_operands[0]})'
+                    if filter.ignore_case:
+                        array_column = f'{quoted_table}.{quoted_filter_field}'
+                        element = f"JSON_EXTRACT({array_column}, CONCAT('$[', stored_item.element_index - 1, ']'))"
+                        stored = lowercase_text.format(f'JSON_UNQUOTE({element})')
+                        requested = lowercase_text.format('JSON_UNQUOTE(requested_item.value)')
+                        overlap = f"(CASE WHEN JSON_TYPE({array_column}) = 'ARRAY' THEN EXISTS (SELECT 1 FROM JSON_TABLE({array_column}, '$[*]' COLUMNS (element_index FOR ORDINALITY)) AS stored_item JOIN JSON_TABLE({sql_operands[0]}, '$[*]' COLUMNS (value JSON PATH '$')) AS requested_item ON JSON_TYPE({element}) = 'STRING' AND {stored} = {requested}) END)"  # noqa: E501, S608
+
                     filter_conditions.append(f'NOT ({overlap})' if operator is Operator.NOT_OVERLAPS else overlap)
 
                 case _:  # pragma: no cover
@@ -486,6 +519,7 @@ class CriteriaToMysqlConverter:
         *,
         operator: Operator,
         value: object,
+        ignore_case: bool,
         columns_mapping: Mapping[str, str | JsonField],
         parameters: list[Any],
     ) -> list[str]:
@@ -495,6 +529,7 @@ class CriteriaToMysqlConverter:
         Args:
             operator (Operator): Operator that determines the shape of the filter value.
             value (object): Filter comparison value.
+            ignore_case (bool): Use a fixed escape character for case-insensitive patterns.
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
             parameters (list[Any]): Bindings to update with each literal operand.
 
@@ -530,7 +565,7 @@ class CriteriaToMysqlConverter:
                 continue
 
             if operator in cls.LIKE_VALUE_OPERATORS:
-                operand = cls._escape_like_pattern_value(value=operand)
+                operand = cls._escape_like_pattern_value(value=operand, escape='!' if ignore_case else '\\')
 
             elif operator.is_overlap():
                 operand = dumps(cls._validate_overlap_values(value=operand), allow_nan=False)
@@ -797,12 +832,13 @@ class CriteriaToMysqlConverter:
         return '.'.join(cls._quote_backtick_identifier(identifier=part) for part in name.split('.'))
 
     @classmethod
-    def _escape_like_pattern_value(cls, *, value: object) -> object:
+    def _escape_like_pattern_value(cls, *, value: object, escape: str = '\\') -> object:
         """
         Escape SQL LIKE wildcard characters in a bound parameter value.
 
         Args:
             value (object): Filter value to escape.
+            escape (str, optional): Character declared in the SQL ESCAPE clause.
 
         Returns:
             object: Escaped string values, or the original value for non-strings.
@@ -810,7 +846,7 @@ class CriteriaToMysqlConverter:
         if not isinstance(value, str):
             return value
 
-        return value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        return value.replace(escape, escape * 2).replace('%', f'{escape}%').replace('_', f'{escape}_')
 
     @classmethod
     def _ensure_operator_allowlist_size(

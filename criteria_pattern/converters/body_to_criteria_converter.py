@@ -113,6 +113,7 @@ class BodyToCriteriaConverter:
         fields_mapping: Mapping[str, str] | None = None,
         operator_mapping: Mapping[str, Operator] | None = None,
         allow_field_references: bool = False,
+        allow_ignore_case: bool = False,
         check_field_injection: bool = True,
         check_operator_injection: bool = True,
         check_direction_injection: bool = True,
@@ -142,12 +143,16 @@ class BodyToCriteriaConverter:
         same row. This also applies to bounds of ranges and items of membership lists. Field mappings and allowlists
         apply to all referenced fields.
 
+        With `allow_ignore_case=True`, leaves in `filters` or `where` can set `ignore_case` to a boolean.
+        Field aliases, operator aliases, and their allowlists continue to apply to those leaves.
+
         Args:
             body (Mapping[str, Any]): Decoded body (`filters` or `where`, `orders`, `page_size`, `page_number`).
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
             operator_mapping (Mapping[str, Operator], optional): Extra operator aliases for the body parser.
             allow_field_references (bool, optional): Interpret a value containing only `field` as a reference. Default
             `False`.
+            allow_ignore_case (bool, optional): Accept an ignore_case boolean on filter leaves. Default `False`.
             check_field_injection (bool, optional): Validate fields against `valid_fields`. Default `True`.
             check_operator_injection (bool, optional): Validate operators against `valid_operators`. Default `True`.
             check_direction_injection (bool, optional): Validate directions against `valid_directions`. Default `True`.
@@ -159,11 +164,11 @@ class BodyToCriteriaConverter:
             max_page_number (int, optional): Max `page_number`. Default `10000`.
             max_filters (int, optional): Max filters in the body, including all `where` leaves. Default `100`.
             max_orders (int, optional): Max orders in the body. Default `100`.
-            max_in_values (int, optional): Max values per `IN`, `NOT_IN`, `OVERLAPS`, or `NOT_OVERLAPS` list.
-                Default `100`.
+            max_in_values (int, optional): Max values per `IN`, `NOT_IN`, `OVERLAPS`, or `NOT_OVERLAPS` list. Default
+            `100`.
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
             max_criteria_depth (int, optional): Max request nesting and generated criteria depth for `where`. The
-                generated depth includes the node used to attach orders or pagination when present. Default `32`.
+            generated depth includes the node used to attach orders or pagination when present. Default `32`.
 
         Raises:
             IntegrityError: If the body is invalid.
@@ -213,6 +218,7 @@ class BodyToCriteriaConverter:
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
+                allow_ignore_case=allow_ignore_case,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
             )
@@ -233,6 +239,7 @@ class BodyToCriteriaConverter:
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
+                allow_ignore_case=allow_ignore_case,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
                 max_criteria_depth=max_criteria_depth,
@@ -462,6 +469,7 @@ class BodyToCriteriaConverter:
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
         allow_field_references: bool,
+        allow_ignore_case: bool,
         max_filters: int,
         max_in_values: int,
     ) -> list[Filter[Any]]:
@@ -473,6 +481,7 @@ class BodyToCriteriaConverter:
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
             operator_mapping (Mapping[str, Operator]): The operator mapping.
             allow_field_references (bool): Interpret reference-shaped values as field references.
+            allow_ignore_case (bool): Accept the ignore_case key on filter leaves.
             max_filters (int): Maximum number of filters.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
 
@@ -509,6 +518,7 @@ class BodyToCriteriaConverter:
                     fields_mapping=fields_mapping,
                     operator_mapping=operator_mapping,
                     allow_field_references=allow_field_references,
+                    allow_ignore_case=allow_ignore_case,
                     max_in_values=max_in_values,
                 )
             )
@@ -524,6 +534,7 @@ class BodyToCriteriaConverter:
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
         allow_field_references: bool,
+        allow_ignore_case: bool,
         max_in_values: int,
     ) -> Filter[Any]:
         """
@@ -535,6 +546,7 @@ class BodyToCriteriaConverter:
             fields_mapping (Mapping[str, str]): External field names mapped to internal names.
             operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
             allow_field_references (bool): Interpret reference-shaped values as field references.
+            allow_ignore_case (bool): Accept the ignore_case key on filter leaves.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
 
         Raises:
@@ -543,7 +555,7 @@ class BodyToCriteriaConverter:
         Returns:
             Filter[Any]: The parsed filter.
         """
-        filter_body = cls._validate_filter_body(value=value, path=path)
+        filter_body = cls._validate_filter_body(value=value, path=path, allow_ignore_case=allow_ignore_case)
         operator = cls._parse_operator(value=filter_body['operator'], path=path, operator_mapping=operator_mapping)
         raw_field = filter_body['field']
         field = fields_mapping.get(raw_field, raw_field) if isinstance(raw_field, str) else raw_field
@@ -576,7 +588,14 @@ class BodyToCriteriaConverter:
                 ]
 
         try:
-            return Filter.from_primitives(primitives={'field': field, 'operator': operator, 'value': parsed_value})
+            return Filter.from_primitives(
+                primitives={
+                    'field': field,
+                    'operator': operator,
+                    'value': parsed_value,
+                    'ignore_case': filter_body.get('ignore_case', False),
+                },
+            )
 
         except IntegrityError as error:
             if path.startswith('where'):
@@ -619,6 +638,7 @@ class BodyToCriteriaConverter:
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
         allow_field_references: bool,
+        allow_ignore_case: bool,
         max_filters: int,
         max_in_values: int,
         max_criteria_depth: int,
@@ -634,6 +654,7 @@ class BodyToCriteriaConverter:
             fields_mapping (Mapping[str, str]): External field names mapped to internal names.
             operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
             allow_field_references (bool): Interpret reference-shaped values as field references.
+            allow_ignore_case (bool): Accept the ignore_case key on filter leaves.
             max_filters (int): Maximum number of filter leaves across the expression.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
             max_criteria_depth (int): Maximum request nesting and generated criteria depth.
@@ -663,6 +684,7 @@ class BodyToCriteriaConverter:
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
+                allow_ignore_case=allow_ignore_case,
                 max_in_values=max_in_values,
             )
             filter_count[0] += 1
@@ -679,6 +701,7 @@ class BodyToCriteriaConverter:
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
+                allow_ignore_case=allow_ignore_case,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
                 max_criteria_depth=max_criteria_depth,
@@ -701,6 +724,7 @@ class BodyToCriteriaConverter:
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
+                allow_ignore_case=allow_ignore_case,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
                 max_criteria_depth=max_criteria_depth,
@@ -755,13 +779,14 @@ class BodyToCriteriaConverter:
         return parsed[0]
 
     @classmethod
-    def _validate_filter_body(cls, *, value: object, path: str) -> Mapping[str, Any]:
+    def _validate_filter_body(cls, *, value: object, path: str, allow_ignore_case: bool) -> Mapping[str, Any]:
         """
         Validate a filter body.
 
         Args:
             value (object): The raw filter body value.
             path (str): The filter body path.
+            allow_ignore_case (bool): Accept the ignore_case key.
 
         Raises:
             IntegrityError: If the filter body is not a mapping.
@@ -775,7 +800,7 @@ class BodyToCriteriaConverter:
         filter_body = cls._ensure_mapping(value=value, path=path)
         cls._validate_keys(
             keys=set(filter_body),
-            allowed_keys=cls._FILTER_KEYS,
+            allowed_keys=cls._FILTER_KEYS | {'ignore_case'} if allow_ignore_case else cls._FILTER_KEYS,
             required_keys={'field', 'operator'},
             path=path,
         )

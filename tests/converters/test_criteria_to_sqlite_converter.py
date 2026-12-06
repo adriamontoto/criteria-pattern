@@ -3854,3 +3854,388 @@ def test_criteria_to_sqlite_converter_rejects_disallowed_field_reference_in_memb
             valid_columns=['points', 'maximum'],
             valid_operators=[Operator.IN],
         )
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_contains() -> None:
+    """
+    Test that CONTAINS renders a literal substring comparison.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.CONTAINS, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE INSTR((LOWER("sample") COLLATE BINARY), (LOWER(:parameter_0) COLLATE BINARY)) > 0;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_not_contains() -> None:
+    """
+    Test that NOT_CONTAINS renders the negated literal substring comparison.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_CONTAINS, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_CONTAINS],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE INSTR((LOWER("sample") COLLATE BINARY), (LOWER(:parameter_0) COLLATE BINARY)) = 0;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_starts_with() -> None:
+    """
+    Test that STARTS_WITH checks for a match at the first character.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.STARTS_WITH, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.STARTS_WITH],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE INSTR((LOWER("sample") COLLATE BINARY), (LOWER(:parameter_0) COLLATE BINARY)) = 1;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_not_starts_with() -> None:
+    """
+    Test that NOT_STARTS_WITH checks that the match is absent from the first character.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_STARTS_WITH, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_STARTS_WITH],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE INSTR((LOWER("sample") COLLATE BINARY), (LOWER(:parameter_0) COLLATE BINARY)) != 1;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_ends_with() -> None:
+    """
+    Test that ENDS_WITH compares the literal suffix using byte lengths.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.ENDS_WITH, value='MaC%_!\\', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.ENDS_WITH],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE SUBSTR(CAST((LOWER("sample") COLLATE BINARY) AS BLOB), MAX(1, LENGTH(CAST((LOWER("sample") COLLATE BINARY) AS BLOB)) - LENGTH(CAST((LOWER(:parameter_0) COLLATE BINARY) AS BLOB)) + 1)) = CAST((LOWER(:parameter_0) COLLATE BINARY) AS BLOB);'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!\\'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_not_ends_with() -> None:
+    """
+    Test that NOT_ENDS_WITH negates the suffix comparison using byte lengths.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_ENDS_WITH, value='MaC%_!\\', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_ENDS_WITH],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE SUBSTR(CAST((LOWER("sample") COLLATE BINARY) AS BLOB), MAX(1, LENGTH(CAST((LOWER("sample") COLLATE BINARY) AS BLOB)) - LENGTH(CAST((LOWER(:parameter_0) COLLATE BINARY) AS BLOB)) + 1)) != CAST((LOWER(:parameter_0) COLLATE BINARY) AS BLOB);'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!\\'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_equal() -> None:
+    """
+    Test that EQUAL compares two lowercase strings with binary collation.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.EQUAL, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (LOWER("sample") COLLATE BINARY) = (LOWER(:parameter_0) COLLATE BINARY);'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_not_equal() -> None:
+    """
+    Test that NOT_EQUAL compares two lowercase strings with binary collation.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_EQUAL, value='MaC%_!', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (LOWER("sample") COLLATE BINARY) != (LOWER(:parameter_0) COLLATE BINARY);'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC%_!'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_in() -> None:
+    """
+    Test that IN compares folded whole strings with binary collation.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.IN, value=['MaC', 'TeSt'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (LOWER("sample") COLLATE BINARY) IN ((LOWER(:parameter_0) COLLATE BINARY), (LOWER(:parameter_1) COLLATE BINARY));'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC', 'parameter_1': 'TeSt'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_not_in() -> None:
+    """
+    Test that NOT_IN negates membership with binary collation.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.NOT_IN, value=['MaC', 'TeSt'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (LOWER("sample") COLLATE BINARY) NOT IN ((LOWER(:parameter_0) COLLATE BINARY), (LOWER(:parameter_1) COLLATE BINARY));'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MaC', 'parameter_1': 'TeSt'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_overlaps() -> None:
+    """
+    Test that OVERLAPS compares string elements and keeps the literal string null bound.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['urgent', 'null'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'tags': 'value'},
+        valid_columns=['value'],
+        valid_operators=[Operator.OVERLAPS],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (CASE WHEN json_type("value") = \'array\' THEN EXISTS (SELECT 1 FROM (SELECT "value" AS source_array) AS operands JOIN json_each(operands.source_array) AS stored JOIN json_each(:parameter_0) AS requested ON stored.type = \'text\' AND (LOWER(stored.value) COLLATE BINARY) = (LOWER(requested.value) COLLATE BINARY)) END);'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': dumps(['urgent', 'null'])}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_not_overlaps() -> None:
+    """
+    Test that NOT_OVERLAPS negates the string comparison and preserves the array guard.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['urgent', '42'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'tags': 'value'},
+        valid_columns=['value'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE NOT ((CASE WHEN json_type("value") = \'array\' THEN EXISTS (SELECT 1 FROM (SELECT "value" AS source_array) AS operands JOIN json_each(operands.source_array) AS stored JOIN json_each(:parameter_0) AS requested ON stored.type = \'text\' AND (LOWER(stored.value) COLLATE BINARY) = (LOWER(requested.value) COLLATE BINARY)) END));'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': dumps(['urgent', '42'])}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_case_insensitive_overlap_on_a_json_field() -> None:
+    """
+    Test that case-insensitive array overlap requires an array column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['Urgent'], ignore_case=True)],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Array overlap with ignore_case requires an ordinary SQL column\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='samples',
+            columns_mapping={'tags': JsonField(column='metadata', key='tags')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.OVERLAPS],
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_in_on_a_json_field() -> None:
+    """
+    Test that case-insensitive IN extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.IN, value=['OPENAI'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (LOWER(CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END) COLLATE BINARY) IN ((LOWER(:parameter_1) COLLATE BINARY));'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'OPENAI'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_not_in_on_a_json_field() -> None:
+    """
+    Test that case-insensitive NOT_IN extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.NOT_IN, value=['OPENAI'], ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (LOWER(CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END) COLLATE BINARY) NOT IN ((LOWER(:parameter_1) COLLATE BINARY));'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'OPENAI'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_contains_on_a_json_field() -> None:
+    """
+    Test that case-insensitive CONTAINS extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.CONTAINS, value='PENA', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE INSTR((LOWER(CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END) COLLATE BINARY), (LOWER(:parameter_1) COLLATE BINARY)) > 0;'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'PENA'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_case_insensitive_equal_on_a_json_field() -> None:
+    """
+    Test that case-insensitive EQUAL extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='123', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE (LOWER(CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END) COLLATE BINARY) = (LOWER(:parameter_1) COLLATE BINARY);'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_path_0': '$."provider"', 'parameter_1': '123'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_binds_embedded_nul_in_case_insensitive_prefix() -> None:
+    """
+    Test that a prefix containing NUL is passed to the driver as a literal parameter.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='sample', operator=Operator.STARTS_WITH, value='FOO\x00', ignore_case=True)],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='samples',
+        valid_columns=['sample'],
+        valid_operators=[Operator.STARTS_WITH],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE INSTR((LOWER("sample") COLLATE BINARY), (LOWER(:parameter_0) COLLATE BINARY)) = 1;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'FOO\x00'}
+    assert_valid_sqlite_syntax(query=query)

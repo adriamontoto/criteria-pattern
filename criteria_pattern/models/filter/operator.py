@@ -46,6 +46,29 @@ class Operator(StrEnum):
     OVERLAPS = 'OVERLAPS'
     NOT_OVERLAPS = 'NOT_OVERLAPS'
 
+    def supports_ignore_case(self) -> bool:
+        """
+        Return whether the operator supports case-insensitive literal text matching.
+
+        This includes equality, substring, prefix, suffix, membership, and array overlap and their negations.
+        The filter validates the required operand shape when enabling the option.
+        """
+        return (
+            self
+            in (
+                Operator.EQUAL,
+                Operator.NOT_EQUAL,
+                Operator.CONTAINS,
+                Operator.NOT_CONTAINS,
+                Operator.STARTS_WITH,
+                Operator.NOT_STARTS_WITH,
+                Operator.ENDS_WITH,
+                Operator.NOT_ENDS_WITH,
+            )
+            or self.is_membership()
+            or self.is_overlap()
+        )
+
     def is_range(self) -> bool:
         """
         Check whether the operator expects a lower bound and an upper bound.

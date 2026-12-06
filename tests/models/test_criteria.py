@@ -79,6 +79,19 @@ def test_criteria_model_str_method_happy_path() -> None:
 
 
 @mark.unit_testing
+def test_criteria_model_to_primitives_method_includes_filter_ignore_case() -> None:
+    """
+    Test Criteria model to primitives method includes the enabled case matching flag on its filters.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='name', operator=Operator.EQUAL, value='John', ignore_case=True)],
+    )
+    expected = [{'field': 'name', 'operator': Operator.EQUAL, 'value': 'John', 'ignore_case': True}]
+
+    assert criteria.to_primitives()['filters'] == expected
+
+
+@mark.unit_testing
 def test_criteria_model_eq_method_returns_true_if_the_two_criteria_are_equal() -> None:
     """
     Test Criteria model eq method returns True if the two criteria are equal.

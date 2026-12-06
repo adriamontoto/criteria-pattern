@@ -90,6 +90,7 @@ Arguments:
 | `field` | Non-empty, trimmed, printable string. Represents a public field, internal field, or SQL column depending on layer. |
 | `operator` | `Operator` value or valid operator string. |
 | `value` | Generic value passed through to converters; shape depends on operator. |
+| `ignore_case` | Strict boolean. Use `True` for supported operators on literal strings or lists of strings. |
 
 Properties:
 
@@ -98,6 +99,7 @@ Properties:
 | `field` | Returns a string. |
 | `operator` | Returns the operator value as a string such as `'EQUAL'`. |
 | `value` | Returns the original value after value-object storage. |
+| `ignore_case` | Returns `True` for case-insensitive literal matching. The default `False` uses the converter's usual comparison rules. |
 
 ## FieldReference
 

@@ -108,6 +108,10 @@ For a decoded body, opt in with `allow_field_references=True` and use an exact `
 
 An invalid reference name raises `IntegrityError` with the request path and field-name rules. For list and range operands, the path includes the operand index.
 
+### Case-insensitive text matching
+
+Set `ignore_case=True` on the Python filter. For JSON leaves, enable `allow_ignore_case=True` on the body converter and send `"ignore_case": true` in a `filters` entry or `where` leaf. Continue allowlisting the field and the operator. Use regular text columns or `JsonField` mappings to JSON strings for scalar comparisons, and ordinary array columns for overlap. ASCII case matching is portable. PostgreSQL uses the `C` collation, SQLite uses its built-in lowercase function, and MySQL and MariaDB lowercase with `utf8mb4_bin` before binary comparison.
+
 ### Filtering JSON text
 
 Use the same filter and repository-owned mapping with PostgreSQL, SQLite, MySQL, and MariaDB.
@@ -147,6 +151,7 @@ criteria = BodyToCriteriaConverter.convert(
     fields_mapping=None,
     operator_mapping=None,
     allow_field_references=False,
+    allow_ignore_case=False,
     check_field_injection=True,
     check_operator_injection=True,
     check_direction_injection=True,

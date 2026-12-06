@@ -15,7 +15,7 @@ Structural limits also apply by default:
 - SQL converters cap boolean composition depth at `32` (`max_criteria_depth`) and `IN` list size at `100` (`max_in_values`).
 - Explicit `valid_operators` allowlists are capped by `max_operator_allowlist`, which defaults to `len(Operator)` (currently 22).
 - Pagination validation defaults to `max_page_size=1000` and `max_page_number=10000` unless you pass tighter limits.
-- `LIKE`, `CONTAINS`, `STARTS_WITH`, and related operators escape `%` and `_` in bound values and use `ESCAPE '\\'` in generated SQL.
+- Literal text searches keep `%` and `_` literal. LIKE-based predicates escape them in the bound pattern.
 
 SQL converters also quote identifiers in generated SQL:
 
@@ -159,6 +159,10 @@ SQL converters validate criteria fields **after** applying `columns_mapping`, us
 For field-to-field comparisons, validate every operand. Include all mapped field names in the body converter's `valid_fields` and their SQL column names in the SQL converter's `valid_columns`. This includes columns referenced inside range or membership values. Enable `allow_field_references` on endpoints that accept field comparisons.
 
 Keep `columns_mapping` in repository configuration. For a JSON filter, allowlist its backing column in `valid_columns` and its public field name in the request converter's `valid_fields`. The SQL converter binds the configured top-level key or its encoded path and the comparison values as driver parameters.
+
+Set `allow_ignore_case=True` only on body endpoints that should accept the flag. Keep the existing field and
+operator allowlists on the request converter and the SQL converter. The body converter accepts an explicit JSON
+boolean on each opted-in filter.
 
 ## Operator Allowlisting
 

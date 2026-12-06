@@ -205,6 +205,8 @@ Pagination is optional. `page_size` can be used alone for `LIMIT`, while `page_n
 | `OVERLAPS` | Array field shares at least one value with the requested list | one or more values |
 | `NOT_OVERLAPS` | Array field shares no values with the requested list | one or more values |
 
+Set `ignore_case=True` on a `Filter` for literal text equality, substring, prefix, suffix, membership, and array overlap, including their negations. See [case-insensitive text matching](docs/usage/README.md#case-insensitive-text-matching).
+
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
 </p>

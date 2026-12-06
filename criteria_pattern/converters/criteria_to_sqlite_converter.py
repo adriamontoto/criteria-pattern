@@ -361,7 +361,9 @@ class CriteriaToSqliteConverter:
             return filters, parameters
 
         filter_conditions = []
+        lowercase_text = '(LOWER({}) COLLATE BINARY)'
         for filter in criteria.filters:
+            operator = Operator(value=filter.operator)
             filter_field, json_key = cls._resolve_filter_column(
                 field=filter.field,
                 columns_mapping=columns_mapping,
@@ -369,15 +371,18 @@ class CriteriaToSqliteConverter:
             )
             quoted_filter_field = cls._quote_double_quoted_identifier(identifier=filter_field)
             if json_key is not None:
+                if filter.ignore_case and operator.is_overlap():
+                    raise IntegrityError(message='Array overlap with ignore_case requires an ordinary SQL column.')
+
                 path_parameter = f'json_path_{parameters_counter + len(parameters)}'
                 parameters[path_parameter] = f'$.{dumps(json_key, ensure_ascii=False)}'
                 quoted_filter_field = f"CASE WHEN json_type({quoted_filter_field}, :{path_parameter}) = 'text' THEN json_extract({quoted_filter_field}, :{path_parameter}) END"  # noqa: E501
 
-            operator = Operator(value=filter.operator)
             value = filter.value
             sql_operands = cls._render_filter_operands(
                 operator=operator,
                 value=value,
+                ignore_case=filter.ignore_case,
                 columns_mapping=columns_mapping,
                 parameters=parameters,
                 parameter_start=parameters_counter,
@@ -385,6 +390,29 @@ class CriteriaToSqliteConverter:
 
             wildcard = "'%'"
             escape_clause = cls.SQL_LIKE_ESCAPE_CLAUSE
+            if filter.ignore_case and not operator.is_overlap():
+                quoted_filter_field = lowercase_text.format(quoted_filter_field)
+                sql_operands = [lowercase_text.format(operand) for operand in sql_operands]
+                if operator in cls.LIKE_VALUE_OPERATORS:
+                    operand = sql_operands[0]
+                    if operator in (Operator.CONTAINS, Operator.NOT_CONTAINS):
+                        comparison = '>' if operator is Operator.CONTAINS else '='
+                        condition = f'INSTR({quoted_filter_field}, {operand}) {comparison} 0'
+
+                    elif operator in (Operator.STARTS_WITH, Operator.NOT_STARTS_WITH):
+                        comparison = '=' if operator is Operator.STARTS_WITH else '!='
+                        condition = f'INSTR({quoted_filter_field}, {operand}) {comparison} 1'
+
+                    else:
+                        left = f'CAST({quoted_filter_field} AS BLOB)'
+                        right = f'CAST({operand} AS BLOB)'
+                        comparison = '=' if operator is Operator.ENDS_WITH else '!='
+                        start = f'MAX(1, LENGTH({left}) - LENGTH({right}) + 1)'
+                        condition = f'SUBSTR({left}, {start}) {comparison} {right}'
+
+                    filter_conditions.append(condition)
+                    continue
+
             if operator in cls.LIKE_VALUE_OPERATORS and isinstance(value, FieldReference):
                 wildcard = 'CHAR(37)'
                 escaped_wildcard = f"'!' || {wildcard}"
@@ -470,7 +498,12 @@ class CriteriaToSqliteConverter:
 
                 case Operator.OVERLAPS | Operator.NOT_OVERLAPS:
                     right = sql_operands[0]
-                    if isinstance(value, FieldReference):
+                    if filter.ignore_case:
+                        stored = lowercase_text.format('stored.value')
+                        requested = lowercase_text.format('requested.value')
+                        overlap = f"(CASE WHEN json_type({quoted_filter_field}) = 'array' THEN EXISTS (SELECT 1 FROM (SELECT {quoted_filter_field} AS source_array) AS operands JOIN json_each(operands.source_array) AS stored JOIN json_each({right}) AS requested ON stored.type = 'text' AND {stored} = {requested}) END)"  # noqa: E501, S608
+
+                    elif isinstance(value, FieldReference):
                         overlap = f"(CASE WHEN {quoted_filter_field} IS NULL OR {right} IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM (SELECT {quoted_filter_field} AS left_array, {right} AS right_array) AS operands JOIN json_each(operands.left_array) AS stored JOIN json_each(operands.right_array) AS requested ON stored.value = requested.value AND (stored.type = requested.type OR (stored.type IN ('integer', 'real') AND requested.type IN ('integer', 'real')))) END)"  # noqa: E501, S608
 
                     else:
@@ -491,6 +524,7 @@ class CriteriaToSqliteConverter:
         *,
         operator: Operator,
         value: object,
+        ignore_case: bool,
         columns_mapping: Mapping[str, str | JsonField],
         parameters: dict[str, Any],
         parameter_start: int,
@@ -501,6 +535,7 @@ class CriteriaToSqliteConverter:
         Args:
             operator (Operator): Operator that determines the shape of the filter value.
             value (object): Filter comparison value.
+            ignore_case (bool): Bind literal text for case-insensitive searches.
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
             parameters (dict[str, Any]): Bindings to update with each literal operand.
             parameter_start (int): Starting parameter index for the current filter group.
@@ -536,7 +571,7 @@ class CriteriaToSqliteConverter:
                 sql_operands.append(cls._quote_double_quoted_identifier(identifier=column))
                 continue
 
-            if operator in cls.LIKE_VALUE_OPERATORS:
+            if operator in cls.LIKE_VALUE_OPERATORS and not ignore_case:
                 operand = cls._escape_like_pattern_value(value=operand)
 
             elif operator.is_overlap():

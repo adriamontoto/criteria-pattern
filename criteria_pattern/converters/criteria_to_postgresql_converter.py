@@ -361,7 +361,9 @@ class CriteriaToPostgresqlConverter:
             return filters, parameters
 
         filter_conditions = []
+        lowercase_text = 'LOWER(CAST({} AS text) COLLATE "C")'
         for filter in criteria.filters:
+            operator = Operator(value=filter.operator)
             filter_field, json_key = cls._resolve_filter_column(
                 field=filter.field,
                 columns_mapping=columns_mapping,
@@ -369,15 +371,18 @@ class CriteriaToPostgresqlConverter:
             )
             quoted_filter_field = cls._quote_double_quoted_identifier(identifier=filter_field)
             if json_key is not None:
+                if filter.ignore_case and operator.is_overlap():
+                    raise IntegrityError(message='Array overlap with ignore_case requires an ordinary SQL column.')
+
                 key_parameter = f'json_key_{parameters_counter + len(parameters)}'
                 parameters[key_parameter] = json_key
                 quoted_filter_field = f"CASE WHEN json_typeof(CAST({quoted_filter_field} -> CAST(%({key_parameter})s AS text) AS json)) = 'string' THEN {quoted_filter_field} ->> CAST(%({key_parameter})s AS text) END"  # noqa: E501
 
-            operator = Operator(value=filter.operator)
             value = filter.value
             sql_operands = cls._render_filter_operands(
                 operator=operator,
                 value=value,
+                ignore_case=filter.ignore_case,
                 columns_mapping=columns_mapping,
                 parameters=parameters,
                 parameter_start=parameters_counter,
@@ -385,6 +390,10 @@ class CriteriaToPostgresqlConverter:
 
             wildcard = "'%%'"
             escape_clause = cls.SQL_LIKE_ESCAPE_CLAUSE
+            if filter.ignore_case and not operator.is_overlap():
+                quoted_filter_field = lowercase_text.format(quoted_filter_field)
+                sql_operands = [lowercase_text.format(operand) for operand in sql_operands]
+                escape_clause = " ESCAPE '!'"
             if operator in cls.LIKE_VALUE_OPERATORS and isinstance(value, FieldReference):
                 wildcard = 'CHR(37)'
                 escaped_wildcard = f"'!' || {wildcard}"
@@ -470,6 +479,11 @@ class CriteriaToPostgresqlConverter:
 
                 case Operator.OVERLAPS | Operator.NOT_OVERLAPS:
                     overlap = f'{quoted_filter_field} && {sql_operands[0]}'
+                    if filter.ignore_case:
+                        stored = lowercase_text.format('stored.item')
+                        requested = lowercase_text.format('requested.item')
+                        overlap = f'(CASE WHEN {quoted_filter_field} IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM UNNEST({quoted_filter_field}) AS stored(item) JOIN UNNEST(CAST({sql_operands[0]} AS text[])) AS requested(item) ON {stored} = {requested}) END)'  # noqa: E501, S608
+
                     filter_conditions.append(f'NOT ({overlap})' if operator is Operator.NOT_OVERLAPS else overlap)
 
                 case _:  # pragma: no cover
@@ -485,6 +499,7 @@ class CriteriaToPostgresqlConverter:
         *,
         operator: Operator,
         value: object,
+        ignore_case: bool,
         columns_mapping: Mapping[str, str | JsonField],
         parameters: dict[str, Any],
         parameter_start: int,
@@ -495,6 +510,7 @@ class CriteriaToPostgresqlConverter:
         Args:
             operator (Operator): Operator that determines the shape of the filter value.
             value (object): Filter comparison value.
+            ignore_case (bool): Use a fixed escape character for case-insensitive patterns.
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
             parameters (dict[str, Any]): Bindings to update with each literal operand.
             parameter_start (int): Starting parameter index for the current filter group.
@@ -531,7 +547,7 @@ class CriteriaToPostgresqlConverter:
                 continue
 
             if operator in cls.LIKE_VALUE_OPERATORS:
-                operand = cls._escape_like_pattern_value(value=operand)
+                operand = cls._escape_like_pattern_value(value=operand, escape='!' if ignore_case else '\\')
 
             elif operator.is_overlap():
                 operand = cls._validate_overlap_values(value=operand)
@@ -796,12 +812,13 @@ class CriteriaToPostgresqlConverter:
         return '.'.join(cls._quote_double_quoted_identifier(identifier=part) for part in name.split('.'))
 
     @classmethod
-    def _escape_like_pattern_value(cls, *, value: object) -> object:
+    def _escape_like_pattern_value(cls, *, value: object, escape: str = '\\') -> object:
         """
         Escape SQL LIKE wildcard characters in a bound parameter value.
 
         Args:
             value (object): Filter value to escape.
+            escape (str, optional): Character declared in the SQL ESCAPE clause.
 
         Returns:
             object: Escaped string values, or the original value for non-strings.
@@ -809,7 +826,7 @@ class CriteriaToPostgresqlConverter:
         if not isinstance(value, str):
             return value
 
-        return value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+        return value.replace(escape, escape * 2).replace('%', f'{escape}%').replace('_', f'{escape}_')
 
     @classmethod
     def _ensure_operator_allowlist_size(

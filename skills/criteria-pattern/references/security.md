@@ -72,7 +72,9 @@ SQL converters escape LIKE wildcard characters in bound values for:
 - `ENDS_WITH`
 - `NOT_ENDS_WITH`
 
-Escaped characters include `%`, `_`, and backslash. Generated SQL includes `ESCAPE '\'`.
+LIKE-based predicates escape wildcard characters in the bound pattern. SQLite case-insensitive searches compare the literal term directly.
+
+Enable `allow_ignore_case=True` only on body endpoints that should accept the boolean. Keep the operator and field allowlists active. Case-insensitive searches also keep the search terms bound and literal.
 
 ## Identifier Quoting
 
