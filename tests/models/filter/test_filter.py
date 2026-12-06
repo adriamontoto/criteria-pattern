@@ -9,9 +9,131 @@ from object_mother_pattern.models import BaseMother
 from pytest import mark, raises as assert_raises
 
 from criteria_pattern.errors import IntegrityError
-from criteria_pattern.models.filter import Filter, FilterField, FilterOperator, FilterValue, Operator
+from criteria_pattern.models.filter import FieldReference, Filter, FilterField, FilterOperator, FilterValue, Operator
 from criteria_pattern.models.testing.mothers import FilterMother
 from criteria_pattern.models.testing.mothers.filter import FilterFieldMother, FilterOperatorMother, FilterValueMother
+
+
+@mark.unit_testing
+def test_filter_model_referenced_fields_with_a_literal_value() -> None:
+    """
+    Test Filter model returns no referenced fields for a literal value.
+    """
+    filter = Filter(field='score', operator=Operator.EQUAL, value='target')
+
+    assert filter.referenced_fields() == ()
+
+
+@mark.unit_testing
+def test_filter_model_referenced_fields_with_one_reference() -> None:
+    """
+    Test Filter model returns the right operand's field name.
+    """
+    filter = Filter(field='score', operator=Operator.EQUAL, value=FieldReference(field='target'))
+
+    assert filter.referenced_fields() == ('target',)
+
+
+@mark.unit_testing
+def test_filter_model_referenced_fields_with_a_membership_list() -> None:
+    """
+    Test Filter model returns membership references in operand order.
+    """
+    filter = Filter(
+        field='score',
+        operator=Operator.IN,
+        value=[FieldReference(field='target'), 10, FieldReference(field='fallback')],
+    )
+
+    assert filter.referenced_fields() == ('target', 'fallback')
+
+
+@mark.unit_testing
+def test_filter_model_referenced_fields_with_a_range_tuple() -> None:
+    """
+    Test Filter model returns references from both bounds of a range tuple.
+    """
+    filter = Filter(
+        field='score',
+        operator=Operator.BETWEEN,
+        value=(FieldReference(field='minimum'), FieldReference(field='maximum')),
+    )
+
+    assert filter.referenced_fields() == ('minimum', 'maximum')
+
+
+@mark.unit_testing
+def test_filter_model_rejects_field_reference_with_is_null() -> None:
+    """
+    Test Filter model raises IntegrityError when IS NULL receives a reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<IS_NULL>>> does not support a FieldReference value\.$',
+    ):
+        Filter(field='completed_datetime', operator=Operator.IS_NULL, value=FieldReference(field='due_datetime'))
+
+
+@mark.unit_testing
+def test_filter_model_rejects_field_reference_with_is_not_null() -> None:
+    """
+    Test Filter model raises IntegrityError when IS NOT NULL receives a reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<IS_NOT_NULL>>> does not support a FieldReference value\.$',
+    ):
+        Filter(field='completed_datetime', operator=Operator.IS_NOT_NULL, value=FieldReference(field='due_datetime'))
+
+
+@mark.unit_testing
+def test_filter_model_rejects_field_reference_inside_an_equality_list() -> None:
+    """
+    Test Filter model raises IntegrityError when an equality list contains a reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<EQUAL>>> requires a FieldReference as the whole value\.$',
+    ):
+        Filter(field='status', operator=Operator.EQUAL, value=['done', FieldReference(field='expected_status')])
+
+
+@mark.unit_testing
+def test_filter_model_rejects_field_reference_inside_an_overlap_list() -> None:
+    """
+    Test Filter model raises IntegrityError when an overlap list contains a reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<OVERLAPS>>> requires a FieldReference as the whole value\.$',
+    ):
+        Filter(field='tags', operator=Operator.OVERLAPS, value=['urgent', FieldReference(field='wanted_tags')])
+
+
+@mark.unit_testing
+def test_filter_model_rejects_field_reference_as_the_range_value() -> None:
+    """
+    Test Filter model raises IntegrityError when a range receives a single reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<BETWEEN>>> requires exactly two operands\.$',
+    ):
+        Filter(field='completed_datetime', operator=Operator.BETWEEN, value=FieldReference(field='due_datetime'))
+
+
+@mark.unit_testing
+def test_filter_model_rejects_a_range_list_with_one_field_reference() -> None:
+    """
+    Test Filter model raises IntegrityError when a range list contains only one reference.
+    """
+    reference = FieldReference(field='due_datetime')
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Operator <<<BETWEEN>>> requires exactly two operands\.$',
+    ):
+        Filter(field='completed_datetime', operator=Operator.BETWEEN, value=[reference])
 
 
 @mark.unit_testing

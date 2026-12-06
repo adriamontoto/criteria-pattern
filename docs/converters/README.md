@@ -72,7 +72,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     check_direction_injection=True,
     check_pagination_bounds=True,
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'created_at'],
+    valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     max_page_size=100,
     max_page_number=1000,
@@ -104,12 +104,12 @@ criteria = BodyToCriteriaConverter.convert(
             {'field': 'full_name', 'operator': 'contains', 'value': 'Doe'},
             {'field': 'status', 'operator': 'IN', 'value': ['ACTIVE', 'PENDING']},
         ],
-        'orders': [{'field': 'created_at', 'direction': 'DESC'}],
+        'orders': [{'field': 'created_datetime', 'direction': 'DESC'}],
         'page_size': 20,
         'page_number': 1,
     },
     fields_mapping={'full_name': 'name'},
-    valid_fields=['name', 'status', 'created_at'],
+    valid_fields=['name', 'status', 'created_datetime'],
     valid_operators=[Operator.CONTAINS, Operator.IN],
     valid_directions=[Direction.DESC],
 )
@@ -161,9 +161,9 @@ from criteria_pattern.converters import BodyToCriteriaConverter
 
 
 criteria = BodyToCriteriaConverter.convert(
-    body={'filters': [{'field': 'created_at', 'operator': 'after', 'value': '2026-05-18'}]},
+    body={'filters': [{'field': 'created_datetime', 'operator': 'after', 'value': '2026-05-18'}]},
     operator_mapping={'after': Operator.GREATER},
-    valid_fields=['created_at'],
+    valid_fields=['created_datetime'],
     valid_operators=[Operator.GREATER],
 )
 ```
@@ -180,13 +180,13 @@ from criteria_pattern.converters import UrlToCriteriaConverter
 url = (
     'https://api.example.com/users?'
     'filters[0][field]=name&filters[0][operator]=CONTAINS&filters[0][value]=Doe&'
-    'orders[0][field]=created_at&orders[0][direction]=DESC&'
+    'orders[0][field]=created_datetime&orders[0][direction]=DESC&'
     'page_size=20&page_number=1'
 )
 
 criteria = UrlToCriteriaConverter.convert(
     url=url,
-    valid_fields=['name', 'created_at'],
+    valid_fields=['name', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
 )
@@ -280,6 +280,32 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 ```
 
 For user-facing APIs, prefer mapping in the request converter so the final criteria contains internal field names before SQL conversion.
+
+## Comparing columns on the same row
+
+Use `FieldReference(field=...)` to read another column on the same row. Fields used in these comparisons must resolve to SQL columns. This example finds tasks whose completion time is later than their own deadline.
+
+```python
+from criteria_pattern import Criteria, FieldReference, Filter, Operator
+from criteria_pattern.converters import CriteriaToPostgresqlConverter
+
+criteria = Criteria(filters=[
+    Filter(field='completed', operator=Operator.GREATER, value=FieldReference(field='deadline')),
+])
+query, parameters = CriteriaToPostgresqlConverter.convert(
+    criteria=criteria,
+    table='tasks',
+    columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+    valid_columns=['completed_datetime', 'due_datetime'],
+    valid_operators=[Operator.GREATER],
+)
+# SELECT * FROM "tasks" WHERE "completed_datetime" > "due_datetime";
+# parameters == {}
+```
+
+For decoded JSON bodies, set `allow_field_references=True` in `BodyToCriteriaConverter.convert` to accept an exact single-key object such as `{"field": "deadlineDatetime"}` as an operand in `filters` or a `where` leaf. For example, a range can have `"value": [{"field": "minimum"}, 100]`. The option defaults to `False`. The request mapping and allowlist apply to each referenced field. Literal values are bound as parameters.
+
+If the referenced field name is invalid, the error gives the request path and field-name rules. For a reference in a list or range, the path includes its operand index.
 
 ## Filtering JSON text
 

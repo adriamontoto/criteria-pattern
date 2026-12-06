@@ -51,7 +51,7 @@ from criteria_pattern.models.testing.mothers import FilterMother, OrderMother
 
 
 filter = FilterMother.create(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)
-order = OrderMother.create(field='created_at', direction=Direction.DESC)
+order = OrderMother.create(field='created_datetime', direction=Direction.DESC)
 ```
 
 ## Criteria Recipes

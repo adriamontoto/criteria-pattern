@@ -59,6 +59,8 @@ SQL converters return `(query, parameters)`. PostgreSQL and SQLite return named-
 
 For filters on top-level JSON strings, use `JsonField` in the SQL converter's `columns_mapping`. See the JSON text example in `references/converters.md`.
 
+For same-row column comparisons, use `FieldReference` and allowlist every referenced field after mapping. See the operand rules and example in `references/converters.md`.
+
 ## Secure Production Recipe
 
 For public APIs:
@@ -80,8 +82,8 @@ criteria = BodyToCriteriaConverter.convert(
         'page_size': 20,
         'page_number': 1,
     },
-    fields_mapping={'q': 'name', 'created': 'created_at'},
-    valid_fields=['name', 'created_at'],
+    fields_mapping={'q': 'name', 'created': 'created_datetime'},
+    valid_fields=['name', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
     max_page_size=100,
@@ -91,9 +93,9 @@ criteria = BodyToCriteriaConverter.convert(
 query, parameters = CriteriaToPostgresqlConverter.convert(
     criteria=criteria,
     table='users',
-    columns=['id', 'name', 'created_at'],
+    columns=['id', 'name', 'created_datetime'],
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'created_at'],
+    valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
     max_page_size=100,

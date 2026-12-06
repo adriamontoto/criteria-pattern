@@ -10,7 +10,7 @@ from object_mother_pattern import IntegerMother
 from pytest import mark, raises as assert_raises
 from sqlglot import parse_one
 
-from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, JsonField, Operator, Order
 from criteria_pattern.converters import CriteriaToSqliteConverter
 from criteria_pattern.errors import (
     IntegrityError,
@@ -3298,3 +3298,559 @@ def test_sqlite_json_filter_binds_each_not_in_value() -> None:
         'THEN json_extract("metadata", :json_path_0) END NOT IN (:parameter_1, :parameter_2);'
     )
     assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'chrome', 'parameter_2': 'true'}
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_equal() -> None:
+    """
+    Test that the converter uses a mapped reference for equality and binds the literal.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.EQUAL, value=FieldReference(field='deadline'))],
+    )
+    status = CriteriaMother.with_filters(filters=[Filter(field='status', operator=Operator.EQUAL, value='deadline')])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=comparison & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE ("completed_datetime" = "due_datetime" AND "status" = :parameter_0);'
+    assert parameters == {'parameter_0': 'deadline'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_equal() -> None:
+    """
+    Test that the converter uses a mapped reference for inequality and binds the literal.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.NOT_EQUAL, value=FieldReference(field='deadline'))],
+    )
+    status = CriteriaMother.with_filters(filters=[Filter(field='status', operator=Operator.EQUAL, value='deadline')])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=comparison & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.NOT_EQUAL, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE ("completed_datetime" != "due_datetime" AND "status" = :parameter_0);'
+    assert parameters == {'parameter_0': 'deadline'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_greater() -> None:
+    """
+    Test that the converter uses a mapped reference for a greater-than comparison and binds the literal.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.GREATER, value=FieldReference(field='deadline'))],
+    )
+    status = CriteriaMother.with_filters(filters=[Filter(field='status', operator=Operator.EQUAL, value='deadline')])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=comparison & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.GREATER, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE ("completed_datetime" > "due_datetime" AND "status" = :parameter_0);'
+    assert parameters == {'parameter_0': 'deadline'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_greater_or_equal() -> None:
+    """
+    Test that the converter uses a mapped reference for an inclusive greater-than comparison and binds the literal.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.GREATER_OR_EQUAL, value=FieldReference(field='deadline'))],
+    )
+    status = CriteriaMother.with_filters(filters=[Filter(field='status', operator=Operator.EQUAL, value='deadline')])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=comparison & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.GREATER_OR_EQUAL, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE ("completed_datetime" >= "due_datetime" AND "status" = :parameter_0);'
+    assert parameters == {'parameter_0': 'deadline'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_less() -> None:
+    """
+    Test that the converter uses a mapped reference for a less-than comparison and binds the literal.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.LESS, value=FieldReference(field='deadline'))],
+    )
+    status = CriteriaMother.with_filters(filters=[Filter(field='status', operator=Operator.EQUAL, value='deadline')])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=comparison & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.LESS, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE ("completed_datetime" < "due_datetime" AND "status" = :parameter_0);'
+    assert parameters == {'parameter_0': 'deadline'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_less_or_equal() -> None:
+    """
+    Test that the converter uses a mapped reference for an inclusive less-than comparison and binds the literal.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.LESS_OR_EQUAL, value=FieldReference(field='deadline'))],
+    )
+    status = CriteriaMother.with_filters(filters=[Filter(field='status', operator=Operator.EQUAL, value='deadline')])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=comparison & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.LESS_OR_EQUAL, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE ("completed_datetime" <= "due_datetime" AND "status" = :parameter_0);'
+    assert parameters == {'parameter_0': 'deadline'}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_like() -> None:
+    """
+    Test that LIKE escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.LIKE, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.LIKE],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" LIKE REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_like() -> None:
+    """
+    Test that NOT_LIKE escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_LIKE, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_LIKE],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" NOT LIKE REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_contains() -> None:
+    """
+    Test that CONTAINS escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.CONTAINS, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" LIKE CHAR(37) || REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') || CHAR(37) ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_contains() -> None:
+    """
+    Test that NOT_CONTAINS escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_CONTAINS, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_CONTAINS],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" NOT LIKE CHAR(37) || REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') || CHAR(37) ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_starts_with() -> None:
+    """
+    Test that STARTS_WITH escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.STARTS_WITH, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.STARTS_WITH],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" LIKE REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') || CHAR(37) ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_starts_with() -> None:
+    """
+    Test that NOT_STARTS_WITH escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_STARTS_WITH, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_STARTS_WITH],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" NOT LIKE REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') || CHAR(37) ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_ends_with() -> None:
+    """
+    Test that ENDS_WITH escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.ENDS_WITH, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.ENDS_WITH],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" LIKE CHAR(37) || REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_ends_with() -> None:
+    """
+    Test that NOT_ENDS_WITH escapes wildcard characters from the referenced column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_ENDS_WITH, value=FieldReference(field='needle'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_ENDS_WITH],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE "content" NOT LIKE CHAR(37) || REPLACE(REPLACE(REPLACE("needle", '!', '!!'), CHAR(37), '!' || CHAR(37)), '_', '!_') ESCAPE '!';"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_between() -> None:
+    """
+    Test that BETWEEN reads the lower bound from a mapped column and binds the upper bound.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.BETWEEN, value=[FieldReference(field='target'), 10]),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.BETWEEN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE "points" BETWEEN "target_points" AND :parameter_0 AND "max_points" = :parameter_1;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 10, 'parameter_1': 30}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_between() -> None:
+    """
+    Test that NOT BETWEEN binds the lower bound and reads the upper bound from a mapped column.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.NOT_BETWEEN, value=[10, FieldReference(field='target')]),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.NOT_BETWEEN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE "points" NOT BETWEEN :parameter_0 AND "target_points" AND "max_points" = :parameter_1;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 10, 'parameter_1': 30}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_in() -> None:
+    """
+    Test that IN preserves literal binding order around a mapped field reference.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='target'), 20]),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.IN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE "points" IN (:parameter_0, "target_points", :parameter_1) AND "max_points" = :parameter_2;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 10, 'parameter_1': 20, 'parameter_2': 30}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_in() -> None:
+    """
+    Test that NOT IN renders a standalone field reference as the sole candidate.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.NOT_IN, value=FieldReference(field='target')),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.NOT_IN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "tasks" WHERE "points" NOT IN ("target_points") AND "max_points" = :parameter_0;'
+    assert parameters == {'parameter_0': 30}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_overlaps() -> None:
+    """
+    Test that OVERLAPS compares two array columns and preserves nulls.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=FieldReference(field='wanted'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['tags', 'wanted'],
+        valid_operators=[Operator.OVERLAPS],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE (CASE WHEN "tags" IS NULL OR "wanted" IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM (SELECT "tags" AS left_array, "wanted" AS right_array) AS operands JOIN json_each(operands.left_array) AS stored JOIN json_each(operands.right_array) AS requested ON stored.value = requested.value AND (stored.type = requested.type OR (stored.type IN ('integer', 'real') AND requested.type IN ('integer', 'real')))) END);"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_field_reference_and_not_overlaps() -> None:
+    """
+    Test that NOT_OVERLAPS compares two array columns and preserves nulls.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=FieldReference(field='wanted'))],
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['tags', 'wanted'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+    )
+
+    assert query == """SELECT * FROM "tasks" WHERE NOT ((CASE WHEN "tags" IS NULL OR "wanted" IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM (SELECT "tags" AS left_array, "wanted" AS right_array) AS operands JOIN json_each(operands.left_array) AS stored JOIN json_each(operands.right_array) AS requested ON stored.value = requested.value AND (stored.type = requested.type OR (stored.type IN ('integer', 'real') AND requested.type IN ('integer', 'real')))) END));"""  # noqa: E501  # fmt: skip
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_json_left_operand_with_field_reference() -> None:
+    """
+    Test that a field reference comparison requires a SQL column as its left operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
+        ],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError, match=r'^FieldReference comparisons require ordinary SQL columns\.$'
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='tasks',
+            columns_mapping={'completed_datetime': JsonField(column='metadata', key='completed_datetime')},
+            valid_columns=['completed_datetime', 'due_datetime', 'metadata'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_json_right_operand_with_field_reference() -> None:
+    """
+    Test that a field reference comparison requires a SQL column as its right operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
+        ],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError, match=r'^FieldReference comparisons require ordinary SQL columns\.$'
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='tasks',
+            columns_mapping={'due_datetime': JsonField(column='metadata', key='due_datetime')},
+            valid_columns=['completed_datetime', 'due_datetime', 'metadata'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_disallowed_field_reference_in_nested_criteria() -> None:
+    """
+    Test that nested criteria validate mapped field references against the column allowlist.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='deadline'))],
+    )
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<due_datetime>>>\. Valid columns are <<<completed_datetime, deadline>>>\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=~comparison,
+            table='tasks',
+            columns_mapping={'deadline': 'due_datetime'},
+            check_column_injection=False,
+            valid_columns=['completed_datetime', 'deadline'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_field_reference_exceeding_membership_limit() -> None:
+    """
+    Test that a standalone field reference counts as one membership operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='points', operator=Operator.IN, value=FieldReference(field='maximum'))],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^CriteriaToSqliteConverter IN values for field <<<points>>> exceeds maximum limit of <<<0>>>\.$',
+    ):
+        CriteriaToSqliteConverter.convert(criteria=criteria, table='tasks', max_in_values=0)
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_disallowed_field_reference_in_membership_list() -> None:
+    """
+    Test that a mapped field reference in a membership list must pass the column allowlist.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='maximum')])],
+    )
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<max_points>>>\. Valid columns are <<<points, maximum>>>\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='tasks',
+            columns_mapping={'maximum': 'max_points'},
+            check_column_injection=False,
+            valid_columns=['points', 'maximum'],
+            valid_operators=[Operator.IN],
+        )

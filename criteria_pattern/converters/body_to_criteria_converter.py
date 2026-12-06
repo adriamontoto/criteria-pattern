@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from math import isfinite
 from typing import Any, ClassVar, cast
 
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -112,6 +112,7 @@ class BodyToCriteriaConverter:
         body: Mapping[str, Any],
         fields_mapping: Mapping[str, str] | None = None,
         operator_mapping: Mapping[str, Operator] | None = None,
+        allow_field_references: bool = False,
         check_field_injection: bool = True,
         check_operator_injection: bool = True,
         check_direction_injection: bool = True,
@@ -137,10 +138,16 @@ class BodyToCriteriaConverter:
         `not` mapping containing one expression. The mappings and allowlists apply to every filter in the tree. The
         `filters` and `where` keys are mutually exclusive, including when `filters` is empty.
 
+        With `allow_field_references=True`, an operand containing only a `field` key references another field on the
+        same row. This also applies to bounds of ranges and items of membership lists. Field mappings and allowlists
+        apply to all referenced fields.
+
         Args:
             body (Mapping[str, Any]): Decoded body (`filters` or `where`, `orders`, `page_size`, `page_number`).
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
             operator_mapping (Mapping[str, Operator], optional): Extra operator aliases for the body parser.
+            allow_field_references (bool, optional): Interpret a value containing only `field` as a reference. Default
+            `False`.
             check_field_injection (bool, optional): Validate fields against `valid_fields`. Default `True`.
             check_operator_injection (bool, optional): Validate operators against `valid_operators`. Default `True`.
             check_direction_injection (bool, optional): Validate directions against `valid_directions`. Default `True`.
@@ -205,6 +212,7 @@ class BodyToCriteriaConverter:
                 value=body_mapping.get('filters'),
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
+                allow_field_references=allow_field_references,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
             )
@@ -224,6 +232,7 @@ class BodyToCriteriaConverter:
                 value=body_mapping['where'],
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
+                allow_field_references=allow_field_references,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
                 max_criteria_depth=max_criteria_depth,
@@ -312,9 +321,10 @@ class BodyToCriteriaConverter:
             InvalidColumnError: If a resolved order field is not allowed.
         """
         for filter in criteria.filters:
-            column = cls._resolve_sql_column(field=filter.field, columns_mapping=columns_mapping)
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
+            for field in (filter.field, *filter.referenced_fields()):
+                column = cls._resolve_sql_column(field=field, columns_mapping=columns_mapping)
+                if column not in valid_columns:
+                    raise InvalidColumnError(column=column, valid_columns=valid_columns)
 
         for order in criteria.orders:
             column = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
@@ -451,6 +461,7 @@ class BodyToCriteriaConverter:
         value: object,
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
+        allow_field_references: bool,
         max_filters: int,
         max_in_values: int,
     ) -> list[Filter[Any]]:
@@ -461,6 +472,7 @@ class BodyToCriteriaConverter:
             value (object): The raw filters body value.
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
             operator_mapping (Mapping[str, Operator]): The operator mapping.
+            allow_field_references (bool): Interpret reference-shaped values as field references.
             max_filters (int): Maximum number of filters.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
 
@@ -496,6 +508,7 @@ class BodyToCriteriaConverter:
                     path=f'filters[{index}]',
                     fields_mapping=fields_mapping,
                     operator_mapping=operator_mapping,
+                    allow_field_references=allow_field_references,
                     max_in_values=max_in_values,
                 )
             )
@@ -510,6 +523,7 @@ class BodyToCriteriaConverter:
         path: str,
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
+        allow_field_references: bool,
         max_in_values: int,
     ) -> Filter[Any]:
         """
@@ -520,6 +534,7 @@ class BodyToCriteriaConverter:
             path (str): The filter location in the request body.
             fields_mapping (Mapping[str, str]): External field names mapped to internal names.
             operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
+            allow_field_references (bool): Interpret reference-shaped values as field references.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
 
         Raises:
@@ -532,12 +547,33 @@ class BodyToCriteriaConverter:
         operator = cls._parse_operator(value=filter_body['operator'], path=path, operator_mapping=operator_mapping)
         raw_field = filter_body['field']
         field = fields_mapping.get(raw_field, raw_field) if isinstance(raw_field, str) else raw_field
-        parsed_value = cls._parse_filter_value(
-            value=filter_body.get('value', cls._MISSING),
-            operator=operator,
-            path=path,
-            max_in_values=max_in_values,
-        )
+        raw_value = filter_body.get('value', cls._MISSING)
+        if allow_field_references:
+            raw_value = cls._parse_field_reference(value=raw_value, fields_mapping=fields_mapping, path=path)
+
+        if isinstance(raw_value, FieldReference):
+            if operator.is_membership():
+                cls._ensure_sequence_size(
+                    values=[raw_value],
+                    limit=max_in_values,
+                    resource=f'IN values for filter <<<{path}>>>',
+                )
+
+            parsed_value = raw_value
+
+        else:
+            parsed_value = cls._parse_filter_value(
+                value=raw_value,
+                operator=operator,
+                path=path,
+                max_in_values=max_in_values,
+            )
+
+            if allow_field_references and operator.accepts_reference_list():
+                parsed_value = [
+                    cls._parse_field_reference(value=item, fields_mapping=fields_mapping, path=f'{path}.value[{index}]')
+                    for index, item in enumerate(cast('list[object]', parsed_value))
+                ]
 
         try:
             return Filter.from_primitives(primitives={'field': field, 'operator': operator, 'value': parsed_value})
@@ -548,6 +584,33 @@ class BodyToCriteriaConverter:
 
             raise error
 
+    @staticmethod
+    def _parse_field_reference(*, value: object, fields_mapping: Mapping[str, str], path: str) -> object:
+        """
+        Decode an opted-in `{'field': name}` operand using the request field mapping.
+
+        Args:
+            value (object): Decoded filter operand.
+            fields_mapping (Mapping[str, str]): Public field names mapped to internal names.
+            path (str): Location of the operand in the request body.
+
+        Raises:
+            IntegrityError: If the reference field is invalid. The message includes the request path and field rules.
+
+        Returns:
+            object: A field reference for the opted-in shape, or the original operand.
+        """
+        if not isinstance(value, Mapping) or value.keys() != {'field'}:
+            return value
+
+        raw_field = value['field']
+        field = fields_mapping.get(raw_field, raw_field) if isinstance(raw_field, str) else raw_field
+        try:
+            return FieldReference(field=field)
+
+        except IntegrityError as error:
+            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> reference field must be a string that is non-empty, trimmed, and printable.') from error  # noqa: E501  # fmt: skip
+
     @classmethod
     def _parse_where(
         cls,
@@ -555,6 +618,7 @@ class BodyToCriteriaConverter:
         value: object,
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
+        allow_field_references: bool,
         max_filters: int,
         max_in_values: int,
         max_criteria_depth: int,
@@ -569,6 +633,7 @@ class BodyToCriteriaConverter:
             value (object): The expression to parse.
             fields_mapping (Mapping[str, str]): External field names mapped to internal names.
             operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
+            allow_field_references (bool): Interpret reference-shaped values as field references.
             max_filters (int): Maximum number of filter leaves across the expression.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
             max_criteria_depth (int): Maximum request nesting and generated criteria depth.
@@ -597,6 +662,7 @@ class BodyToCriteriaConverter:
                 path=path,
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
+                allow_field_references=allow_field_references,
                 max_in_values=max_in_values,
             )
             filter_count[0] += 1
@@ -612,6 +678,7 @@ class BodyToCriteriaConverter:
                 value=node[group],
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
+                allow_field_references=allow_field_references,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
                 max_criteria_depth=max_criteria_depth,
@@ -633,6 +700,7 @@ class BodyToCriteriaConverter:
                 value=child,
                 fields_mapping=fields_mapping,
                 operator_mapping=operator_mapping,
+                allow_field_references=allow_field_references,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
                 max_criteria_depth=max_criteria_depth,
@@ -771,19 +839,19 @@ class BodyToCriteriaConverter:
         Returns:
             object: The parsed filter value.
         """
-        if operator in (Operator.IS_NULL, Operator.IS_NOT_NULL):
+        if operator.is_null_check():
             return None
 
         if value is cls._MISSING:
             raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> has missing value.')
 
-        if operator in (Operator.BETWEEN, Operator.NOT_BETWEEN):
+        if operator.is_range():
             return cls._parse_between_value(value=value, path=path)
 
-        if operator in (Operator.IN, Operator.NOT_IN):
+        if operator.is_membership():
             return cls._parse_list_value(value=value, path=path, max_in_values=max_in_values)
 
-        if operator in (Operator.OVERLAPS, Operator.NOT_OVERLAPS):
+        if operator.is_overlap():
             values = cls._parse_list_value(value=value, path=path, max_in_values=max_in_values)
 
             try:

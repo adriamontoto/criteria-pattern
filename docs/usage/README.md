@@ -16,7 +16,7 @@ criteria = Criteria(
         Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18),
     ],
     orders=[
-        Order(field='created_at', direction=Direction.DESC),
+        Order(field='created_datetime', direction=Direction.DESC),
     ],
     page_size=20,
     page_number=1,
@@ -125,7 +125,7 @@ from criteria_pattern import Criteria, Direction, Filter, Operator, Order
 tenant_scope = Criteria(filters=[Filter(field='tenant_id', operator=Operator.EQUAL, value='tenant_123')])
 active_scope = Criteria(filters=[Filter(field='is_active', operator=Operator.EQUAL, value=True)])
 search_scope = Criteria(filters=[Filter(field='email', operator=Operator.ENDS_WITH, value='@acme.com')])
-sort_scope = Criteria(orders=[Order(field='created_at', direction=Direction.DESC)])
+sort_scope = Criteria(orders=[Order(field='created_datetime', direction=Direction.DESC)])
 
 criteria = tenant_scope & active_scope & search_scope & sort_scope
 ```

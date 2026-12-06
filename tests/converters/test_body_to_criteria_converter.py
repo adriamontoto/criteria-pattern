@@ -7,7 +7,7 @@ from typing import Any, cast
 
 from pytest import mark, raises as assert_raises
 
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
 from criteria_pattern.converters import (
     BodyToCriteriaConverter,
     CriteriaToPostgresqlConverter,
@@ -80,7 +80,7 @@ def test_body_to_criteria_converter_with_full_body() -> None:
     body = {
         'filters': [{'field': 'full_name', 'operator': 'contains', 'value': 'Doe'}],
         'orders': [
-            {'field': 'created_at', 'direction': 'desc'},
+            {'field': 'created_datetime', 'direction': 'desc'},
             {'field': 'full_name', 'direction': Direction.ASC},
         ],
         'page_size': 20,
@@ -97,7 +97,7 @@ def test_body_to_criteria_converter_with_full_body() -> None:
     expected = Criteria(
         filters=[Filter(field='name', operator=Operator.CONTAINS, value='Doe')],
         orders=[
-            Order(field='created_at', direction=Direction.DESC),
+            Order(field='created_datetime', direction=Direction.DESC),
             Order(field='name', direction=Direction.ASC),
         ],
         page_size=20,
@@ -114,8 +114,8 @@ def test_body_to_criteria_converter_with_null_filters() -> None:
     """
     body = {
         'filters': [
-            {'field': 'deleted_at', 'operator': 'IS_NULL'},
-            {'field': 'archived_at', 'operator': 'IS_NOT_NULL', 'value': True},
+            {'field': 'deleted_datetime', 'operator': 'IS_NULL'},
+            {'field': 'archived_datetime', 'operator': 'IS_NOT_NULL', 'value': True},
         ],
     }
     criteria = BodyToCriteriaConverter.convert(
@@ -127,8 +127,8 @@ def test_body_to_criteria_converter_with_null_filters() -> None:
 
     expected = Criteria(
         filters=[
-            Filter(field='deleted_at', operator=Operator.IS_NULL, value=None),
-            Filter(field='archived_at', operator=Operator.IS_NOT_NULL, value=None),
+            Filter(field='deleted_datetime', operator=Operator.IS_NULL, value=None),
+            Filter(field='archived_datetime', operator=Operator.IS_NOT_NULL, value=None),
         ],
         orders=None,
         page_size=None,
@@ -178,7 +178,7 @@ def test_body_to_criteria_converter_with_custom_operator_mapping() -> None:
     """
     Test BodyToCriteriaConverter class with custom operator mapping.
     """
-    body = {'filters': [{'field': 'created_at', 'operator': 'after', 'value': '2026-05-18'}]}
+    body = {'filters': [{'field': 'created_datetime', 'operator': 'after', 'value': '2026-05-18'}]}
     criteria = BodyToCriteriaConverter.convert(
         body=body,
         operator_mapping={'after': Operator.GREATER},
@@ -188,7 +188,7 @@ def test_body_to_criteria_converter_with_custom_operator_mapping() -> None:
     )
 
     expected = Criteria(
-        filters=[Filter(field='created_at', operator=Operator.GREATER, value='2026-05-18')],
+        filters=[Filter(field='created_datetime', operator=Operator.GREATER, value='2026-05-18')],
         orders=None,
         page_size=None,
         page_number=None,
@@ -1476,3 +1476,355 @@ def test_nested_where_balances_large_groups() -> None:
 
     assert query.count(' OR ') == 99
     assert len(parameters) == 100
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_maps_field_references_in_flat_filters() -> None:
+    """
+    Test BodyToCriteriaConverter class with mapped field references in flat filters.
+    """
+    body = {'filters': [{'field': 'completedDatetime', 'operator': 'GREATER', 'value': {'field': 'deadlineDatetime'}}]}
+    criteria = BodyToCriteriaConverter.convert(
+        body=body,
+        allow_field_references=True,
+        fields_mapping={'completedDatetime': 'completed_datetime', 'deadlineDatetime': 'deadline_datetime'},
+        valid_fields=['completed_datetime', 'deadline_datetime'],
+        valid_operators=[Operator.GREATER],
+    )
+
+    expected = Criteria(
+        filters=[
+            Filter(
+                field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='deadline_datetime')
+            )
+        ]
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_maps_field_references_in_nested_filters() -> None:
+    """
+    Test BodyToCriteriaConverter class with mapped field references in nested filters.
+    """
+    expression = {'field': 'completedDatetime', 'operator': 'GREATER', 'value': {'field': 'deadlineDatetime'}}
+    criteria = BodyToCriteriaConverter.convert(
+        body={'where': {'not': {'not': expression}}},
+        allow_field_references=True,
+        fields_mapping={'completedDatetime': 'completed_datetime', 'deadlineDatetime': 'deadline_datetime'},
+        valid_fields=['completed_datetime', 'deadline_datetime'],
+        valid_operators=[Operator.GREATER],
+    )
+
+    expected = Criteria(
+        filters=[
+            Filter(
+                field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='deadline_datetime')
+            )
+        ]
+    )
+
+    assert criteria == ~~expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_rejects_a_forbidden_reference_in_a_nested_filter() -> None:
+    """
+    Test BodyToCriteriaConverter class with a nested reference outside the mapped field allowlist.
+    """
+    body = {
+        'where': {
+            'and': [
+                {'field': 'status', 'operator': 'EQUAL', 'value': 'done'},
+                {'field': 'completedDatetime', 'operator': 'GREATER', 'value': {'field': 'deadlineDatetime'}},
+            ],
+        },
+    }
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<deadline_datetime>>>\. '
+        r'Valid columns are <<<status, completed_datetime, deadlineDatetime>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body=body,
+            allow_field_references=True,
+            fields_mapping={'completedDatetime': 'completed_datetime', 'deadlineDatetime': 'deadline_datetime'},
+            valid_fields=['status', 'completed_datetime', 'deadlineDatetime'],
+            valid_operators=[Operator.EQUAL, Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_preserves_a_reference_shaped_dictionary_by_default() -> None:
+    """
+    Test BodyToCriteriaConverter class with a literal dictionary when field references are disabled.
+    """
+    value = {'field': 'deadlineDatetime'}
+
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'value', 'operator': 'EQUAL', 'value': value}]},
+        valid_fields=['value'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    expected = Criteria(filters=[Filter(field='value', operator=Operator.EQUAL, value=value)])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_preserves_a_string_when_field_references_are_enabled() -> None:
+    """
+    Test BodyToCriteriaConverter class with a literal string when field references are enabled.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'value', 'operator': 'EQUAL', 'value': 'deadlineDatetime'}]},
+        allow_field_references=True,
+        valid_fields=['value'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    expected = Criteria(filters=[Filter(field='value', operator=Operator.EQUAL, value='deadlineDatetime')])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_preserves_a_dictionary_with_additional_keys() -> None:
+    """
+    Test BodyToCriteriaConverter class with a dictionary containing keys other than field.
+    """
+    value = {'field': 'deadlineDatetime', 'format': 'iso'}
+
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'value', 'operator': 'EQUAL', 'value': value}]},
+        allow_field_references=True,
+        valid_fields=['value'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    expected = Criteria(filters=[Filter(field='value', operator=Operator.EQUAL, value=value)])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_preserves_a_list_literal_for_equality() -> None:
+    """
+    Test BodyToCriteriaConverter class with a list of literal dictionaries for EQUAL.
+    """
+    value = [{'field': 'deadlineDatetime'}]
+
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'value', 'operator': 'EQUAL', 'value': value}]},
+        allow_field_references=True,
+        valid_fields=['value'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    expected = Criteria(filters=[Filter(field='value', operator=Operator.EQUAL, value=value)])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_preserves_literal_membership_values() -> None:
+    """
+    Test BodyToCriteriaConverter class with literal membership values when field references are enabled.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'status', 'operator': 'IN', 'value': ['open', 'pending']}]},
+        allow_field_references=True,
+        valid_fields=['status'],
+        valid_operators=[Operator.IN],
+    )
+
+    expected = Criteria(filters=[Filter(field='status', operator=Operator.IN, value=['open', 'pending'])])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_preserves_literal_range_bounds() -> None:
+    """
+    Test BodyToCriteriaConverter class with literal range bounds when field references are enabled.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'points', 'operator': 'BETWEEN', 'value': [10, 20]}]},
+        allow_field_references=True,
+        valid_fields=['points'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    expected = Criteria(filters=[Filter(field='points', operator=Operator.BETWEEN, value=[10, 20])])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_rejects_a_reference_for_a_null_check() -> None:
+    """
+    Test BodyToCriteriaConverter class raises IntegrityError for a field reference in a null check.
+    """
+    body = {
+        'where': {'not': {'field': 'completed_datetime', 'operator': 'IS_NULL', 'value': {'field': 'due_datetime'}}}
+    }
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter filter <<<where\.not>>>: '
+        r'Operator <<<IS_NULL>>> does not support a FieldReference value\.$',
+    ):
+        BodyToCriteriaConverter.convert(body=body, allow_field_references=True)
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_checks_the_operator_allowlist_for_field_references() -> None:
+    """
+    Test BodyToCriteriaConverter class raises InvalidOperatorError for a disallowed field comparison operator.
+    """
+    body = {'filters': [{'field': 'completed_datetime', 'operator': 'GREATER', 'value': {'field': 'due_datetime'}}]}
+
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match=r'^Invalid operator specified <<<GREATER>>>\. Valid operators are <<<EQUAL>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body=body,
+            allow_field_references=True,
+            valid_fields=['completed_datetime', 'due_datetime'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_a_reference_in_a_between_range() -> None:
+    """
+    Test BodyToCriteriaConverter class with a mapped field reference as a BETWEEN bound.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'points', 'operator': 'BETWEEN', 'value': [10, {'field': 'maxPoints'}]}]},
+        allow_field_references=True,
+        fields_mapping={'maxPoints': 'maximum'},
+        valid_fields=['points', 'maximum'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    expected = Criteria(
+        filters=[Filter(field='points', operator=Operator.BETWEEN, value=[10, FieldReference(field='maximum')])]
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_a_reference_in_a_not_between_range() -> None:
+    """
+    Test BodyToCriteriaConverter class with a mapped field reference as a NOT_BETWEEN bound.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'points', 'operator': 'NOT_BETWEEN', 'value': [10, {'field': 'maxPoints'}]}]},
+        allow_field_references=True,
+        fields_mapping={'maxPoints': 'maximum'},
+        valid_fields=['points', 'maximum'],
+        valid_operators=[Operator.NOT_BETWEEN],
+    )
+
+    expected = Criteria(
+        filters=[Filter(field='points', operator=Operator.NOT_BETWEEN, value=[10, FieldReference(field='maximum')])]
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_a_reference_in_an_in_list() -> None:
+    """
+    Test BodyToCriteriaConverter class with a mapped field reference in an IN list.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'points', 'operator': 'IN', 'value': [10, {'field': 'targetPoints'}]}]},
+        allow_field_references=True,
+        fields_mapping={'targetPoints': 'target'},
+        valid_fields=['points', 'target'],
+        valid_operators=[Operator.IN],
+    )
+
+    expected = Criteria(
+        filters=[Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='target')])]
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_a_reference_in_a_not_in_list() -> None:
+    """
+    Test BodyToCriteriaConverter class with a mapped field reference in a NOT_IN list.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'points', 'operator': 'NOT_IN', 'value': [10, {'field': 'targetPoints'}]}]},
+        allow_field_references=True,
+        fields_mapping={'targetPoints': 'target'},
+        valid_fields=['points', 'target'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    expected = Criteria(
+        filters=[Filter(field='points', operator=Operator.NOT_IN, value=[10, FieldReference(field='target')])]
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_rejects_a_forbidden_reference_in_a_nested_list() -> None:
+    """
+    Test BodyToCriteriaConverter class raises InvalidColumnError for a disallowed reference in an IN list.
+    """
+    body = {'where': {'not': {'field': 'points', 'operator': 'IN', 'value': [10, {'field': 'maxPoints'}]}}}
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<maximum>>>\. Valid columns are <<<points, maxPoints>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body=body,
+            allow_field_references=True,
+            fields_mapping={'maxPoints': 'maximum'},
+            valid_fields=['points', 'maxPoints'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_a_single_reference_for_membership() -> None:
+    """
+    Test BodyToCriteriaConverter class with a field reference as the sole IN operand.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'points', 'operator': 'IN', 'value': {'field': 'target'}}]},
+        allow_field_references=True,
+        valid_fields=['points', 'target'],
+        valid_operators=[Operator.IN],
+    )
+
+    expected = Criteria(filters=[Filter(field='points', operator=Operator.IN, value=FieldReference(field='target'))])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_counts_a_single_reference_toward_the_membership_limit() -> None:
+    """
+    Test BodyToCriteriaConverter class raises IntegrityError when a single reference exceeds the IN limit.
+    """
+    body = {'filters': [{'field': 'points', 'operator': 'IN', 'value': {'field': 'target'}}]}
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter IN values for filter <<<filters\[0\]>>> exceeds maximum limit of <<<0>>>\.$',
+    ):
+        BodyToCriteriaConverter.convert(body=body, allow_field_references=True, max_in_values=0)

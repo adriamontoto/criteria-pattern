@@ -198,7 +198,7 @@ def test_simple_url_to_criteria_converter_with_null_filters() -> None:
     """
     Test SimpleUrlToCriteriaConverter class with IS NULL and IS NOT NULL filters.
     """
-    url = 'https://api.example.com/users?deleted_at_is_null=true&archived_at_is_not_null=false'
+    url = 'https://api.example.com/users?deleted_datetime_is_null=true&archived_datetime_is_not_null=false'
     criteria = SimpleUrlToCriteriaConverter.convert(
         url=url,
         check_field_injection=False,
@@ -207,8 +207,8 @@ def test_simple_url_to_criteria_converter_with_null_filters() -> None:
 
     expected = Criteria(
         filters=[
-            Filter(field='deleted_at', operator=Operator.IS_NULL, value=None),
-            Filter(field='archived_at', operator=Operator.IS_NOT_NULL, value=None),
+            Filter(field='deleted_datetime', operator=Operator.IS_NULL, value=None),
+            Filter(field='archived_datetime', operator=Operator.IS_NOT_NULL, value=None),
         ],
         orders=None,
         page_size=None,
@@ -476,7 +476,7 @@ def test_simple_url_to_criteria_converter_with_custom_suffix_mapping() -> None:
     """
     Test SimpleUrlToCriteriaConverter class with custom suffix mapping.
     """
-    url = 'https://api.example.com/users?created_at_after=2026-05-18'
+    url = 'https://api.example.com/users?created_datetime_after=2026-05-18'
     criteria = SimpleUrlToCriteriaConverter.convert(
         url=url,
         suffix_operator_mapping={'_After ': Operator.GREATER},
@@ -485,7 +485,7 @@ def test_simple_url_to_criteria_converter_with_custom_suffix_mapping() -> None:
     )
 
     expected = Criteria(
-        filters=[Filter(field='created_at', operator=Operator.GREATER, value='2026-05-18')],
+        filters=[Filter(field='created_datetime', operator=Operator.GREATER, value='2026-05-18')],
         orders=None,
         page_size=None,
         page_number=None,

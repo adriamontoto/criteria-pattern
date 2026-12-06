@@ -64,7 +64,7 @@ from criteria_pattern.converters import CriteriaToPostgresqlConverter
 
 criteria = Criteria(
     filters=[Filter(field='name', operator=Operator.CONTAINS, value='Doe')],
-    orders=[Order(field='created_at', direction=Direction.DESC)],
+    orders=[Order(field='created_datetime', direction=Direction.DESC)],
     page_size=20,
     page_number=1,
 )
@@ -72,15 +72,41 @@ criteria = Criteria(
 query, parameters = CriteriaToPostgresqlConverter.convert(
     criteria=criteria,
     table='users',
-    columns=['id', 'name', 'created_at'],
+    columns=['id', 'name', 'created_datetime'],
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'created_at'],
+    valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
     max_page_size=100,
     max_page_number=1000,
 )
 ```
+
+### Comparing two columns
+
+```python
+from criteria_pattern import Criteria, FieldReference, Filter, Operator
+from criteria_pattern.converters import CriteriaToPostgresqlConverter
+
+criteria = Criteria(filters=[
+    Filter(field='completed', operator=Operator.GREATER, value=FieldReference(field='deadline')),
+])
+query, parameters = CriteriaToPostgresqlConverter.convert(
+    criteria=criteria,
+    table='tasks',
+    columns_mapping={'completed': 'completed_datetime', 'deadline': 'due_datetime'},
+    valid_columns=['completed_datetime', 'due_datetime'],
+    valid_operators=[Operator.GREATER],
+)
+```
+
+Both mapped targets must be SQL columns. The condition is `"completed_datetime" > "due_datetime"` and uses zero bind parameters. Use references as entire values for scalar and text comparisons, and as array-column operands for `OVERLAPS` and `NOT_OVERLAPS`. Text operators treat wildcard characters in the column value literally. Both bounds of `BETWEEN` and the items of `IN` may be references or literals. A single `IN` reference behaves as a one-item list. Negative variants take the same operands. The null operators only use the filter's `field`.
+
+Each SQL converter resolves reference operands to quoted columns in its regular filter path. Only literal operands consume bind parameters. In a mixed range or membership list, those literals are bound in operand order.
+
+For a decoded body, opt in with `allow_field_references=True` and use an exact `{'field': 'deadline'}` operand in `filters` or a `where` leaf. A range can use `{'value': [{'field': 'minimum'}, 100]}`. The default treats the reference shape as a literal dictionary. Plain strings are always literals.
+
+An invalid reference name raises `IntegrityError` with the request path and field-name rules. For list and range operands, the path includes the operand index.
 
 ### Filtering JSON text
 
@@ -120,6 +146,7 @@ criteria = BodyToCriteriaConverter.convert(
     body=body,
     fields_mapping=None,
     operator_mapping=None,
+    allow_field_references=False,
     check_field_injection=True,
     check_operator_injection=True,
     check_direction_injection=True,
@@ -145,13 +172,13 @@ body = {
         {'field': 'full_name', 'operator': 'contains', 'value': 'Doe'},
         {'field': 'status', 'operator': 'IN', 'value': ['ACTIVE', 'PENDING']},
     ],
-    'orders': [{'field': 'created_at', 'direction': 'DESC'}],
+    'orders': [{'field': 'created_datetime', 'direction': 'DESC'}],
     'page_size': 20,
     'page_number': 1,
 }
 ```
 
-`fields_mapping` is applied before validation, so `valid_fields` should contain mapped internal names.
+`fields_mapping` is applied before validation, so `valid_fields` should contain mapped internal names, including both operands of an enabled field comparison.
 
 For boolean expressions use `where` instead of `filters`. A leaf uses the same keys as a flat filter. `and` and `or` contain lists of at least two expressions; `not` contains one expression. These can be nested:
 
@@ -185,7 +212,7 @@ Use `UrlToCriteriaConverter` for explicit bracketed URL query parameters:
 filters[0][field]=name
 filters[0][operator]=CONTAINS
 filters[0][value]=Doe
-orders[0][field]=created_at
+orders[0][field]=created_datetime
 orders[0][direction]=DESC
 page_size=20
 page_number=1

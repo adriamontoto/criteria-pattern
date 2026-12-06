@@ -9,6 +9,9 @@ from typing import Generic, TypeVar
 
 from value_object_pattern import BaseModel
 
+from criteria_pattern.errors import IntegrityError
+
+from .field_reference import FieldReference
 from .filter_field import FilterField
 from .filter_operator import FilterOperator
 from .filter_value import FilterValue
@@ -20,8 +23,8 @@ class Filter(BaseModel, Generic[T]):  # noqa: UP046
     """
     Represent a single filtering condition.
 
-    A filter validates and stores the field name, operator, and comparison value. The value is intentionally generic so
-    operators such as `BETWEEN`, `IN`, and `IS_NULL` can use the shapes expected by downstream converters.
+    The operator determines the shape of the value. Use a `FieldReference` to read another field on the same row,
+    including as a bound in a range or as an item in a membership list.
 
     Example:
     ```python
@@ -66,6 +69,16 @@ class Filter(BaseModel, Generic[T]):  # noqa: UP046
         self._field = FilterField(value=field, title='Filter', parameter='field')
         self._operator = FilterOperator(value=operator, title='Filter', parameter='operator')
         self._value = FilterValue(value=value, title='Filter', parameter='value')
+
+        if self.referenced_fields():
+            if self._operator.value.is_null_check():
+                raise IntegrityError(message=f'Operator <<<{operator}>>> does not support a FieldReference value.')
+
+            if self._operator.value.is_range() and (not isinstance(value, (list, tuple)) or len(value) != 2):
+                raise IntegrityError(message=f'Operator <<<{operator}>>> requires exactly two operands.')
+
+            if not isinstance(value, FieldReference) and not self._operator.value.accepts_reference_list():
+                raise IntegrityError(message=f'Operator <<<{operator}>>> requires a FieldReference as the whole value.')
 
     @property
     def field(self) -> str:
@@ -123,3 +136,27 @@ class Filter(BaseModel, Generic[T]):  # noqa: UP046
         ```
         """
         return self._value.value
+
+    def referenced_fields(self) -> tuple[str, ...]:
+        """
+        Get the names of fields used as operands of this filter.
+
+        Returns:
+            tuple[str, ...]: Referenced field names in operand order. Empty when all operands are literals.
+
+        Example:
+        ```python
+        from criteria_pattern import FieldReference, Filter, Operator
+
+        filter = Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
+        print(filter.referenced_fields())
+        # >>> ('due_datetime',)
+        ```
+        """  # noqa: E501
+        if isinstance(self.value, FieldReference):
+            return (self.value.field,)
+
+        if isinstance(self.value, (list, tuple)):
+            return tuple(item.field for item in self.value if isinstance(item, FieldReference))
+
+        return ()

@@ -2,12 +2,12 @@
 SQLite SQL converter for Criteria objects.
 """
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from json import dumps
 from math import isfinite
-from typing import Any, assert_never
+from typing import Any, assert_never, cast
 
-from criteria_pattern import Criteria, Direction, JsonField, Operator
+from criteria_pattern import Criteria, Direction, FieldReference, JsonField, Operator
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -112,7 +112,7 @@ class CriteriaToSqliteConverter:
             check_pagination_bounds (bool, optional): Cap criteria pagination. Default `True`.
             valid_tables (Sequence[str], optional): Allowed tables; omitted allows only `table`.
             valid_columns (Sequence[str], optional): Allowed SQL column names, including backing columns for JSON
-                filters. An omitted or empty sequence allows no column names.
+            filters, including both operands of field comparisons. An omitted or empty sequence allows no column names.
             valid_operators (Sequence[Operator], optional): Allowed operators; omitted or `[]` allows none.
             valid_directions (Sequence[Direction], optional): Allowed directions; omitted or `[]` allows none.
             max_page_size (int, optional): Max `criteria.page_size`. Default `1000`.
@@ -258,7 +258,7 @@ class CriteriaToSqliteConverter:
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
 
         Raises:
-            IntegrityError: If an overlap filter contains invalid comparison values.
+            IntegrityError: If a reference maps to a JSON field or an overlap filter contains invalid values.
 
         Returns:
             tuple[str, dict[str, Any]]: SQL predicate and named bindings for filter values and JSON paths.
@@ -362,160 +362,120 @@ class CriteriaToSqliteConverter:
 
         filter_conditions = []
         for filter in criteria.filters:
-            filter_field, json_key = cls._resolve_filter_column(field=filter.field, columns_mapping=columns_mapping)
+            filter_field, json_key = cls._resolve_filter_column(
+                field=filter.field,
+                columns_mapping=columns_mapping,
+                allow_json_field=not filter.referenced_fields(),
+            )
             quoted_filter_field = cls._quote_double_quoted_identifier(identifier=filter_field)
-            operator = Operator(value=filter.operator)
             if json_key is not None:
-                path_parameter = f'json_path_{parameters_counter}'
+                path_parameter = f'json_path_{parameters_counter + len(parameters)}'
                 parameters[path_parameter] = f'$.{dumps(json_key, ensure_ascii=False)}'
                 quoted_filter_field = f"CASE WHEN json_type({quoted_filter_field}, :{path_parameter}) = 'text' THEN json_extract({quoted_filter_field}, :{path_parameter}) END"  # noqa: E501
-                parameters_counter += 1
 
-            parameter_name = f'parameter_{parameters_counter}'
-            parameter_value = (
-                cls._escape_like_pattern_value(value=filter.value)
-                if operator in cls.LIKE_VALUE_OPERATORS
-                else filter.value
+            operator = Operator(value=filter.operator)
+            value = filter.value
+            sql_operands = cls._render_filter_operands(
+                operator=operator,
+                value=value,
+                columns_mapping=columns_mapping,
+                parameters=parameters,
+                parameter_start=parameters_counter,
             )
-            parameters[parameter_name] = parameter_value
-            placeholder = f':{parameter_name}'
-            parameters_counter += 1
+
+            wildcard = "'%'"
+            escape_clause = cls.SQL_LIKE_ESCAPE_CLAUSE
+            if operator in cls.LIKE_VALUE_OPERATORS and isinstance(value, FieldReference):
+                wildcard = 'CHAR(37)'
+                escaped_wildcard = f"'!' || {wildcard}"
+                escaped_pattern = f"REPLACE({sql_operands[0]}, '!', '!!')"
+                escaped_pattern = f'REPLACE({escaped_pattern}, {wildcard}, {escaped_wildcard})'
+                sql_operands[0] = f"REPLACE({escaped_pattern}, '_', '!_')"
+                escape_clause = " ESCAPE '!'"
 
             match operator:
                 case Operator.EQUAL:
-                    filter_conditions.append(f'{quoted_filter_field} = {placeholder}')
+                    filter_conditions.append(f'{quoted_filter_field} = {sql_operands[0]}')
 
                 case Operator.NOT_EQUAL:
-                    filter_conditions.append(f'{quoted_filter_field} != {placeholder}')
+                    filter_conditions.append(f'{quoted_filter_field} != {sql_operands[0]}')
 
                 case Operator.GREATER:
-                    filter_conditions.append(f'{quoted_filter_field} > {placeholder}')
+                    filter_conditions.append(f'{quoted_filter_field} > {sql_operands[0]}')
 
                 case Operator.GREATER_OR_EQUAL:
-                    filter_conditions.append(f'{quoted_filter_field} >= {placeholder}')
+                    filter_conditions.append(f'{quoted_filter_field} >= {sql_operands[0]}')
 
                 case Operator.LESS:
-                    filter_conditions.append(f'{quoted_filter_field} < {placeholder}')
+                    filter_conditions.append(f'{quoted_filter_field} < {sql_operands[0]}')
 
                 case Operator.LESS_OR_EQUAL:
-                    filter_conditions.append(f'{quoted_filter_field} <= {placeholder}')
+                    filter_conditions.append(f'{quoted_filter_field} <= {sql_operands[0]}')
 
                 case Operator.LIKE:
-                    filter_conditions.append(f'{quoted_filter_field} LIKE {placeholder}{cls.SQL_LIKE_ESCAPE_CLAUSE}')
+                    filter_conditions.append(f'{quoted_filter_field} LIKE {sql_operands[0]}{escape_clause}')
 
                 case Operator.NOT_LIKE:
-                    filter_conditions.append(
-                        f'{quoted_filter_field} NOT LIKE {placeholder}{cls.SQL_LIKE_ESCAPE_CLAUSE}'
-                    )
+                    filter_conditions.append(f'{quoted_filter_field} NOT LIKE {sql_operands[0]}{escape_clause}')
 
                 case Operator.CONTAINS:
                     filter_conditions.append(
-                        f"{quoted_filter_field} LIKE '%' || {placeholder} || '%'{cls.SQL_LIKE_ESCAPE_CLAUSE}"
+                        f'{quoted_filter_field} LIKE {wildcard} || {sql_operands[0]} || {wildcard}{escape_clause}'
                     )
 
                 case Operator.NOT_CONTAINS:
                     filter_conditions.append(
-                        f"{quoted_filter_field} NOT LIKE '%' || {placeholder} || '%'{cls.SQL_LIKE_ESCAPE_CLAUSE}"
+                        f'{quoted_filter_field} NOT LIKE {wildcard} || {sql_operands[0]} || {wildcard}{escape_clause}'
                     )
 
                 case Operator.STARTS_WITH:
                     filter_conditions.append(
-                        f"{quoted_filter_field} LIKE {placeholder} || '%'{cls.SQL_LIKE_ESCAPE_CLAUSE}"
+                        f'{quoted_filter_field} LIKE {sql_operands[0]} || {wildcard}{escape_clause}'
                     )
 
                 case Operator.NOT_STARTS_WITH:
                     filter_conditions.append(
-                        f"{quoted_filter_field} NOT LIKE {placeholder} || '%'{cls.SQL_LIKE_ESCAPE_CLAUSE}"
+                        f'{quoted_filter_field} NOT LIKE {sql_operands[0]} || {wildcard}{escape_clause}'
                     )
 
                 case Operator.ENDS_WITH:
                     filter_conditions.append(
-                        f"{quoted_filter_field} LIKE '%' || {placeholder}{cls.SQL_LIKE_ESCAPE_CLAUSE}"
+                        f'{quoted_filter_field} LIKE {wildcard} || {sql_operands[0]}{escape_clause}'
                     )
 
                 case Operator.NOT_ENDS_WITH:
                     filter_conditions.append(
-                        f"{quoted_filter_field} NOT LIKE '%' || {placeholder}{cls.SQL_LIKE_ESCAPE_CLAUSE}"
+                        f'{quoted_filter_field} NOT LIKE {wildcard} || {sql_operands[0]}{escape_clause}'
                     )
 
                 case Operator.BETWEEN:
-                    parameters.pop(parameter_name)
-                    parameters_counter -= 1
-
-                    start_parameter_name = f'parameter_{parameters_counter}'
-                    end_parameter_name = f'parameter_{parameters_counter + 1}'
-                    parameters[start_parameter_name] = filter.value[0]
-                    parameters[end_parameter_name] = filter.value[1]
-                    start_placeholder = f':{start_parameter_name}'
-                    end_placeholder = f':{end_parameter_name}'
-                    parameters_counter += 2
-
-                    filter_conditions.append(f'{quoted_filter_field} BETWEEN {start_placeholder} AND {end_placeholder}')
+                    filter_conditions.append(f'{quoted_filter_field} BETWEEN {sql_operands[0]} AND {sql_operands[1]}')
 
                 case Operator.NOT_BETWEEN:
-                    parameters.pop(parameter_name)
-                    parameters_counter -= 1
-
-                    start_parameter_name = f'parameter_{parameters_counter}'
-                    end_parameter_name = f'parameter_{parameters_counter + 1}'
-                    parameters[start_parameter_name] = filter.value[0]
-                    parameters[end_parameter_name] = filter.value[1]
-                    start_placeholder = f':{start_parameter_name}'
-                    end_placeholder = f':{end_parameter_name}'
-                    parameters_counter += 2
-
                     filter_conditions.append(
-                        f'{quoted_filter_field} NOT BETWEEN {start_placeholder} AND {end_placeholder}'
+                        f'{quoted_filter_field} NOT BETWEEN {sql_operands[0]} AND {sql_operands[1]}'
                     )
 
                 case Operator.IS_NULL:
-                    parameters.pop(parameter_name)
-                    parameters_counter -= 1
-
                     filter_conditions.append(f'{quoted_filter_field} IS NULL')
 
                 case Operator.IS_NOT_NULL:
-                    parameters.pop(parameter_name)
-                    parameters_counter -= 1
-
                     filter_conditions.append(f'{quoted_filter_field} IS NOT NULL')
 
                 case Operator.IN:
-                    parameters.pop(parameter_name)
-                    parameters_counter -= 1
-
-                    values = filter.value
-                    placeholders = []
-                    for i, value in enumerate(values):
-                        param_name = f'parameter_{parameters_counter + i}'
-                        parameters[param_name] = value
-                        placeholders.append(f':{param_name}')
-
-                    parameters_counter += len(values)
-
-                    filter_conditions.append(f'{quoted_filter_field} IN ({", ".join(placeholders)})')
+                    filter_conditions.append(f'{quoted_filter_field} IN ({", ".join(sql_operands)})')
 
                 case Operator.NOT_IN:
-                    parameters.pop(parameter_name)
-                    parameters_counter -= 1
-
-                    values = filter.value
-                    placeholders = []
-                    for i, value in enumerate(values):
-                        param_name = f'parameter_{parameters_counter + i}'
-                        parameters[param_name] = value
-                        placeholders.append(f':{param_name}')
-
-                    parameters_counter += len(values)
-
-                    filter_conditions.append(f'{quoted_filter_field} NOT IN ({", ".join(placeholders)})')
+                    filter_conditions.append(f'{quoted_filter_field} NOT IN ({", ".join(sql_operands)})')
 
                 case Operator.OVERLAPS | Operator.NOT_OVERLAPS:
-                    parameters[parameter_name] = dumps(
-                        cls._validate_overlap_values(value=filter.value),
-                        allow_nan=False,
-                    )
-                    overlap = f"(CASE WHEN {quoted_filter_field} IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM json_each({quoted_filter_field}) AS stored JOIN json_each({placeholder}) AS requested ON stored.value = requested.value AND (stored.type = requested.type OR (stored.type IN ('integer', 'real') AND requested.type IN ('integer', 'real')))) END)"  # noqa: E501, S608
+                    right = sql_operands[0]
+                    if isinstance(value, FieldReference):
+                        overlap = f"(CASE WHEN {quoted_filter_field} IS NULL OR {right} IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM (SELECT {quoted_filter_field} AS left_array, {right} AS right_array) AS operands JOIN json_each(operands.left_array) AS stored JOIN json_each(operands.right_array) AS requested ON stored.value = requested.value AND (stored.type = requested.type OR (stored.type IN ('integer', 'real') AND requested.type IN ('integer', 'real')))) END)"  # noqa: E501, S608
+
+                    else:
+                        overlap = f"(CASE WHEN {quoted_filter_field} IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM json_each({quoted_filter_field}) AS stored JOIN json_each({right}) AS requested ON stored.value = requested.value AND (stored.type = requested.type OR (stored.type IN ('integer', 'real') AND requested.type IN ('integer', 'real')))) END)"  # noqa: E501, S608
+
                     filter_conditions.append(f'NOT ({overlap})' if operator is Operator.NOT_OVERLAPS else overlap)
 
                 case _:  # pragma: no cover
@@ -524,6 +484,69 @@ class CriteriaToSqliteConverter:
         filters = ' AND '.join(filter_conditions)
 
         return filters, parameters
+
+    @classmethod
+    def _render_filter_operands(
+        cls,
+        *,
+        operator: Operator,
+        value: object,
+        columns_mapping: Mapping[str, str | JsonField],
+        parameters: dict[str, Any],
+        parameter_start: int,
+    ) -> list[str]:
+        """
+        Resolve field references and bind literal operands in their original order.
+
+        Args:
+            operator (Operator): Operator that determines the shape of the filter value.
+            value (object): Filter comparison value.
+            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+            parameters (dict[str, Any]): Bindings to update with each literal operand.
+            parameter_start (int): Starting parameter index for the current filter group.
+
+        Raises:
+            IntegrityError: If a reference maps to a JSON field or an overlap filter contains invalid values.
+
+        Returns:
+            list[str]: Quoted SQL columns and parameter placeholders in operand order.
+        """
+        if operator.is_null_check():
+            return []
+
+        operands: Iterable[object]
+        if operator.is_range():
+            bounds = cast('Sequence[object]', value)
+            operands = (bounds[0], bounds[1])
+
+        elif operator.is_membership() and not isinstance(value, FieldReference):
+            operands = cast('Iterable[object]', value)
+
+        else:
+            operands = (value,)
+
+        sql_operands: list[str] = []
+        for operand in operands:
+            if isinstance(operand, FieldReference):
+                column, _ = cls._resolve_filter_column(
+                    field=operand.field,
+                    columns_mapping=columns_mapping,
+                    allow_json_field=False,
+                )
+                sql_operands.append(cls._quote_double_quoted_identifier(identifier=column))
+                continue
+
+            if operator in cls.LIKE_VALUE_OPERATORS:
+                operand = cls._escape_like_pattern_value(value=operand)
+
+            elif operator.is_overlap():
+                operand = dumps(cls._validate_overlap_values(value=operand), allow_nan=False)
+
+            parameter_name = f'parameter_{parameter_start + len(parameters)}'
+            parameters[parameter_name] = operand
+            sql_operands.append(f':{parameter_name}')
+
+        return sql_operands
 
     @classmethod
     def _process_orders(cls, *, criteria: Criteria, columns_mapping: Mapping[str, str | JsonField]) -> str:
@@ -581,13 +604,22 @@ class CriteriaToSqliteConverter:
         return column
 
     @staticmethod
-    def _resolve_filter_column(*, field: str, columns_mapping: Mapping[str, str | JsonField]) -> tuple[str, str | None]:
+    def _resolve_filter_column(
+        *,
+        field: str,
+        columns_mapping: Mapping[str, str | JsonField],
+        allow_json_field: bool = True,
+    ) -> tuple[str, str | None]:
         """
         Resolve a filter field to its backing SQL column and optional JSON key.
 
         Args:
             field (str): Criteria filter field name.
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
+            allow_json_field (bool): Whether the operand can use a mapped JSON key.
+
+        Raises:
+            IntegrityError: If the operand maps to a JSON field and requires an ordinary SQL column.
 
         Returns:
             tuple[str, str | None]: The resolved SQL column name and the literal key for a JSON target. The key is
@@ -595,6 +627,9 @@ class CriteriaToSqliteConverter:
         """
         target = columns_mapping.get(field, field)
         if isinstance(target, JsonField):
+            if not allow_json_field:
+                raise IntegrityError(message='FieldReference comparisons require ordinary SQL columns.')
+
             return target.column, target.key
 
         return target, None
@@ -668,9 +703,10 @@ class CriteriaToSqliteConverter:
             IntegrityError: If an order field maps to a `JsonField`.
         """
         for filter in criteria.filters:
-            column, _ = cls._resolve_filter_column(field=filter.field, columns_mapping=columns_mapping)
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
+            for field in (filter.field, *filter.referenced_fields()):
+                column, _ = cls._resolve_filter_column(field=field, columns_mapping=columns_mapping)
+                if column not in valid_columns:
+                    raise InvalidColumnError(column=column, valid_columns=valid_columns)
 
         for order in criteria.orders:
             column = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
@@ -878,13 +914,19 @@ class CriteriaToSqliteConverter:
         """
         for filter in cls._iter_criteria_filters(criteria=criteria):
             operator = Operator(value=filter.operator)
-            if operator not in (Operator.IN, Operator.NOT_IN, Operator.OVERLAPS, Operator.NOT_OVERLAPS):
+            if not (operator.is_membership() or operator.is_overlap()):
                 continue
 
-            if not isinstance(filter.value, (list, tuple)):
+            if isinstance(filter.value, (list, tuple)):
+                size = len(filter.value)
+
+            elif operator.is_membership() and isinstance(filter.value, FieldReference):
+                size = 1
+
+            else:
                 continue
 
-            if len(filter.value) > limit:
+            if size > limit:
                 raise IntegrityError(message=f'{cls.__name__} IN values for field <<<{filter.field}>>> exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
 
     @classmethod

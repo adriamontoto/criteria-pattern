@@ -10,7 +10,7 @@ from object_mother_pattern import IntegerMother
 from pytest import mark, raises as assert_raises
 from sqlglot import parse_one
 
-from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, JsonField, Operator, Order
 from criteria_pattern.converters import CriteriaToMariadbConverter
 from criteria_pattern.errors import (
     IntegrityError,
@@ -3071,3 +3071,525 @@ def test_mariadb_json_text_filters_in_composed_criteria() -> None:
         10,
         10,
     ]
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_equal_field_reference() -> None:
+    """
+    Test mapped column equality and binding for a separate status filter.
+    """
+    completed = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.EQUAL, value=FieldReference(field='due'))]
+    )
+    status = CriteriaMother.with_filters(
+        filters=[Filter(field='status', operator=Operator.EQUAL, value='deadlineDatetime')]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=completed & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'due': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE (`completed_datetime` = `due_datetime` AND `status` = %s);'
+    assert parameters == ['deadlineDatetime']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_equal_field_reference() -> None:
+    """
+    Test mapped column inequality and binding for a separate status filter.
+    """
+    completed = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.NOT_EQUAL, value=FieldReference(field='due'))]
+    )
+    status = CriteriaMother.with_filters(
+        filters=[Filter(field='status', operator=Operator.EQUAL, value='deadlineDatetime')]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=completed & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'due': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.NOT_EQUAL, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE (`completed_datetime` != `due_datetime` AND `status` = %s);'
+    assert parameters == ['deadlineDatetime']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_greater_field_reference() -> None:
+    """
+    Test the GREATER comparison of mapped columns alongside a bound literal.
+    """
+    completed = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.GREATER, value=FieldReference(field='due'))]
+    )
+    status = CriteriaMother.with_filters(
+        filters=[Filter(field='status', operator=Operator.EQUAL, value='deadlineDatetime')]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=completed & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'due': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.GREATER, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE (`completed_datetime` > `due_datetime` AND `status` = %s);'
+    assert parameters == ['deadlineDatetime']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_greater_or_equal_field_reference() -> None:
+    """
+    Test the GREATER_OR_EQUAL comparison of mapped columns alongside a bound literal.
+    """
+    completed = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.GREATER_OR_EQUAL, value=FieldReference(field='due'))]
+    )
+    status = CriteriaMother.with_filters(
+        filters=[Filter(field='status', operator=Operator.EQUAL, value='deadlineDatetime')]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=completed & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'due': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.GREATER_OR_EQUAL, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE (`completed_datetime` >= `due_datetime` AND `status` = %s);'
+    assert parameters == ['deadlineDatetime']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_less_field_reference() -> None:
+    """
+    Test the LESS comparison of mapped columns alongside a bound literal.
+    """
+    completed = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.LESS, value=FieldReference(field='due'))]
+    )
+    status = CriteriaMother.with_filters(
+        filters=[Filter(field='status', operator=Operator.EQUAL, value='deadlineDatetime')]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=completed & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'due': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.LESS, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE (`completed_datetime` < `due_datetime` AND `status` = %s);'
+    assert parameters == ['deadlineDatetime']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_less_or_equal_field_reference() -> None:
+    """
+    Test the LESS_OR_EQUAL comparison of mapped columns alongside a bound literal.
+    """
+    completed = CriteriaMother.with_filters(
+        filters=[Filter(field='completed', operator=Operator.LESS_OR_EQUAL, value=FieldReference(field='due'))]
+    )
+    status = CriteriaMother.with_filters(
+        filters=[Filter(field='status', operator=Operator.EQUAL, value='deadlineDatetime')]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=completed & status,
+        table='tasks',
+        columns_mapping={'completed': 'completed_datetime', 'due': 'due_datetime'},
+        valid_columns=['completed_datetime', 'due_datetime', 'status'],
+        valid_operators=[Operator.LESS_OR_EQUAL, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE (`completed_datetime` <= `due_datetime` AND `status` = %s);'
+    assert parameters == ['deadlineDatetime']
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_between_field_reference() -> None:
+    """
+    Test a mapped BETWEEN lower bound and bindings for the upper bound and trailing filter.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.BETWEEN, value=[FieldReference(field='target'), 10]),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.BETWEEN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE `points` BETWEEN `target_points` AND %s AND `max_points` = %s;'
+    assert parameters == [10, 30]
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_between_field_reference() -> None:
+    """
+    Test bindings for a NOT_BETWEEN lower bound and trailing filter with a mapped upper bound.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.NOT_BETWEEN, value=[10, FieldReference(field='target')]),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.NOT_BETWEEN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE `points` NOT BETWEEN %s AND `target_points` AND `max_points` = %s;'
+    assert parameters == [10, 30]
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_in_field_reference() -> None:
+    """
+    Test IN bindings in operand order around a mapped field reference.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='target'), 20]),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.IN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE `points` IN (%s, `target_points`, %s) AND `max_points` = %s;'
+    assert parameters == [10, 20, 30]
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_in_field_reference() -> None:
+    """
+    Test a single field reference as the sole NOT_IN operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[
+            Filter(field='points', operator=Operator.NOT_IN, value=FieldReference(field='target')),
+            Filter(field='limit', operator=Operator.EQUAL, value=30),
+        ]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        columns_mapping={'target': 'target_points', 'limit': 'max_points'},
+        valid_columns=['points', 'target_points', 'max_points'],
+        valid_operators=[Operator.NOT_IN, Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE `points` NOT IN (`target_points`) AND `max_points` = %s;'
+    assert parameters == [30]
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_like_field_reference() -> None:
+    """
+    Test LIKE with a referenced value whose wildcard characters are escaped.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.LIKE, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.LIKE],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` LIKE REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_') ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_like_field_reference() -> None:
+    """
+    Test NOT_LIKE with a referenced value whose wildcard characters are escaped.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_LIKE, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_LIKE],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` NOT LIKE REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_') ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_contains_field_reference() -> None:
+    """
+    Test CONTAINS with an escaped referenced value between two wildcards.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.CONTAINS, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` LIKE CONCAT(CHAR(37 USING ascii), REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_'), CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_contains_field_reference() -> None:
+    """
+    Test NOT_CONTAINS with an escaped referenced value between two wildcards.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_CONTAINS, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_CONTAINS],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` NOT LIKE CONCAT(CHAR(37 USING ascii), REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_'), CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_starts_with_field_reference() -> None:
+    """
+    Test STARTS_WITH with an escaped referenced value followed by a wildcard.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.STARTS_WITH, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.STARTS_WITH],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` LIKE CONCAT(REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_'), CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_starts_with_field_reference() -> None:
+    """
+    Test NOT_STARTS_WITH with an escaped referenced value followed by a wildcard.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_STARTS_WITH, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_STARTS_WITH],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` NOT LIKE CONCAT(REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_'), CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_ends_with_field_reference() -> None:
+    """
+    Test ENDS_WITH with an escaped referenced value preceded by a wildcard.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.ENDS_WITH, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.ENDS_WITH],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` LIKE CONCAT(CHAR(37 USING ascii), REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_')) ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_ends_with_field_reference() -> None:
+    """
+    Test NOT_ENDS_WITH with an escaped referenced value preceded by a wildcard.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='content', operator=Operator.NOT_ENDS_WITH, value=FieldReference(field='needle'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['content', 'needle'],
+        valid_operators=[Operator.NOT_ENDS_WITH],
+    )
+
+    assert query == "SELECT * FROM `tasks` WHERE `content` NOT LIKE CONCAT(CHAR(37 USING ascii), REPLACE(REPLACE(REPLACE(`needle`, '!', '!!'), CHAR(37 USING ascii), CONCAT('!', CHAR(37 USING ascii))), '_', '!_')) ESCAPE '!';"  # noqa: E501 # fmt: skip
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_overlaps_field_reference() -> None:
+    """
+    Test OVERLAPS between two JSON array columns.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=FieldReference(field='wanted'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['tags', 'wanted'],
+        valid_operators=[Operator.OVERLAPS],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE JSON_OVERLAPS(`tags`, `wanted`);'
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_with_not_overlaps_field_reference() -> None:
+    """
+    Test NOT_OVERLAPS between two JSON array columns.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=FieldReference(field='wanted'))]
+    )
+
+    query, parameters = CriteriaToMariadbConverter.convert(
+        criteria=criteria,
+        table='tasks',
+        valid_columns=['tags', 'wanted'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+    )
+
+    assert query == 'SELECT * FROM `tasks` WHERE NOT (JSON_OVERLAPS(`tags`, `wanted`));'
+    assert parameters == []
+    assert_valid_mariadb_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_field_reference_rejects_forbidden_column_in_nested_criteria() -> None:
+    """
+    Test that a forbidden mapped field reference in negated criteria raises InvalidColumnError.
+    """
+    comparison = CriteriaMother.with_filters(
+        filters=[Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due'))]
+    )
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<due_datetime>>>\. Valid columns are <<<completed_datetime, due>>>\.$',
+    ):
+        CriteriaToMariadbConverter.convert(
+            criteria=~comparison,
+            table='tasks',
+            columns_mapping={'due': 'due_datetime'},
+            check_column_injection=False,
+            valid_columns=['completed_datetime', 'due'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_field_reference_counts_singleton_against_membership_limit() -> None:
+    """
+    Test that a single field reference counts as one membership operand.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='points', operator=Operator.IN, value=FieldReference(field='maximum'))]
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^CriteriaToMariadbConverter IN values for field <<<points>>> exceeds maximum limit of <<<0>>>\.$',
+    ):
+        CriteriaToMariadbConverter.convert(criteria=criteria, table='tasks', max_in_values=0)
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_field_reference_rejects_forbidden_column_in_membership_list() -> None:
+    """
+    Test that a forbidden mapped field reference among literal operands raises InvalidColumnError.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='maximum')])]
+    )
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<max_points>>>\. Valid columns are <<<points, maximum>>>\.$',
+    ):
+        CriteriaToMariadbConverter.convert(
+            criteria=criteria,
+            table='tasks',
+            columns_mapping={'maximum': 'max_points'},
+            check_column_injection=False,
+            valid_columns=['points', 'maximum'],
+            valid_operators=[Operator.IN],
+        )

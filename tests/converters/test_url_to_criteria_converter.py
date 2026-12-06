@@ -1887,7 +1887,7 @@ def test_url_to_criteria_converter_with_complex_url_operator_injection() -> None
     """
     Test UrlToCriteriaConverter class with complex URL containing invalid operator.
     """
-    url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=18&filters[1][field]=name&filters[1][operator]=LIKE&filters[1][value]=John&orders[0][field]=created_at&orders[0][direction]=DESC'
+    url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=18&filters[1][field]=name&filters[1][operator]=LIKE&filters[1][value]=John&orders[0][field]=created_datetime&orders[0][direction]=DESC'
 
     with assert_raises(
         expected_exception=InvalidOperatorError,
@@ -1983,7 +1983,7 @@ def test_url_to_criteria_converter_with_complex_url_direction_injection() -> Non
     """
     Test UrlToCriteriaConverter class with complex URL containing invalid direction.
     """
-    url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=18&orders[0][field]=name&orders[0][direction]=ASC&orders[1][field]=created_at&orders[1][direction]=DESC'
+    url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=18&orders[0][field]=name&orders[0][direction]=ASC&orders[1][field]=created_datetime&orders[1][direction]=DESC'
 
     with assert_raises(
         expected_exception=InvalidDirectionError,

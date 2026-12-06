@@ -3,7 +3,7 @@
 Criteria Pattern exposes public model imports from `criteria_pattern`:
 
 ```python
-from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order, PageNumber, PageSize
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, JsonField, Operator, Order, PageNumber, PageSize
 ```
 
 The package is typed (`criteria_pattern/py.typed`) and supports Python `>=3.11`.
@@ -18,7 +18,7 @@ criteria = Criteria(
         Filter(field='status', operator=Operator.EQUAL, value='ACTIVE'),
         Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18),
     ],
-    orders=[Order(field='created_at', direction=Direction.DESC)],
+    orders=[Order(field='created_datetime', direction=Direction.DESC)],
     page_size=20,
     page_number=1,
 )
@@ -62,7 +62,7 @@ is_adult = Criteria(filters=[Filter(field='age', operator=Operator.GREATER_OR_EQ
 has_company_email = Criteria(filters=[Filter(field='email', operator=Operator.ENDS_WITH, value='@acme.com')])
 
 criteria = is_active & (is_adult | has_company_email)
-not_archived = ~Criteria(filters=[Filter(field='archived_at', operator=Operator.IS_NOT_NULL, value=None)])
+not_archived = ~Criteria(filters=[Filter(field='archived_datetime', operator=Operator.IS_NOT_NULL, value=None)])
 ```
 
 Equivalent named methods:
@@ -99,6 +99,16 @@ Properties:
 | `operator` | Returns the operator value as a string such as `'EQUAL'`. |
 | `value` | Returns the original value after value-object storage. |
 
+## FieldReference
+
+Use `FieldReference` to compare a field with another field on the same row. For example, find tasks completed after their deadline:
+
+```python
+Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
+```
+
+References can also be operands in ranges or membership lists. SQL converters require both fields to resolve to ordinary SQL columns; JSON mappings are not supported in these comparisons. In request bodies, enable `allow_field_references` on `BodyToCriteriaConverter` to accept a reference such as `{'field': 'due_datetime'}`.
+
 ## JsonField
 
 `JsonField(column='metadata', key='provider')` describes a backing JSON column and top-level key for a SQL converter's `columns_mapping`. Both arguments are strings, and dots in the key are literal. The `column` and `key` properties are read-only. Use the same names for `from_primitives()` and `to_primitives()`.
@@ -106,7 +116,7 @@ Properties:
 ## Order
 
 ```python
-order = Order(field='created_at', direction=Direction.DESC)
+order = Order(field='created_datetime', direction=Direction.DESC)
 ```
 
 Arguments:

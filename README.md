@@ -82,7 +82,7 @@ The root README is the entry point. Deeper guides live in this repository and ar
 - [`🔄 Converter Guide`](docs/converters/README.md): SQL converters, request converters, placeholder styles and mapping.
 - [`🔐 Security Guide`](docs/security/README.md): User-facing criteria safety and injection prevention.
 - [`🧪 Testing Guide`](docs/testing/README.md): Object mother helpers and testing recommendations.
-- [`AI Skill`](skills/README.md): Installable skill package that teaches AI agents how to use Criteria Pattern safely.
+- [`AI Skill`](skills/criteria-pattern/SKILL.md): Installable skill package that teaches AI agents how to use Criteria Pattern safely.
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
@@ -149,7 +149,7 @@ criteria = Criteria(
         Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18),
     ],
     orders=[
-        Order(field='created_at', direction=Direction.DESC),
+        Order(field='created_datetime', direction=Direction.DESC),
     ],
     page_size=20,
     page_number=1,
@@ -167,7 +167,7 @@ is_adult = Criteria(filters=[Filter(field='age', operator=Operator.GREATER_OR_EQ
 has_company_email = Criteria(filters=[Filter(field='email', operator=Operator.ENDS_WITH, value='@acme.com')])
 
 criteria = is_active & (is_adult | has_company_email)
-not_archived = ~Criteria(filters=[Filter(field='archived_at', operator=Operator.IS_NOT_NULL, value=None)])
+not_archived = ~Criteria(filters=[Filter(field='archived_datetime', operator=Operator.IS_NOT_NULL, value=None)])
 ```
 
 Pagination is optional. `page_size` can be used alone for `LIMIT`, while `page_number` must be used with `page_size` so converters can calculate the offset.
@@ -276,8 +276,8 @@ body = {
     'page_number': 1,
 }
 
-fields_mapping = {'q': 'name', 'created': 'created_at'}
-valid_fields = ['name', 'created_at']
+fields_mapping = {'q': 'name', 'created': 'created_datetime'}
+valid_fields = ['name', 'created_datetime']
 valid_operators = [Operator.CONTAINS]
 valid_directions = [Direction.DESC]
 
@@ -298,7 +298,7 @@ criteria = BodyToCriteriaConverter.convert(
 query, parameters = CriteriaToPostgresqlConverter.convert(
     criteria=criteria,
     table='users',
-    columns=['id', 'name', 'created_at'],
+    columns=['id', 'name', 'created_datetime'],
     check_table_injection=True,
     check_column_injection=True,
     check_criteria_injection=True,
@@ -306,7 +306,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     check_direction_injection=True,
     check_pagination_bounds=True,
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'created_at'],
+    valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=valid_operators,
     valid_directions=valid_directions,
     max_page_size=100,
@@ -333,7 +333,7 @@ from criteria_pattern.converters import CriteriaToPostgresqlConverter
 
 criteria = Criteria(
     filters=[Filter(field='public_name', operator=Operator.CONTAINS, value='Doe')],
-    orders=[Order(field='created_at', direction=Direction.DESC)],
+    orders=[Order(field='created_datetime', direction=Direction.DESC)],
     page_size=20,
     page_number=2,
 )
@@ -350,7 +350,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     check_direction_injection=True,
     check_pagination_bounds=True,
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'email', 'created_at', 'public_name'],
+    valid_columns=['id', 'name', 'email', 'created_datetime', 'public_name'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
     max_page_size=100,
@@ -359,7 +359,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 print(query)
 print(parameters)
-# >>> SELECT "id", "name", "email" FROM "users" WHERE "name" LIKE '%%' || %(parameter_0)s || '%%' ORDER BY "created_at" DESC LIMIT %(limit_1)s OFFSET %(offset_2)s;
+# >>> SELECT "id", "name", "email" FROM "users" WHERE "name" LIKE '%%' || %(parameter_0)s || '%%' ORDER BY "created_datetime" DESC LIMIT %(limit_1)s OFFSET %(offset_2)s;
 # >>> {'parameter_0': 'Doe', 'limit_1': 20, 'offset_2': 20}
 ```
 
@@ -387,7 +387,7 @@ body = {
         {'field': 'price', 'operator': 'BETWEEN', 'value': [10, 100]},
     ],
     'orders': [
-        {'field': 'created_at', 'direction': 'desc'},
+        {'field': 'created_datetime', 'direction': 'desc'},
     ],
     'page_size': 20,
     'page_number': 1,
@@ -400,7 +400,7 @@ criteria = BodyToCriteriaConverter.convert(
     check_field_injection=True,
     check_operator_injection=True,
     check_direction_injection=True,
-    valid_fields=['name', 'status', 'price', 'created_at'],
+    valid_fields=['name', 'status', 'price', 'created_datetime'],
     valid_operators=[Operator.CONTAINS, Operator.IN, Operator.BETWEEN],
     valid_directions=[Direction.DESC],
 )
@@ -430,13 +430,13 @@ url = (
     'https://api.example.com/users?'
     'filters[0][field]=name&filters[0][operator]=CONTAINS&filters[0][value]=Doe&'
     'filters[1][field]=age&filters[1][operator]=GREATER_OR_EQUAL&filters[1][value]=18&'
-    'orders[0][field]=created_at&orders[0][direction]=DESC&'
+    'orders[0][field]=created_datetime&orders[0][direction]=DESC&'
     'page_size=20&page_number=1'
 )
 
 criteria = UrlToCriteriaConverter.convert(
     url=url,
-    valid_fields=['name', 'age', 'created_at'],
+    valid_fields=['name', 'age', 'created_datetime'],
     valid_operators=[Operator.CONTAINS, Operator.GREATER_OR_EQUAL],
     valid_directions=[Direction.DESC],
 )
@@ -445,7 +445,7 @@ print(criteria.filters[0].field, criteria.filters[0].operator, criteria.filters[
 # >>> name CONTAINS Doe
 
 print(criteria.orders[0].field, criteria.orders[0].direction)
-# >>> created_at DESC
+# >>> created_datetime DESC
 ```
 
 Structured URL values are converted to useful primitive types where possible: booleans, `null` / `none`, integers and floats.
@@ -480,7 +480,7 @@ class UserSearchService:
         tenant_scope = Criteria(filters=[Filter(field='tenant_id', operator=Operator.EQUAL, value=self.tenant_id)])
         active_scope = Criteria(filters=[Filter(field='is_active', operator=Operator.EQUAL, value=True)])
         email_scope = Criteria(filters=[Filter(field='email', operator=Operator.ENDS_WITH, value=corporate_domain)])
-        sort_scope = Criteria(orders=[Order(field='created_at', direction=Direction.DESC)])
+        sort_scope = Criteria(orders=[Order(field='created_datetime', direction=Direction.DESC)])
 
         criteria = tenant_scope & email_scope & sort_scope
         if only_active:
@@ -489,7 +489,7 @@ class UserSearchService:
         return CriteriaToPostgresqlConverter.convert(
             criteria=criteria,
             table='users',
-            valid_columns=['tenant_id', 'is_active', 'email', 'created_at'],
+            valid_columns=['tenant_id', 'is_active', 'email', 'created_datetime'],
             valid_operators=[Operator.EQUAL, Operator.ENDS_WITH],
             valid_directions=[Direction.DESC],
         )
@@ -553,8 +553,8 @@ Common suffixes:
 | `status_not_in=DELETED` | `Filter(field='status', operator=Operator.NOT_IN, value=['DELETED'])` |
 | `regions_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])` |
 | `regions_not_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])` |
-| `deleted_at_is_null=true` | `Filter(field='deleted_at', operator=Operator.IS_NULL, value=None)` |
-| `deleted_at_is_not_null=true` | `Filter(field='deleted_at', operator=Operator.IS_NOT_NULL, value=None)` |
+| `deleted_datetime_is_null=true` | `Filter(field='deleted_datetime', operator=Operator.IS_NULL, value=None)` |
+| `deleted_datetime_is_not_null=true` | `Filter(field='deleted_datetime', operator=Operator.IS_NOT_NULL, value=None)` |
 
 Comma-separated values are also supported for list operators:
 
@@ -587,14 +587,14 @@ You can also extend or override URL suffixes:
 
 ```python
 criteria = SimpleUrlToCriteriaConverter.convert(
-    url='https://api.example.com/users?created_at_after=2026-05-18',
+    url='https://api.example.com/users?created_datetime_after=2026-05-18',
     suffix_operator_mapping={'after': Operator.GREATER},
-    valid_fields=['created_at'],
+    valid_fields=['created_datetime'],
     valid_operators=[Operator.GREATER],
 )
 
 print(criteria.filters[0].field, criteria.filters[0].operator, criteria.filters[0].value)
-# >>> created_at GREATER 2026-05-18
+# >>> created_datetime GREATER 2026-05-18
 ```
 
 <p align="right">

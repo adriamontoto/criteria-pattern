@@ -13,7 +13,7 @@ Structural limits also apply by default:
 
 - Request converters cap filters and orders at `100` (`max_filters` / `max_orders`).
 - SQL converters cap boolean composition depth at `32` (`max_criteria_depth`) and `IN` list size at `100` (`max_in_values`).
-- Explicit `valid_operators` allowlists are capped at `20` entries (`max_operator_allowlist`, the full `Operator` enum size).
+- Explicit `valid_operators` allowlists are capped by `max_operator_allowlist`, which defaults to `len(Operator)` (currently 22).
 - Pagination validation defaults to `max_page_size=1000` and `max_page_number=10000` unless you pass tighter limits.
 - `LIKE`, `CONTAINS`, `STARTS_WITH`, and related operators escape `%` and `_` in bound values and use `ESCAPE '\\'` in generated SQL.
 
@@ -24,7 +24,7 @@ SQL converters also quote identifiers in generated SQL:
 
 Filter values remain parameterized in all dialects.
 
-Treat each `valid_*` allowlist as a **complete** enumeration of permitted values. When a check is enabled and the allowlist is omitted or empty, **nothing** is allowed for that dimension: any filter field, operator, direction, or SQL column outside the list raises the corresponding validation error (`InvalidColumnError`, `InvalidOperatorError`, and so on). Pass `valid_fields=['name', 'email']` to allow only those fields, or `valid_fields=[]` to reject every field.
+Treat each `valid_*` allowlist as a **complete** enumeration of permitted values. When a check is enabled, omitted or empty field, column, operator, and direction allowlists allow no values for that dimension. An omitted `valid_tables` instead defaults to allowing the supplied `table`; an empty `valid_tables` allows no tables. For example, pass `valid_fields=['name', 'email']` to allow only those fields, or `valid_fields=[]` to reject every field.
 
 Set individual `check_*` flags to `False` only for trusted, application-built criteria in tests or internal tooling.
 
@@ -42,7 +42,7 @@ SQL identifiers are different. Database drivers do not parameterize table names,
 | Table name | `table='users'` | SQL identifier injection | `valid_tables` allowlist (enabled by default) |
 | Selected column | `columns=['name']` | SQL identifier injection | `valid_columns` allowlist (enabled by default) |
 | Filter field | `field='name'` | SQL identifier injection | request field validation + SQL criteria validation on mapped SQL columns |
-| Order field | `field='created_at'` | SQL identifier injection | request field validation + SQL criteria validation on mapped SQL columns |
+| Order field | `field='created_datetime'` | SQL identifier injection | request field validation + SQL criteria validation on mapped SQL columns |
 | Operator | `operator='CONTAINS'` | Query behavior abuse | `valid_operators` allowlist (enabled by default) |
 | Direction | `direction='DESC'` | Query behavior abuse | `valid_directions` allowlist (enabled by default) |
 | Page size / number | `page_size=1000000` | Expensive query or overflow | strict `max_page_size` / `max_page_number` (enabled by default) |
@@ -68,8 +68,8 @@ body = {
     'page_number': 1,
 }
 
-fields_mapping = {'q': 'name', 'created': 'created_at'}
-valid_fields = ['name', 'created_at']
+fields_mapping = {'q': 'name', 'created': 'created_datetime'}
+valid_fields = ['name', 'created_datetime']
 valid_operators = [Operator.CONTAINS]
 valid_directions = [Direction.DESC]
 
@@ -90,7 +90,7 @@ criteria = BodyToCriteriaConverter.convert(
 query, parameters = CriteriaToPostgresqlConverter.convert(
     criteria=criteria,
     table='users',
-    columns=['id', 'name', 'created_at'],
+    columns=['id', 'name', 'created_datetime'],
     check_table_injection=True,
     check_column_injection=True,
     check_criteria_injection=True,
@@ -98,7 +98,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     check_direction_injection=True,
     check_pagination_bounds=True,
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'created_at'],
+    valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=valid_operators,
     valid_directions=valid_directions,
     max_page_size=100,
@@ -113,12 +113,12 @@ Enable request converter checks when the client controls fields, operators, dire
 ```python
 criteria = BodyToCriteriaConverter.convert(
     body=body,
-    fields_mapping={'q': 'name', 'created': 'created_at'},
+    fields_mapping={'q': 'name', 'created': 'created_datetime'},
     check_field_injection=True,
     check_operator_injection=True,
     check_direction_injection=True,
     check_pagination_bounds=True,
-    valid_fields=['name', 'created_at'],
+    valid_fields=['name', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
     max_page_size=100,
@@ -136,7 +136,7 @@ Enable SQL converter checks when table names, selected columns or criteria field
 query, parameters = CriteriaToPostgresqlConverter.convert(
     criteria=criteria,
     table='users',
-    columns=['id', 'name', 'created_at'],
+    columns=['id', 'name', 'created_datetime'],
     check_table_injection=True,
     check_column_injection=True,
     check_criteria_injection=True,
@@ -144,7 +144,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     check_direction_injection=True,
     check_pagination_bounds=True,
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'created_at'],
+    valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
     max_page_size=100,
@@ -155,6 +155,8 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 SQL converters validate criteria fields **after** applying `columns_mapping`, using the SQL column name that will appear in the generated query. The safest pattern is to map public field names in the request converter, then pass internal criteria fields to the SQL converter.
 
 `valid_columns` must contain every mapped SQL column name that filters or orders may reference. The public criteria field name alone is not enough when `columns_mapping` redirects it to a different database column.
+
+For field-to-field comparisons, validate every operand. Include all mapped field names in the body converter's `valid_fields` and their SQL column names in the SQL converter's `valid_columns`. This includes columns referenced inside range or membership values. Enable `allow_field_references` on endpoints that accept field comparisons.
 
 Keep `columns_mapping` in repository configuration. For a JSON filter, allowlist its backing column in `valid_columns` and its public field name in the request converter's `valid_fields`. The SQL converter binds the configured top-level key or its encoded path and the comparison values as driver parameters.
 

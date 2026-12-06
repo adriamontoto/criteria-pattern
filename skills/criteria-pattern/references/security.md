@@ -28,13 +28,14 @@ SQL converters:
 - `check_direction_injection=True`
 - `check_pagination_bounds=True`
 
-Treat every `valid_*` allowlist as a complete enumeration. When a check is enabled and the allowlist is omitted or empty, nothing is allowed for that dimension:
+Treat every `valid_*` allowlist as a complete enumeration. When a check is enabled, omitted or empty allowlists allow no values for their dimension, with the noted exception for tables:
 
 - Omitted or empty `valid_fields`: no request fields allowed.
 - Omitted or empty `valid_columns`: no SQL columns or criteria fields allowed.
 - Omitted or empty `valid_operators`: no operators allowed.
 - Omitted or empty `valid_directions`: no directions allowed.
 - Omitted `valid_tables`: SQL converters allow only the `table` argument.
+- Empty `valid_tables`: no tables allowed.
 
 Disable `check_*` flags only for trusted application-built criteria in internal code or focused tests.
 
@@ -54,7 +55,7 @@ Defaults for the current API:
 | SQL `max_in_values` | 100 |
 | SQL `max_page_size` | 1000 |
 | SQL `max_page_number` | 10000 |
-| `max_operator_allowlist` | `len(Operator)` |
+| `max_operator_allowlist` | `len(Operator)` (currently 22) |
 
 Use tighter page-size and page-number limits for public endpoints.
 
@@ -89,8 +90,8 @@ Quoting is not a substitute for allowlists. Keep allowlist checks enabled for us
 from criteria_pattern import Direction, Operator
 from criteria_pattern.converters import BodyToCriteriaConverter, CriteriaToPostgresqlConverter
 
-fields_mapping = {'q': 'name', 'created': 'created_at'}
-valid_fields = ['name', 'created_at']
+fields_mapping = {'q': 'name', 'created': 'created_datetime'}
+valid_fields = ['name', 'created_datetime']
 valid_operators = [Operator.CONTAINS]
 valid_directions = [Direction.DESC]
 
@@ -107,9 +108,9 @@ criteria = BodyToCriteriaConverter.convert(
 query, parameters = CriteriaToPostgresqlConverter.convert(
     criteria=criteria,
     table='users',
-    columns=['id', 'name', 'created_at'],
+    columns=['id', 'name', 'created_datetime'],
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'created_at'],
+    valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=valid_operators,
     valid_directions=valid_directions,
     max_page_size=100,
@@ -124,6 +125,9 @@ Pass `query` and `parameters` to the database driver without string-formatting v
 Request converters apply `fields_mapping` before validating request fields. Therefore `valid_fields` should contain mapped internal names.
 
 SQL converters apply `columns_mapping` before validating criteria fields and order fields. Therefore `valid_columns` must contain mapped SQL column names, not only public names.
+
+For a `FieldReference`, apply both checks to every operand, including references inside range or membership values. For example, when a public `deadlineDatetime` maps to internal `deadline` and then to SQL `due_datetime`, allow `deadline` in `valid_fields` and `due_datetime` in `valid_columns`. Leaving the referenced field out of either allowlist rejects the
+comparison with the corresponding check enabled.
 
 Keep `columns_mapping` in repository code. Allowlist the backing SQL column in `valid_columns` and the exposed filter name in the request converter. Bindings include the configured top-level key or its encoded path and comparison values.
 
