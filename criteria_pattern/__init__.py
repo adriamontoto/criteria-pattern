@@ -1,4 +1,4 @@
-__version__ = '4.4.0'
+__version__ = '4.5.0'
 
 from .models import Criteria, Direction, FieldReference, Filter, JsonField, Operator, Order, PageNumber, PageSize
 

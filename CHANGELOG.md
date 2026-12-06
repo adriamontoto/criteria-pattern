@@ -2,6 +2,76 @@
 
 <!-- version list -->
 
+## v4.5.0 (2026-12-06)
+
+### 🐛 Bug Fixes
+
+- Align CodeQL action versions
+  ([`90bbcb6`](https://github.com/adriamontoto/criteria-pattern/commit/90bbcb624f96e22fbf1b9c265c578d4467d3aa40))
+
+### 📦 Build System
+
+- Bump the uv-minor-patch group across 1 directory with 4 updates
+  ([#177](https://github.com/adriamontoto/criteria-pattern/pull/177),
+  [`1ef7c4f`](https://github.com/adriamontoto/criteria-pattern/commit/1ef7c4f74189a04fd2783c920dae181afa5c71dd))
+
+- Bump urllib3 from 2.7.0 to 2.8.0
+  ([#160](https://github.com/adriamontoto/criteria-pattern/pull/160),
+  [`07c28a5`](https://github.com/adriamontoto/criteria-pattern/commit/07c28a5206a1da526fbeb1618cc97727544b9793))
+
+### 🧹 Chores
+
+- Update filelock package to version 4.3.2
+  ([`1baf50c`](https://github.com/adriamontoto/criteria-pattern/commit/1baf50c5fc194e395be7bad7a8c8e5a243c6776d))
+
+### 🤖 Continuous Integration
+
+- Bump actions/checkout from 5.0.0 to 7.0.1
+  ([#151](https://github.com/adriamontoto/criteria-pattern/pull/151),
+  [`60727d1`](https://github.com/adriamontoto/criteria-pattern/commit/60727d1f68ef517723dda8aa8211b1d4e1ba78c7))
+
+- Bump actions/download-artifact from 5.0.0 to 8.0.1
+  ([#152](https://github.com/adriamontoto/criteria-pattern/pull/152),
+  [`9597477`](https://github.com/adriamontoto/criteria-pattern/commit/959747773470410d042ef9ad21ae72e8fd5d94df))
+
+- Bump actions/setup-python from 6.0.0 to 7.0.0
+  ([#150](https://github.com/adriamontoto/criteria-pattern/pull/150),
+  [`51fb71b`](https://github.com/adriamontoto/criteria-pattern/commit/51fb71bd1ed402e09a80e177c731c3ae4aa70d74))
+
+- Bump github/codeql-action/analyze from 3.30.3 to 4.37.9
+  ([#153](https://github.com/adriamontoto/criteria-pattern/pull/153),
+  [`18e96ec`](https://github.com/adriamontoto/criteria-pattern/commit/18e96ec86c24ee2105137c938e96e9ad62673d68))
+
+- Bump https://github.com/commitizen-tools/commitizen from v4.7.1 to 4.19.4
+  ([#176](https://github.com/adriamontoto/criteria-pattern/pull/176),
+  [`6fcc5cf`](https://github.com/adriamontoto/criteria-pattern/commit/6fcc5cfa3bba74338903b5877ad2398d9e6a233d))
+
+- Bump the actions-minor-patch group across 1 directory with 7 updates
+  ([#172](https://github.com/adriamontoto/criteria-pattern/pull/172),
+  [`c449ae1`](https://github.com/adriamontoto/criteria-pattern/commit/c449ae169856db04e00223e6e69a87bc3eefa17f))
+
+### ✨ Features
+
+- Add overlap filters to criteria converters
+  ([`a05f71d`](https://github.com/adriamontoto/criteria-pattern/commit/a05f71d7a04a7ccf1ae00b32bf7098626b149169))
+
+- Support case-insensitive text matching
+  ([`e15c926`](https://github.com/adriamontoto/criteria-pattern/commit/e15c926cc14f0a17d9706b65ae5123f284afbb77))
+
+- Support field-to-field filter comparisons
+  ([`e734c68`](https://github.com/adriamontoto/criteria-pattern/commit/e734c68f9077ab6fedda5df67253b467bb5a0943))
+
+- Support filtering by mapped JSON fields
+  ([`1d7c5da`](https://github.com/adriamontoto/criteria-pattern/commit/1d7c5da2d701d38623068a470a5fc2d4c372819a))
+
+- Support nested JSON filters
+  ([`3901bde`](https://github.com/adriamontoto/criteria-pattern/commit/3901bde708d4b988189d58fbe786149e9b278e4d))
+
+### 🧪 Testing
+
+- Update expectations for case-insensitive filters
+  ([`a1dae24`](https://github.com/adriamontoto/criteria-pattern/commit/a1dae24a3b3d756cd0279b9e305058e885f84934))
+
 ## v4.4.0 (2026-11-07)
 
 ### ✨ Features
