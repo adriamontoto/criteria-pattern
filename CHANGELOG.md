@@ -2,6 +2,13 @@
 
 <!-- version list -->
 
+## v4.6.0 (2026-12-07)
+
+### ✨ Features
+
+- Support case-insensitive URL filters
+  ([`2873deb`](https://github.com/adriamontoto/criteria-pattern/commit/2873debbb922a8d5e5308b7e4d576ef74985a805))
+
 ## v4.5.1 (2026-12-07)
 
 ### 🐛 Bug Fixes
