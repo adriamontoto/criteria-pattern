@@ -6,6 +6,26 @@
 
 ### 🐛 Bug Fixes
 
+- Preserve encoded URL filter values
+  ([`b21dcf5`](https://github.com/adriamontoto/criteria-pattern/commit/b21dcf59b793334f3e4d8bc1e44c92aeb3a90432))
+
+- Support sorting by JSON fields in SQL converters
+  ([`68b00f6`](https://github.com/adriamontoto/criteria-pattern/commit/68b00f62247ac004e7ca0542030179f21b6a8de8))
+
+### 🤖 Continuous Integration
+
+- Bump https://github.com/commitizen-tools/commitizen from v4.19.4 to 4.20.1
+  ([#186](https://github.com/adriamontoto/criteria-pattern/pull/186),
+  [`585b274`](https://github.com/adriamontoto/criteria-pattern/commit/585b2741f2d590d57f9d33c6c86473d6693e48f8))
+
+- Bump the actions-minor-patch group with 7 updates
+  ([#185](https://github.com/adriamontoto/criteria-pattern/pull/185),
+  [`6555315`](https://github.com/adriamontoto/criteria-pattern/commit/65553153717bb60abe288fd1f808fc6408c0d717))
+
+## v4.5.1 (2026-12-07)
+
+### 🐛 Bug Fixes
+
 - Support sorting by JSON fields in SQL converters
   ([`68b00f6`](https://github.com/adriamontoto/criteria-pattern/commit/68b00f62247ac004e7ca0542030179f21b6a8de8))
 
