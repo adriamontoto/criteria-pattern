@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from math import isfinite
 from re import Pattern, compile as re_compile
 from typing import Any, ClassVar
-from urllib.parse import parse_qs, unquote_plus, urlparse
+from urllib.parse import parse_qs, urlparse
 
 from criteria_pattern import Criteria, Direction, Filter, Operator, Order
 from criteria_pattern.errors import (
@@ -424,7 +424,6 @@ class UrlToCriteriaConverter:
         if raw_value is None:
             raise IntegrityError(message='UrlToCriteriaConverter filter has missing value.')  # pragma: no cover
 
-        raw_value = unquote_plus(string=raw_value)
         if operator in (Operator.BETWEEN, Operator.NOT_BETWEEN):
             parts = [part.strip() for part in raw_value.split(',')]
             if len(parts) != 2:

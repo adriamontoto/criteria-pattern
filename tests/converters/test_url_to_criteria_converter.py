@@ -1444,7 +1444,127 @@ def test_url_to_criteria_converter_with_plus_signs_in_values() -> None:
         check_direction_injection=False,
     )
 
-    expected_filter = Filter(field='phone', operator=Operator.EQUAL, value=' 1-555-123-4567')
+    expected_filter = Filter(field='phone', operator=Operator.EQUAL, value='+1-555-123-4567')
+    expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_preserves_encoded_percent_sequences() -> None:
+    """
+    Test UrlToCriteriaConverter class with a literal percent escape in a filter value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=path&filters[0][operator]=EQUAL&filters[0][value]=%252F',
+        check_field_injection=False,
+        check_operator_injection=False,
+        check_direction_injection=False,
+    )
+
+    expected_filter = Filter(field='path', operator=Operator.EQUAL, value='%2F')
+    expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_decodes_between_values_once() -> None:
+    """
+    Test UrlToCriteriaConverter class with encoded BETWEEN filter values.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=BETWEEN&filters[0][value]=A%2BB,C%252FD',
+        valid_fields=['name'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    expected_filter = Filter(field='name', operator=Operator.BETWEEN, value=['A+B', 'C%2FD'])
+    expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_decodes_not_between_values_once() -> None:
+    """
+    Test UrlToCriteriaConverter class with encoded NOT_BETWEEN filter values.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=NOT_BETWEEN&filters[0][value]=A%2BB,C%252FD',
+        valid_fields=['name'],
+        valid_operators=[Operator.NOT_BETWEEN],
+    )
+
+    expected_filter = Filter(field='name', operator=Operator.NOT_BETWEEN, value=['A+B', 'C%2FD'])
+    expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_decodes_in_values_once() -> None:
+    """
+    Test UrlToCriteriaConverter class with encoded IN filter values.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=IN&filters[0][value]=A%2BB,C%252FD',
+        valid_fields=['name'],
+        valid_operators=[Operator.IN],
+    )
+
+    expected_filter = Filter(field='name', operator=Operator.IN, value=['A+B', 'C%2FD'])
+    expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_decodes_not_in_values_once() -> None:
+    """
+    Test UrlToCriteriaConverter class with encoded NOT_IN filter values.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=NOT_IN&filters[0][value]=A%2BB,C%252FD',
+        valid_fields=['name'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    expected_filter = Filter(field='name', operator=Operator.NOT_IN, value=['A+B', 'C%2FD'])
+    expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_decodes_overlaps_values_once() -> None:
+    """
+    Test UrlToCriteriaConverter class with encoded OVERLAPS filter values.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=OVERLAPS&filters[0][value]=A%2BB,C%252FD',
+        valid_fields=['name'],
+        valid_operators=[Operator.OVERLAPS],
+    )
+
+    expected_filter = Filter(field='name', operator=Operator.OVERLAPS, value=['A+B', 'C%2FD'])
+    expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_decodes_not_overlaps_values_once() -> None:
+    """
+    Test UrlToCriteriaConverter class with encoded NOT_OVERLAPS filter values.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=NOT_OVERLAPS&filters[0][value]=A%2BB,C%252FD',
+        valid_fields=['name'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+    )
+
+    expected_filter = Filter(field='name', operator=Operator.NOT_OVERLAPS, value=['A+B', 'C%2FD'])
     expected = Criteria(filters=[expected_filter], orders=None, page_size=None, page_number=None)
 
     assert criteria == expected
