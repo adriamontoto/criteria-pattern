@@ -57,7 +57,7 @@ Use the converter that matches the user's boundary:
 
 SQL converters return `(query, parameters)`. PostgreSQL and SQLite return named-parameter dictionaries; MySQL and MariaDB return positional parameter lists.
 
-For filters on top-level JSON strings, use `JsonField` in the SQL converter's `columns_mapping`. See the JSON text example in `references/converters.md`.
+For filters and orders on top-level JSON strings, use `JsonField` in the SQL converter's `columns_mapping`. See the JSON text example in `references/converters.md`.
 
 For same-row column comparisons, use `FieldReference` and allowlist every referenced field after mapping. See the operand rules and example in `references/converters.md`.
 

@@ -102,7 +102,7 @@ class CriteriaToPostgresqlConverter:
             table (str): Table to query.
             columns (Sequence[str], optional): Selected columns. Default `['*']` (`'*'` skips column allowlist check).
             columns_mapping (Mapping[str, str | JsonField], optional): Maps criteria field names to SQL column names or
-            `JsonField` targets. Use JSON targets for filters and column names for filters or orders.
+            `JsonField` targets. JSON targets and column names can be used for filters or orders.
             check_table_injection (bool, optional): Validate `table` against `valid_tables`. Default `True`.
             check_column_injection (bool, optional): Validate `columns` and mapping targets. Default `True`.
             check_criteria_injection (bool, optional): Validate criteria fields after mapping. Default `True`.
@@ -225,8 +225,13 @@ class CriteriaToPostgresqlConverter:
             parameters_counter = len(parameters)
 
         if criteria.has_orders():
-            order_clause = cls._process_orders(criteria=criteria, columns_mapping=columns_mapping)
+            order_clause = cls._process_orders(
+                criteria=criteria,
+                columns_mapping=columns_mapping,
+                parameters=parameters,
+            )
             query += f' ORDER BY {order_clause}'
+            parameters_counter = len(parameters)
 
         if criteria.has_page_size():
             limit_parameter = f'limit_{parameters_counter}'
@@ -559,16 +564,20 @@ class CriteriaToPostgresqlConverter:
         return sql_operands
 
     @classmethod
-    def _process_orders(cls, *, criteria: Criteria, columns_mapping: Mapping[str, str | JsonField]) -> str:
+    def _process_orders(
+        cls,
+        *,
+        criteria: Criteria,
+        columns_mapping: Mapping[str, str | JsonField],
+        parameters: dict[str, Any],
+    ) -> str:
         """
         Render the sort expressions for an SQL `ORDER BY` clause.
 
         Args:
             criteria (Criteria): Criteria containing the sort orders.
             columns_mapping (Mapping[str, str | JsonField]): Column mappings used to resolve each order field.
-
-        Raises:
-            IntegrityError: If an order field maps to a `JsonField`.
+            parameters (dict[str, Any]): Bindings to update with JSON keys.
 
         Returns:
             str: Comma-separated sort expressions.
@@ -576,8 +585,12 @@ class CriteriaToPostgresqlConverter:
         orders = ''
 
         for order in criteria.orders:
-            order_field = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
+            order_field, json_key = cls._resolve_filter_column(field=order.field, columns_mapping=columns_mapping)
             quoted_order_field = cls._quote_double_quoted_identifier(identifier=order_field)
+            if json_key is not None:
+                key_parameter = f'json_key_{len(parameters)}'
+                parameters[key_parameter] = json_key
+                quoted_order_field = f"CASE WHEN json_typeof(CAST({quoted_order_field} -> CAST(%({key_parameter})s AS text) AS json)) = 'string' THEN {quoted_order_field} ->> CAST(%({key_parameter})s AS text) END"  # noqa: E501
 
             direction = Direction(value=order.direction)
             match direction:
@@ -591,27 +604,6 @@ class CriteriaToPostgresqlConverter:
                     assert_never(direction)
 
         return orders.rstrip(', ')
-
-    @classmethod
-    def _resolve_sql_column(cls, *, field: str, columns_mapping: Mapping[str, str | JsonField]) -> str:
-        """
-        Resolve an order field to its SQL column name.
-
-        Args:
-            field (str): Criteria order field name.
-            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
-
-        Raises:
-            IntegrityError: If the field maps to a `JsonField`.
-
-        Returns:
-            str: Mapped SQL column name, or the original field name when no mapping applies.
-        """
-        column, json_key = cls._resolve_filter_column(field=field, columns_mapping=columns_mapping)
-        if json_key is not None:
-            raise IntegrityError(message=f'JSON field <<<{field}>>> is only supported in filters.')
-
-        return column
 
     @staticmethod
     def _resolve_filter_column(
@@ -707,7 +699,6 @@ class CriteriaToPostgresqlConverter:
         Raises:
             InvalidColumnError: If a resolved filter field is not allowed.
             InvalidColumnError: If a resolved order field is not allowed.
-            IntegrityError: If an order field maps to a `JsonField`.
         """
         for filter in criteria.filters:
             for field in (filter.field, *filter.referenced_fields()):
@@ -716,7 +707,7 @@ class CriteriaToPostgresqlConverter:
                     raise InvalidColumnError(column=column, valid_columns=valid_columns)
 
         for order in criteria.orders:
-            column = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
+            column, _ = cls._resolve_filter_column(field=order.field, columns_mapping=columns_mapping)
             if column not in valid_columns:
                 raise InvalidColumnError(column=column, valid_columns=valid_columns)
 

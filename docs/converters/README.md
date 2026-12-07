@@ -51,7 +51,7 @@ Common SQL converter arguments:
 | `criteria` | Criteria to render |
 | `table` | Table name to select from |
 | `columns` | Columns to select, defaults to `['*']` |
-| `columns_mapping` | Maps criteria field names to SQL column names or JSON filter targets |
+| `columns_mapping` | Maps criteria field names to SQL column names or JSON targets |
 | `valid_tables` | Allowed table names when table validation is enabled |
 | `valid_columns` | Allowed column and criteria field names when column/criteria validation is enabled |
 | `valid_operators` | Allowed filter operators |
@@ -263,7 +263,7 @@ criteria = BodyToCriteriaConverter.convert(
 )
 ```
 
-SQL converters use `columns_mapping` to resolve criteria fields to SQL column names or JSON filter targets.
+SQL converters use `columns_mapping` to resolve criteria fields to SQL column names or JSON targets.
 
 ```python
 from criteria_pattern import Direction, Operator
@@ -333,13 +333,13 @@ For decoded JSON bodies, set `allow_field_references=True` in `BodyToCriteriaCon
 
 If the referenced field name is invalid, the error gives the request path and field-name rules. For a reference in a list or range, the path includes its operand index.
 
-## Filtering JSON text
+## Filtering and sorting JSON text
 
 Add `JsonField` entries to `columns_mapping` to expose JSON keys as filter fields. Use the same mapping with the
 PostgreSQL, SQLite, MySQL, and MariaDB converters.
 
 ```python
-from criteria_pattern import Criteria, Filter, JsonField, Operator
+from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order
 from criteria_pattern.converters import CriteriaToPostgresqlConverter
 
 event_columns = {
@@ -349,14 +349,18 @@ event_columns = {
 }
 
 query, parameters = CriteriaToPostgresqlConverter.convert(
-    criteria=Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')]),
+    criteria=Criteria(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')],
+        orders=[Order(field='provider', direction=Direction.ASC)],
+    ),
     table='events',
     columns_mapping=event_columns,
     valid_columns=['metadata', 'channel'],
     valid_operators=[Operator.EQUAL],
+    valid_directions=[Direction.ASC],
 )
 ```
 
-Include the backing database column in `valid_columns`. For a request converter that checks fields, include the exposed filter name in its `valid_fields`. `JsonField` entries apply to filters. Sorting uses ordinary SQL column names and raises `IntegrityError` when an order references a JSON mapping.
+Include the backing database column in `valid_columns`. For a request converter that checks fields, include the exposed field name in its `valid_fields`. All four SQL converters support ordering by `JsonField` entries, as shown above.
 
-Each key names one top-level member. For example, `provider.name` refers to a key containing a dot. The converter binds the key or its encoded path and the comparison values as driver parameters. PostgreSQL supports columns of type `json` and `jsonb`. Use strings with `EQUAL` and `NOT_EQUAL`, or non-empty lists or tuples of strings with `IN` and `NOT_IN`. A missing key, JSON null, or a non-string value yields SQL `NULL` for the comparison.
+Each key names one top-level member. For example, `provider.name` refers to a key containing a dot. The converter binds the key or its encoded path and the comparison values as driver parameters. PostgreSQL supports columns of type `json` and `jsonb`. Use strings with `EQUAL` and `NOT_EQUAL`, or non-empty lists or tuples of strings with `IN` and `NOT_IN`. A missing key, JSON null, or a non-string value yields SQL `NULL` for the comparison or sort expression. The database applies its usual collation and null ordering to the extracted text.

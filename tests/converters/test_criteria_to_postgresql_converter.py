@@ -3124,42 +3124,95 @@ def test_postgresql_json_filter_requires_backing_column_for_criteria_validation(
 
 
 @mark.unit_testing
-def test_postgresql_rejects_json_sort_order() -> None:
+def test_postgresql_json_sort_orders_with_filters_and_pagination() -> None:
     """
-    Reject a sort order on a mapped JSON field.
+    Bind JSON sort keys after filter values and before pagination parameters.
+    """
+    key = "provider.name's"
+    criteria = Criteria(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')],
+        orders=[
+            Order(field='provider', direction=Direction.ASC),
+            Order(field='source', direction=Direction.DESC),
+            Order(field='browser', direction=Direction.DESC),
+        ],
+        page_size=10,
+        page_number=2,
+    )
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={
+            'provider': JsonField(column='metadata', key=key),
+            'browser': JsonField(column='metadata', key='browser'),
+            'source': 'channel',
+        },
+        valid_columns=['metadata', 'channel'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC, Direction.DESC],
+    )
+
+    assert query == (
+        """SELECT * FROM "events" WHERE CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) """
+        """AS json)) = 'string' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END = %(parameter_1)s """
+        """ORDER BY CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_2)s AS text) AS json)) = 'string' """
+        """THEN "metadata" ->> CAST(%(json_key_2)s AS text) END ASC, "channel" DESC, """
+        """CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_3)s AS text) AS json)) = 'string' """
+        """THEN "metadata" ->> CAST(%(json_key_3)s AS text) END DESC """
+        'LIMIT %(limit_4)s OFFSET %(offset_5)s;'
+    )
+    assert parameters == {
+        'json_key_0': key,
+        'parameter_1': 'openai',
+        'json_key_2': key,
+        'json_key_3': 'browser',
+        'limit_4': 10,
+        'offset_5': 10,
+    }
+
+
+@mark.unit_testing
+def test_postgresql_json_sort_checks_backing_column_for_criteria_validation() -> None:
+    """
+    Check the backing JSON column when validating order fields.
     """
     criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
 
     with assert_raises(
-        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<metadata>>>\. Valid columns are <<<provider>>>\.$',
     ):
         CriteriaToPostgresqlConverter.convert(
             criteria=criteria,
             table='events',
             columns_mapping={'provider': JsonField(column='metadata', key='provider')},
-            valid_columns=['metadata'],
+            valid_columns=['provider'],
             valid_directions=[Direction.ASC],
+            check_column_injection=False,
         )
 
 
 @mark.unit_testing
-def test_postgresql_rejects_json_sort_order_without_criteria_validation() -> None:
+def test_postgresql_json_sort_without_criteria_validation() -> None:
     """
-    Reject a JSON sort order during rendering when criteria validation is disabled.
+    Render a JSON order even when criteria validation is disabled.
     """
-    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=Criteria(orders=[Order(field='provider', direction=Direction.DESC)]),
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_directions=[Direction.DESC],
+        check_criteria_injection=False,
+    )
 
-    with assert_raises(
-        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
-    ):
-        CriteriaToPostgresqlConverter.convert(
-            criteria=criteria,
-            table='events',
-            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
-            valid_columns=['metadata'],
-            valid_directions=[Direction.ASC],
-            check_criteria_injection=False,
-        )
+    assert query == (
+        """SELECT * FROM "events" ORDER BY CASE WHEN json_typeof(CAST("metadata" -> """
+        """CAST(%(json_key_0)s AS text) AS json)) = 'string' THEN "metadata" ->> """
+        'CAST(%(json_key_0)s AS text) END DESC;'
+    )
+    assert parameters == {'json_key_0': 'provider'}
 
 
 @mark.unit_testing

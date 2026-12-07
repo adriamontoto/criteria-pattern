@@ -3053,6 +3053,124 @@ def test_mysql_array_overlap_obeys_limits_and_allowlists_with_not_overlaps() -> 
 
 
 @mark.unit_testing
+def test_mysql_json_sort_with_filters_and_pagination() -> None:
+    """
+    Render JSON and ordinary sort fields with filters and pagination.
+    """
+    key = "provider.name's"
+    path = '$."provider.name\'s"'
+    criteria = Criteria(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')],
+        orders=[
+            Order(field='provider', direction=Direction.ASC),
+            Order(field='source', direction=Direction.DESC),
+            Order(field='browser', direction=Direction.DESC),
+        ],
+        page_size=10,
+        page_number=2,
+    )
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={
+            'provider': JsonField(column='metadata', key=key),
+            'browser': JsonField(column='metadata', key='browser'),
+            'source': 'channel',
+        },
+        valid_columns=['metadata', 'channel'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC, Direction.DESC],
+    )
+
+    assert query == (
+        'SELECT * FROM `events` WHERE '
+        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
+        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END = %s ORDER BY '
+        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
+        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END ASC, `channel` DESC, '
+        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
+        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END DESC LIMIT %s OFFSET %s;'
+    )
+    assert parameters == [
+        path,
+        path,
+        'openai',
+        path,
+        path,
+        '$."browser"',
+        '$."browser"',
+        10,
+        10,
+    ]
+
+
+@mark.unit_testing
+def test_mysql_json_sort_checks_backing_column_for_criteria_validation() -> None:
+    """
+    Check the backing JSON column when validating order fields.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<metadata>>>\. Valid columns are <<<provider>>>\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['provider'],
+            valid_directions=[Direction.ASC],
+            check_column_injection=False,
+        )
+
+
+@mark.unit_testing
+def test_mysql_json_sort_checks_direction_allowlist() -> None:
+    """
+    Reject an order direction that is not allowlisted.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=InvalidDirectionError,
+        match=r'^Invalid direction specified <<<ASC>>>\. Valid directions are <<<DESC>>>\.$',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_directions=[Direction.DESC],
+        )
+
+
+@mark.unit_testing
+def test_mysql_json_sort_without_criteria_validation() -> None:
+    """
+    Render a mapped JSON order when criteria validation is disabled.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_directions=[Direction.ASC],
+        check_criteria_injection=False,
+    )
+
+    assert query == (
+        'SELECT * FROM `events` ORDER BY '
+        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
+        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END ASC;'
+    )
+    assert parameters == ['$."provider"', '$."provider"']
+
+
+@mark.unit_testing
 def test_mysql_json_text_filters_in_composed_criteria() -> None:
     """
     Render a mapped JSON filter with ordinary filters, ordering, and pagination.
@@ -3138,45 +3256,6 @@ def test_mysql_json_filter_requires_backing_column_for_criteria_validation() -> 
             valid_columns=['provider'],
             valid_operators=[Operator.EQUAL],
             check_column_injection=False,
-        )
-
-
-@mark.unit_testing
-def test_mysql_rejects_json_sort_order() -> None:
-    """
-    Reject a sort order on a mapped JSON field.
-    """
-    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
-
-    with assert_raises(
-        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
-    ):
-        CriteriaToMysqlConverter.convert(
-            criteria=criteria,
-            table='events',
-            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
-            valid_columns=['metadata'],
-            valid_directions=[Direction.ASC],
-        )
-
-
-@mark.unit_testing
-def test_mysql_rejects_json_sort_order_without_criteria_validation() -> None:
-    """
-    Reject a JSON sort order during rendering when criteria validation is disabled.
-    """
-    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
-
-    with assert_raises(
-        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
-    ):
-        CriteriaToMysqlConverter.convert(
-            criteria=criteria,
-            table='events',
-            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
-            valid_columns=['metadata'],
-            valid_directions=[Direction.ASC],
-            check_criteria_injection=False,
         )
 
 

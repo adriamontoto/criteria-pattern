@@ -3093,6 +3093,121 @@ def test_criteria_to_sqlite_converter_with_non_string_like_value() -> None:
 
 
 @mark.unit_testing
+def test_sqlite_json_sort_with_filters_and_pagination() -> None:
+    """
+    Render JSON and ordinary sort fields with filters and pagination.
+    """
+    key = "provider.name's"
+    path = '$."provider.name\'s"'
+    criteria = Criteria(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')],
+        orders=[
+            Order(field='provider', direction=Direction.ASC),
+            Order(field='source', direction=Direction.DESC),
+            Order(field='browser', direction=Direction.DESC),
+        ],
+        page_size=10,
+        page_number=2,
+    )
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={
+            'provider': JsonField(column='metadata', key=key),
+            'browser': JsonField(column='metadata', key='browser'),
+            'source': 'channel',
+        },
+        valid_columns=['metadata', 'channel'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC, Direction.DESC],
+    )
+
+    assert query == (
+        'SELECT * FROM "events" WHERE '
+        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
+        'THEN json_extract("metadata", :json_path_0) END = :parameter_1 ORDER BY '
+        """CASE WHEN json_type("metadata", :json_path_2) = 'text' """
+        'THEN json_extract("metadata", :json_path_2) END ASC, "channel" DESC, '
+        """CASE WHEN json_type("metadata", :json_path_3) = 'text' """
+        'THEN json_extract("metadata", :json_path_3) END DESC LIMIT :limit_4 OFFSET :offset_5;'
+    )
+    assert parameters == {
+        'json_path_0': path,
+        'parameter_1': 'openai',
+        'json_path_2': path,
+        'json_path_3': '$."browser"',
+        'limit_4': 10,
+        'offset_5': 10,
+    }
+
+
+@mark.unit_testing
+def test_sqlite_json_sort_checks_backing_column_for_criteria_validation() -> None:
+    """
+    Check the backing JSON column when validating order fields.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<metadata>>>\. Valid columns are <<<provider>>>\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['provider'],
+            valid_directions=[Direction.ASC],
+            check_column_injection=False,
+        )
+
+
+@mark.unit_testing
+def test_sqlite_json_sort_checks_direction_allowlist() -> None:
+    """
+    Reject an order direction that is not allowlisted.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    with assert_raises(
+        expected_exception=InvalidDirectionError,
+        match=r'^Invalid direction specified <<<ASC>>>\. Valid directions are <<<DESC>>>\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_directions=[Direction.DESC],
+        )
+
+
+@mark.unit_testing
+def test_sqlite_json_sort_without_criteria_validation() -> None:
+    """
+    Render a mapped JSON order when criteria validation is disabled.
+    """
+    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_directions=[Direction.ASC],
+        check_criteria_injection=False,
+    )
+
+    assert query == (
+        'SELECT * FROM "events" ORDER BY '
+        'CASE WHEN json_type("metadata", :json_path_0) = \'text\' '
+        'THEN json_extract("metadata", :json_path_0) END ASC;'
+    )
+    assert parameters == {'json_path_0': '$."provider"'}
+
+
+@mark.unit_testing
 def test_sqlite_json_text_filters_in_composed_criteria() -> None:
     """
     Render a mapped JSON filter with ordinary filters, ordering, and pagination.
@@ -3176,45 +3291,6 @@ def test_sqlite_json_filter_requires_backing_column_for_criteria_validation() ->
             valid_columns=['provider'],
             valid_operators=[Operator.EQUAL],
             check_column_injection=False,
-        )
-
-
-@mark.unit_testing
-def test_sqlite_rejects_json_sort_order() -> None:
-    """
-    Reject a sort order on a mapped JSON field.
-    """
-    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
-
-    with assert_raises(
-        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
-    ):
-        CriteriaToSqliteConverter.convert(
-            criteria=criteria,
-            table='events',
-            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
-            valid_columns=['metadata'],
-            valid_directions=[Direction.ASC],
-        )
-
-
-@mark.unit_testing
-def test_sqlite_rejects_json_sort_order_without_criteria_validation() -> None:
-    """
-    Reject a JSON sort order during rendering when criteria validation is disabled.
-    """
-    criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
-
-    with assert_raises(
-        expected_exception=IntegrityError, match=r'^JSON field <<<provider>>> is only supported in filters\.$'
-    ):
-        CriteriaToSqliteConverter.convert(
-            criteria=criteria,
-            table='events',
-            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
-            valid_columns=['metadata'],
-            valid_directions=[Direction.ASC],
-            check_criteria_injection=False,
         )
 
 

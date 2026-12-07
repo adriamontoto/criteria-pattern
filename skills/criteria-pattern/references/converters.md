@@ -112,24 +112,28 @@ An invalid reference name raises `IntegrityError` with the request path and fiel
 
 Set `ignore_case=True` on the Python filter. For JSON leaves, enable `allow_ignore_case=True` on the body converter and send `"ignore_case": true` in a `filters` entry or `where` leaf. Continue allowlisting the field and the operator. Use regular text columns or `JsonField` mappings to JSON strings for scalar comparisons, and ordinary array columns for overlap. ASCII case matching is portable. PostgreSQL uses the `C` collation, SQLite uses its built-in lowercase function, and MySQL and MariaDB lowercase with `utf8mb4_bin` before binary comparison.
 
-### Filtering JSON text
+### Filtering and sorting JSON text
 
 Use the same filter and repository-owned mapping with PostgreSQL, SQLite, MySQL, and MariaDB.
 
 ```python
-from criteria_pattern import Criteria, Filter, JsonField, Operator
+from criteria_pattern import Criteria, Direction, Filter, JsonField, Operator, Order
 from criteria_pattern.converters import CriteriaToPostgresqlConverter
 
 query, parameters = CriteriaToPostgresqlConverter.convert(
-    criteria=Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')]),
+    criteria=Criteria(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')],
+        orders=[Order(field='provider', direction=Direction.ASC)],
+    ),
     table='events',
     columns_mapping={'provider': JsonField(column='metadata', key='provider')},
     valid_columns=['metadata'],
     valid_operators=[Operator.EQUAL],
+    valid_directions=[Direction.ASC],
 )
 ```
 
-Allowlist the backing SQL column. The request converter's field allowlist uses the exposed filter name. `JsonField` entries are for filters. Ordering by a JSON entry raises `IntegrityError`. Each key names a top-level member, so `provider.name` refers to the literal key containing a dot. Use strings with `EQUAL` and `NOT_EQUAL`, or non-empty lists or tuples of strings with `IN` and `NOT_IN`. A missing key, JSON null, or non-string JSON value yields SQL `NULL` in the comparison. The key or its encoded path and all comparison values stay in driver parameters.
+Allowlist the backing SQL column. The request converter's field allowlist uses the exposed field name. All four SQL converters support ordering by `JsonField` entries. Each key names a top-level member, so `provider.name` refers to the literal key containing a dot. Use strings with `EQUAL` and `NOT_EQUAL`, or non-empty lists or tuples of strings with `IN` and `NOT_IN`. A missing key, JSON null, or non-string JSON value yields SQL `NULL` in comparisons and sort expressions. Each database uses its usual collation and null ordering. The key or its encoded path and all comparison values stay in driver parameters.
 
 ## BodyToCriteriaConverter
 
