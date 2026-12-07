@@ -233,6 +233,8 @@ Signature shape is like the body converter except there is no `operator_mapping`
 criteria = UrlToCriteriaConverter.convert(
     url=url,
     fields_mapping=None,
+    allow_ignore_case=False,
+    ignore_case_fields=None,
     check_field_injection=True,
     check_operator_injection=True,
     check_direction_injection=True,
@@ -248,6 +250,8 @@ criteria = UrlToCriteriaConverter.convert(
     max_operator_allowlist=len(Operator),
 )
 ```
+
+Set `allow_ignore_case=True` to accept `filters[0][ignore_case]=true`; use `ignore_case_fields` to restrict the flag to mapped text fields. Case-insensitive operands remain strings.
 
 Values are parsed into Python primitives where possible: booleans, `null`/`none`, integers, and floats. `BETWEEN` and `NOT_BETWEEN` expect exactly two comma-separated values. `IN`, `NOT_IN`, `OVERLAPS` and `NOT_OVERLAPS` expect at least one value.
 

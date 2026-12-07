@@ -8,7 +8,7 @@ from object_mother_pattern.mothers import IntegerMother, StringMother
 from pytest import mark, raises as assert_raises
 
 from criteria_pattern import Criteria, Direction, Filter, Operator, Order
-from criteria_pattern.converters import UrlToCriteriaConverter
+from criteria_pattern.converters import CriteriaToPostgresqlConverter, UrlToCriteriaConverter
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -2457,3 +2457,186 @@ def test_url_overlap_rejects_non_finite_values() -> None:
 
     assert isinstance(exception.value.__cause__, IntegrityError)
     assert str(exception.value.__cause__) == 'OVERLAPS and NOT_OVERLAPS require finite numeric values.'
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_with_case_insensitive_filter_generates_parameterized_sql() -> None:
+    """
+    Test that case-insensitive URL filters produce parameterized SQL alongside case-sensitive filters.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url=(
+            '?filters[1][field]=name&filters[1][operator]=CONTAINS&filters[1][value]=AbC%25'
+            '&filters[1][ignore_case]=true&filters[3][field]=status&filters[3][operator]=EQUAL'
+            '&filters[3][value]=enabled'
+        ),
+        allow_ignore_case=True,
+        ignore_case_fields=['name'],
+        valid_fields=['name', 'status'],
+        valid_operators=[Operator.CONTAINS, Operator.EQUAL],
+    )
+    expected = Criteria(
+        filters=[
+            Filter(field='name', operator=Operator.CONTAINS, value='AbC%', ignore_case=True),
+            Filter(field='status', operator=Operator.EQUAL, value='enabled'),
+        ],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='example',
+        valid_columns=['name', 'status'],
+        valid_operators=[Operator.CONTAINS, Operator.EQUAL],
+    )
+
+    assert criteria == expected
+    assert query == (
+        'SELECT * FROM "example" WHERE LOWER(CAST("name" AS text) COLLATE "C") '
+        "LIKE '%%' || LOWER(CAST(%(parameter_0)s AS text) COLLATE \"C\") || '%%' ESCAPE '!' "
+        'AND "status" = %(parameter_1)s;'
+    )
+    assert parameters == {'parameter_0': 'AbC!%', 'parameter_1': 'enabled'}
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_ignore_case_without_opt_in() -> None:
+    """
+    Test that an endpoint must explicitly enable the ignore_case flag.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=(
+            r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify ignore_case '
+            r'unless allow_ignore_case is enabled\.$'
+        ),
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=a&filters[0][ignore_case]=true',
+            valid_fields=['name'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_preserves_numeric_text_with_ignore_case() -> None:
+    """
+    Test that case-insensitive comparison retains numeric-looking values as literal strings.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=00123&filters[0][ignore_case]=true',
+        allow_ignore_case=True,
+        valid_fields=['name'],
+        valid_operators=[Operator.EQUAL],
+    )
+    expected = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='00123', ignore_case=True)])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_preserves_membership_text_with_ignore_case() -> None:
+    """
+    Test that case-insensitive membership retains numeric-looking values as literal strings.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=IN&filters[0][value]=00123,Abc&filters[0][ignore_case]=true',
+        allow_ignore_case=True,
+        valid_fields=['name'],
+        valid_operators=[Operator.IN],
+    )
+    expected = Criteria(filters=[Filter(field='name', operator=Operator.IN, value=['00123', 'Abc'], ignore_case=True)])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field() -> None:
+    """
+    Test that case-insensitive comparison is limited to the configured fields.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> field <<<status>>> does not allow ignore_case\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url=(
+                '?filters[0][field]=status&filters[0][operator]=EQUAL&filters[0][value]=enabled'
+                '&filters[0][ignore_case]=true'
+            ),
+            allow_ignore_case=True,
+            ignore_case_fields=['name'],
+            valid_fields=['status'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_invalid_ignore_case_flag() -> None:
+    """
+    Test that the ignore_case URL flag accepts only true or false.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=(
+            r'^UrlToCriteriaConverter filter <<<filters\[3\]>>> has invalid ignore_case value <<<yes>>>; '
+            r'expected <<<true>>> or <<<false>>>\.$'
+        ),
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[3][field]=name&filters[3][operator]=EQUAL&filters[3][value]=a&filters[3][ignore_case]=yes',
+            allow_ignore_case=True,
+            valid_fields=['name'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_unsupported_operator_with_ignore_case() -> None:
+    """
+    Test that operators without case-insensitive support are rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=(
+            r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: '
+            r'Operator <<<GREATER>>> does not support ignore_case\.$'
+        ),
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=name&filters[0][operator]=GREATER&filters[0][value]=a&filters[0][ignore_case]=true',
+            allow_ignore_case=True,
+            valid_fields=['name'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_enforces_membership_limit_with_ignore_case() -> None:
+    """
+    Test that case-insensitive membership filters respect the configured value limit.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter IN values for filter <<<a,b>>> exceeds maximum limit of <<<1>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=name&filters[0][operator]=IN&filters[0][value]=a,b&filters[0][ignore_case]=true',
+            allow_ignore_case=True,
+            valid_fields=['name'],
+            valid_operators=[Operator.IN],
+            max_in_values=1,
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_without_ignore_case_is_case_sensitive() -> None:
+    """
+    Test that URL filters remain case-sensitive when the ignore_case flag is absent.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=Example',
+        valid_fields=['name'],
+        valid_operators=[Operator.EQUAL],
+    )
+    expected = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Example')])
+
+    assert criteria == expected

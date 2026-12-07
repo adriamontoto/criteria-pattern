@@ -89,6 +89,8 @@ class UrlToCriteriaConverter:
         *,
         url: str,
         fields_mapping: Mapping[str, str] | None = None,
+        allow_ignore_case: bool = False,
+        ignore_case_fields: Sequence[str] | None = None,
         check_field_injection: bool = True,
         check_operator_injection: bool = True,
         check_direction_injection: bool = True,
@@ -112,6 +114,8 @@ class UrlToCriteriaConverter:
         Args:
             url (str): URL with bracketed parameters (`filters[n][field]`, `orders[n][direction]`, etc.).
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
+            allow_ignore_case (bool): Accept the ignore_case flag. Default False.
+            ignore_case_fields (Sequence[str], optional): Allowed mapped fields for case-insensitive filters.
             check_field_injection (bool, optional): Validate fields against `valid_fields`. Default `True`.
             check_operator_injection (bool, optional): Validate operators against `valid_operators`. Default `True`.
             check_direction_injection (bool, optional): Validate directions against `valid_directions`. Default `True`.
@@ -160,6 +164,8 @@ class UrlToCriteriaConverter:
         filters = cls._parse_filters(
             query_parameters=query_params,
             fields_mapping=fields_mapping,
+            allow_ignore_case=allow_ignore_case,
+            ignore_case_fields=ignore_case_fields,
             max_filters=max_filters,
             max_in_values=max_in_values,
         )
@@ -317,6 +323,8 @@ class UrlToCriteriaConverter:
         *,
         query_parameters: Mapping[str, Sequence[str]],
         fields_mapping: Mapping[str, str],
+        allow_ignore_case: bool,
+        ignore_case_fields: Sequence[str] | None,
         max_filters: int,
         max_in_values: int,
     ) -> list[Filter[Any]]:
@@ -326,6 +334,8 @@ class UrlToCriteriaConverter:
         Args:
             query_parameters (Mapping[str, Sequence[str]]): The query parameters from the URL.
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
+            allow_ignore_case (bool): Whether URL filters may specify ignore_case.
+            ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
 
         Raises:
             IntegrityError: If the filter index is not an integer.
@@ -334,6 +344,7 @@ class UrlToCriteriaConverter:
             IntegrityError: If the filter has a missing operator.
             IntegrityError: If the filter has an unsupported operator.
             IntegrityError: If the filter has a missing value.
+            IntegrityError: If ignore_case is disabled, invalid, or unsupported for the field or operator.
             IntegrityError: If the filter value is invalid.
             IntegrityError: If a list value exceeds its size limit.
 
@@ -381,6 +392,18 @@ class UrlToCriteriaConverter:
             if not operator:
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has unsupported operator <<<{operator_raw}>>>.')  # noqa: E501  # fmt: skip
 
+            flag = bucket[idx].get('ignore_case')
+            if flag is not None and not allow_ignore_case:
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> cannot specify ignore_case unless allow_ignore_case is enabled.')  # noqa: E501  # fmt: skip
+
+            if flag is not None and flag not in ('true', 'false'):
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has invalid ignore_case value <<<{flag}>>>; expected <<<true>>> or <<<false>>>.')  # noqa: E501  # fmt: skip
+
+            ignore_case = flag == 'true'
+            actual_field = fields_mapping.get(field_name, field_name)
+            if ignore_case and ignore_case_fields is not None and actual_field not in ignore_case_fields:
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> field <<<{actual_field}>>> does not allow ignore_case.')  # noqa: E501  # fmt: skip
+
             try:
                 parsed_value = cls._parse_filter_value(
                     raw_value=value_raw,
@@ -394,8 +417,19 @@ class UrlToCriteriaConverter:
 
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has invalid value <<<{value_raw}>>> for operator <<<{operator.value}>>>.') from error  # noqa: E501  # fmt: skip
 
-            actual_field = fields_mapping.get(field_name, field_name)
-            filters.append(Filter(field=actual_field, operator=operator, value=parsed_value))
+            if ignore_case:
+                if operator.is_membership() or operator.is_overlap():
+                    parsed_value = [part.strip() for part in value_raw.split(',') if part.strip()]
+                else:
+                    parsed_value = value_raw
+            try:
+                filters.append(
+                    Filter(field=actual_field, operator=operator, value=parsed_value, ignore_case=ignore_case)
+                )
+            except IntegrityError as error:
+                if not ignore_case:
+                    raise
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>>: {error}') from error
 
         return filters
 

@@ -204,6 +204,8 @@ Supported parameter groups:
 
 Values are converted to Python primitives where possible: booleans, `null` / `none`, integers and floats.
 
+For bracketed URL filters, set `allow_ignore_case=True` and send `filters[0][ignore_case]=true`. Use `ignore_case_fields` to limit the flag to mapped text fields. Values remain literal text when the flag is true, including numeric-looking strings.
+
 ## SimpleUrlToCriteriaConverter
 
 Use `SimpleUrlToCriteriaConverter` for compact public query formats where each non-pagination parameter becomes one filter. It accepts a full URL or a bare query string.
