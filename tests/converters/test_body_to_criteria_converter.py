@@ -1252,11 +1252,7 @@ def test_nested_where_filters_and_pagination_in_sqlite() -> None:
         valid_directions=[Direction.DESC],
     )
 
-    assert query == (
-        'SELECT * FROM "devices" WHERE ("status" = :parameter_0 '
-        'AND ("role" = :parameter_1 OR NOT ("role" = :parameter_2))) '
-        'ORDER BY "identifier" DESC LIMIT :limit_3 OFFSET :offset_4;'
-    )
+    assert query == 'SELECT * FROM "devices" WHERE ("status" = :parameter_0 AND ("role" = :parameter_1 OR NOT ("role" = :parameter_2))) ORDER BY "identifier" DESC LIMIT :limit_3 OFFSET :offset_4;'  # noqa: E501  # fmt: skip
     assert parameters == {
         'parameter_0': 'ACTIVE',
         'parameter_1': 'ADMIN',

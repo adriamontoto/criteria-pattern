@@ -111,6 +111,6 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 - Omitted or empty `valid_fields`, `valid_columns`, `valid_operators`, and `valid_directions` deny everything for that dimension when the corresponding check is enabled.
 - SQL `valid_tables` defaults to `[table]` when omitted.
 - Request converters default to maximum 100 filters, 100 orders, 100 `IN` values, page size 1000, and page number 10000.
-- The body converter accepts nested `where` expressions as an alternative to `filters`; it defaults to depth 32.
+- The body and bracketed URL converters accept nested `where` expressions as an alternative to `filters`; they default to depth 32.
 - SQL converters default to boolean composition depth 32, 100 `IN` values, page size 1000, page number 10000, and operator allowlist size `len(Operator)`.
 - Literal searches keep percent signs, underscores, and backslashes literal. See the security reference for details.

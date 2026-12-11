@@ -11,7 +11,12 @@ from value_object_pattern import process, validation
 from value_object_pattern.usables import StringValueObject
 
 from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
-from criteria_pattern.converters import CriteriaToPostgresqlConverter, FilterFieldRule, UrlToCriteriaConverter
+from criteria_pattern.converters import (
+    BodyToCriteriaConverter,
+    CriteriaToPostgresqlConverter,
+    FilterFieldRule,
+    UrlToCriteriaConverter,
+)
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -2492,11 +2497,7 @@ def test_url_to_criteria_converter_with_case_insensitive_filter_generates_parame
     )
 
     assert criteria == expected
-    assert query == (
-        'SELECT * FROM "example" WHERE LOWER(CAST("name" AS text) COLLATE "C") '
-        "LIKE '%%' || LOWER(CAST(%(parameter_0)s AS text) COLLATE \"C\") || '%%' ESCAPE '!' "
-        'AND "status" = %(parameter_1)s;'
-    )
+    assert query == 'SELECT * FROM "example" WHERE LOWER(CAST("name" AS text) COLLATE "C") LIKE \'%%\' || LOWER(CAST(%(parameter_0)s AS text) COLLATE "C") || \'%%\' ESCAPE \'!\' AND "status" = %(parameter_1)s;'  # noqa: E501  # fmt: skip
     assert parameters == {'parameter_0': 'AbC!%', 'parameter_1': 'enabled'}
 
 
@@ -3362,5 +3363,527 @@ def test_url_to_criteria_converter_rejects_value_field_with_ignore_case() -> Non
             allow_field_references=True,
             allow_ignore_case=True,
             valid_fields=['name', 'nickname'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_parses_where_or_with_not() -> None:
+    """
+    Test that a bracketed where expression builds an OR whose second child is negated.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][1][not][field]=status&where[or][1][not][operator]=EQUAL&where[or][1][not][value]=disabled',  # noqa: E501
+        valid_fields=['role', 'status'],
+        valid_operators=[Operator.EQUAL],
+    )
+    expected = Criteria(filters=[Filter(field='role', operator=Operator.EQUAL, value='ADMIN')]) | ~Criteria(
+        filters=[Filter(field='status', operator=Operator.EQUAL, value='disabled')]
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_and_containing_or_generates_parenthesized_sql() -> None:
+    """
+    Test that an OR nested inside an AND renders as (a OR b) AND c.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[and][0][or][0][field]=role&where[and][0][or][0][operator]=EQUAL&where[and][0][or][0][value]=ADMIN&where[and][0][or][1][field]=role&where[and][0][or][1][operator]=EQUAL&where[and][0][or][1][value]=OWNER&where[and][1][field]=status&where[and][1][operator]=EQUAL&where[and][1][value]=active',  # noqa: E501
+        valid_fields=['role', 'status'],
+        valid_operators=[Operator.EQUAL],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='user',
+        valid_columns=['role', 'status'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "user" WHERE (("role" = %(parameter_0)s OR "role" = %(parameter_1)s) AND "status" = %(parameter_2)s);'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'ADMIN', 'parameter_1': 'OWNER', 'parameter_2': 'active'}
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_or_containing_and_generates_parenthesized_sql() -> None:
+    """
+    Test that an AND nested inside an OR renders as a OR (b AND c).
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][1][and][0][field]=role&where[or][1][and][0][operator]=EQUAL&where[or][1][and][0][value]=OWNER&where[or][1][and][1][field]=status&where[or][1][and][1][operator]=EQUAL&where[or][1][and][1][value]=active',  # noqa: E501
+        valid_fields=['role', 'status'],
+        valid_operators=[Operator.EQUAL],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='user',
+        valid_columns=['role', 'status'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "user" WHERE ("role" = %(parameter_0)s OR ("role" = %(parameter_1)s AND "status" = %(parameter_2)s));'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'ADMIN', 'parameter_1': 'OWNER', 'parameter_2': 'active'}
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_matches_body_where_with_orders_and_pagination() -> None:
+    """
+    Test that the same expression through the URL and body converters produces equal criteria.
+    """
+    url_criteria = UrlToCriteriaConverter.convert(
+        url='?where[and][0][field]=role&where[and][0][operator]=EQUAL&where[and][0][value]=ADMIN&where[and][1][field]=status&where[and][1][operator]=EQUAL&where[and][1][value]=active&where[and][2][not][field]=status&where[and][2][not][operator]=EQUAL&where[and][2][not][value]=deleted&orders[0][field]=role&orders[0][direction]=ASC&page_size=10&page_number=2',  # noqa: E501
+        valid_fields=['role', 'status'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC],
+    )
+    body_criteria = BodyToCriteriaConverter.convert(
+        body={
+            'where': {
+                'and': [
+                    {'field': 'role', 'operator': 'EQUAL', 'value': 'ADMIN'},
+                    {'field': 'status', 'operator': 'EQUAL', 'value': 'active'},
+                    {'not': {'field': 'status', 'operator': 'EQUAL', 'value': 'deleted'}},
+                ],
+            },
+            'orders': [{'field': 'role', 'direction': 'ASC'}],
+            'page_size': 10,
+            'page_number': 2,
+        },
+        valid_fields=['role', 'status'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC],
+    )
+
+    assert url_criteria == body_criteria
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_sorts_children_with_gaps_in_numbering() -> None:
+    """
+    Test that where group children are ordered by index and gaps are allowed.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[or][5][field]=role&where[or][5][operator]=EQUAL&where[or][5][value]=OWNER&where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN',  # noqa: E501
+        valid_fields=['role'],
+        valid_operators=[Operator.EQUAL],
+    )
+    expected = Criteria(filters=[Filter(field='role', operator=Operator.EQUAL, value='ADMIN')]) | Criteria(
+        filters=[Filter(field='role', operator=Operator.EQUAL, value='OWNER')]
+    )
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_leaf_accepts_operator_alias() -> None:
+    """
+    Test that where leaves resolve built-in operator aliases like flat filters.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[not][field]=age&where[not][operator]=GTE&where[not][value]=18',
+        valid_fields=['age'],
+        valid_operators=[Operator.GREATER_OR_EQUAL],
+    )
+
+    assert criteria == ~Criteria(filters=[Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_leaf_accepts_value_field() -> None:
+    """
+    Test that where leaves accept field references when the endpoint opts in.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[not][field]=updated_at&where[not][operator]=GREATER&where[not][value_field]=created_at',
+        allow_field_references=True,
+        valid_fields=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+    )
+    expected = Criteria(
+        filters=[Filter(field='updated_at', operator=Operator.GREATER, value=FieldReference(field='created_at'))],
+    )
+
+    assert criteria == ~expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_leaf_accepts_ignore_case_for_allowlisted_field() -> None:
+    """
+    Test that where leaves accept ignore_case for a field listed in ignore_case_fields.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[not][field]=name&where[not][operator]=CONTAINS&where[not][value]=AbC&where[not][ignore_case]=true',
+        allow_ignore_case=True,
+        ignore_case_fields=['name'],
+        valid_fields=['name'],
+        valid_operators=[Operator.CONTAINS],
+    )
+    expected = Criteria(filters=[Filter(field='name', operator=Operator.CONTAINS, value='AbC', ignore_case=True)])
+
+    assert criteria == ~expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_leaf_rejects_ignore_case_for_unallowlisted_field() -> None:
+    """
+    Test that the ignore_case field restriction reports the where leaf path.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<where\[or\]\[1\]\[not\]>>> field <<<status>>> does not allow ignore_case\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=name&where[or][0][operator]=EQUAL&where[or][0][value]=a&where[or][1][not][field]=status&where[or][1][not][operator]=EQUAL&where[or][1][not][value]=b&where[or][1][not][ignore_case]=true',  # noqa: E501
+            allow_ignore_case=True,
+            ignore_case_fields=['name'],
+            valid_fields=['name', 'status'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_leaf_applies_field_rules() -> None:
+    """
+    Test that field rules parse where leaf values from the raw query string.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[not][field]=postal_code&where[not][operator]=EQUAL&where[not][value]=00123',
+        valid_fields=['postal_code'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'postal_code': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str)},
+    )
+
+    assert criteria == ~Criteria(filters=[Filter(field='postal_code', operator=Operator.EQUAL, value='00123')])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_validates_leaf_fields() -> None:
+    """
+    Test that every where leaf field is validated against valid_fields.
+    """
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<password_hash>>>\. Valid columns are <<<role>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][1][field]=password_hash&where[or][1][operator]=EQUAL&where[or][1][value]=x',  # noqa: E501
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_bare_where_parameter() -> None:
+    """
+    Test that a where parameter without brackets is rejected instead of ignored.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where parameter <<<where>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(url='?where=role', valid_fields=['role'], valid_operators=[Operator.EQUAL])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_parameter_with_empty_brackets() -> None:
+    """
+    Test that an empty bracket segment in a where parameter is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where parameter <<<where\[\]>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(url='?where[]=role', valid_fields=['role'], valid_operators=[Operator.EQUAL])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_filters_and_where_together() -> None:
+    """
+    Test that a URL cannot combine flat filters with a where expression.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter URL cannot contain both filters and where\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=role&filters[0][operator]=EQUAL&filters[0][value]=ADMIN&where[not][field]=role&where[not][operator]=EQUAL&where[not][value]=OWNER',  # noqa: E501
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_group_with_one_child() -> None:
+    """
+    Test that an or group needs at least two numbered expressions.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where\[or\] must contain at least two numbered expressions\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_group_with_named_children() -> None:
+    """
+    Test that an or group must number its expressions.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where\[or\] must contain at least two numbered expressions\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][field]=role&where[or][operator]=EQUAL&where[or][value]=ADMIN',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_numbered_child_under_not() -> None:
+    """
+    Test that a not group holds one named expression rather than numbered ones.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where\[not\] cannot contain numbered keys <<<0>>>; only and and or groups are numbered\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[not][0][field]=role&where[not][0][operator]=EQUAL&where[not][0][value]=ADMIN',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_level_mixing_numbered_and_named_keys() -> None:
+    """
+    Test that one where level cannot mix numbered and named keys.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where parameter <<<where\[or\]\[field\]>>> mixes numbered and named keys at the same level\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or][field]=status',
+            valid_fields=['role', 'status'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_value_followed_by_nested_parameter() -> None:
+    """
+    Test that a where key cannot be a value and then a nested expression.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where parameter <<<where\[or\]\[0\]\[field\]>>> conflicts with a nested where parameter\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or]=role&where[or][0][field]=role',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_nested_parameter_followed_by_value() -> None:
+    """
+    Test that a where key cannot be a nested expression and then a value.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where parameter <<<where\[or\]>>> conflicts with a nested where parameter\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or]=role',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_unsupported_where_leaf_key() -> None:
+    """
+    Test that a misspelled where leaf key is rejected with the original child index.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<where\[or\]\[3\]>>> has unsupported keys <<<fieldd>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][3][fieldd]=role&where[or][3][operator]=EQUAL&where[or][3][value]=OWNER',  # noqa: E501
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_nested_value_in_where_leaf_key() -> None:
+    """
+    Test that a where leaf key must hold a single value rather than a nested parameter.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<where>>> key <<<field>>> must be a single value\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[field][name]=role&where[operator]=EQUAL&where[value]=ADMIN',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_where_error_keeps_original_child_index() -> None:
+    """
+    Test that where leaf errors report the index written in the URL, not the sorted position.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<where\[or\]\[5\]>>> has unsupported operator <<<BAD>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][5][field]=role&where[or][5][operator]=BAD&where[or][5][value]=OWNER',  # noqa: E501
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_index_above_max_filters() -> None:
+    """
+    Test that a where index is limited by max_filters.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where index <<<where\[or\]\[2\]\[field\]>>> exceeds maximum limit of <<<2>>>\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or][2][field]=role',
+            max_filters=2,
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_leaves_above_max_filters() -> None:
+    """
+    Test that max_filters counts every where leaf across the expression.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filters exceeds maximum limit of <<<2>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][1][and][0][field]=role&where[or][1][and][0][operator]=EQUAL&where[or][1][and][0][value]=OWNER&where[or][1][and][1][field]=role&where[or][1][and][1][operator]=EQUAL&where[or][1][and][1][value]=GUEST',  # noqa: E501
+            max_filters=2,
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_accepts_where_at_max_criteria_depth() -> None:
+    """
+    Test that a where expression exactly at max_criteria_depth is accepted.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[not][not][field]=role&where[not][not][operator]=EQUAL&where[not][not][value]=ADMIN',
+        max_criteria_depth=2,
+        valid_fields=['role'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert criteria == ~~Criteria(filters=[Filter(field='role', operator=Operator.EQUAL, value='ADMIN')])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_above_max_criteria_depth() -> None:
+    """
+    Test that a where expression deeper than max_criteria_depth is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where exceeds maximum criteria depth of <<<2>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[not][not][not][field]=role&where[not][not][not][operator]=EQUAL&where[not][not][not][value]=ADMIN',  # noqa: E501
+            max_criteria_depth=2,
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_with_too_many_segments_before_parsing() -> None:
+    """
+    Test that a where parameter with more segments than any allowed depth is rejected while decoding.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where exceeds maximum criteria depth of <<<1>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[not][not][not][not][field]=role',
+            max_criteria_depth=1,
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_at_max_depth_with_pagination() -> None:
+    """
+    Test that attaching pagination to a where expression counts toward max_criteria_depth.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where exceeds maximum criteria depth of <<<1>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[not][field]=role&where[not][operator]=EQUAL&where[not][value]=ADMIN&page_size=10',
+            max_criteria_depth=1,
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_group_mixed_with_leaf_keys() -> None:
+    """
+    Test that a where node cannot be a group and a filter at the same time.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where groups must contain exactly one group key\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[field]=role&where[not][field]=role&where[not][operator]=EQUAL&where[not][value]=ADMIN',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_child_without_keys() -> None:
+    """
+    Test that each numbered where child must be an expression rather than a single value.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter where\[or\]\[0\] must be a mapping\. Got <<<str>>> type\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[or][0]=role&where[or][1]=status',
+            valid_fields=['role'],
             valid_operators=[Operator.EQUAL],
         )

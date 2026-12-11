@@ -644,9 +644,7 @@ def test_criteria_to_postgresql_converter_with_not_in_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert (
-        query == 'SELECT "id", "name", "status" FROM "user" WHERE "status" NOT IN (%(parameter_0)s, %(parameter_1)s);'
-    )
+    assert query == 'SELECT "id", "name", "status" FROM "user" WHERE "status" NOT IN (%(parameter_0)s, %(parameter_1)s);'  # noqa: E501  # fmt: skip
     assert parameters == {'parameter_0': 'deleted', 'parameter_1': 'banned'}
     assert_valid_postgresql_syntax(query=query)
 
@@ -2510,9 +2508,7 @@ def test_criteria_to_postgresql_converter_quote_double_quoted_identifier_escapes
     """
     Test PostgreSQL converter escapes embedded double quotes in identifiers.
     """
-    assert (
-        CriteriaToPostgresqlConverter._quote_double_quoted_identifier(identifier='id" OR 1=1 --') == '"id"" OR 1=1 --"'
-    )
+    assert CriteriaToPostgresqlConverter._quote_double_quoted_identifier(identifier='id" OR 1=1 --') == '"id"" OR 1=1 --"'  # noqa: E501  # fmt: skip
 
 
 @mark.unit_testing
@@ -3061,14 +3057,7 @@ def test_postgresql_json_text_filters_in_composed_criteria() -> None:
         valid_directions=[Direction.ASC],
     )
 
-    assert query == (
-        'SELECT * FROM "events" WHERE '
-        """((CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = 'string' """
-        'THEN "metadata" ->> CAST(%(json_key_0)s AS text) END = %(parameter_1)s OR "channel" = %(parameter_2)s) '
-        """AND NOT (CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_3)s AS text) AS json)) = 'string' """
-        'THEN "metadata" ->> CAST(%(json_key_3)s AS text) END IN (%(parameter_4)s, %(parameter_5)s))) '
-        'ORDER BY "channel" ASC LIMIT %(limit_6)s OFFSET %(offset_7)s;'
-    )
+    assert query == 'SELECT * FROM "events" WHERE ((CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END = %(parameter_1)s OR "channel" = %(parameter_2)s) AND NOT (CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_3)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_3)s AS text) END IN (%(parameter_4)s, %(parameter_5)s))) ORDER BY "channel" ASC LIMIT %(limit_6)s OFFSET %(offset_7)s;'  # noqa: E501  # fmt: skip
     assert parameters == {
         'json_key_0': key,
         'parameter_1': "O'Reilly",
@@ -3153,15 +3142,7 @@ def test_postgresql_json_sort_orders_with_filters_and_pagination() -> None:
         valid_directions=[Direction.ASC, Direction.DESC],
     )
 
-    assert query == (
-        """SELECT * FROM "events" WHERE CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) """
-        """AS json)) = 'string' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END = %(parameter_1)s """
-        """ORDER BY CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_2)s AS text) AS json)) = 'string' """
-        """THEN "metadata" ->> CAST(%(json_key_2)s AS text) END ASC, "channel" DESC, """
-        """CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_3)s AS text) AS json)) = 'string' """
-        """THEN "metadata" ->> CAST(%(json_key_3)s AS text) END DESC """
-        'LIMIT %(limit_4)s OFFSET %(offset_5)s;'
-    )
+    assert query == 'SELECT * FROM "events" WHERE CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END = %(parameter_1)s ORDER BY CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_2)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_2)s AS text) END ASC, "channel" DESC, CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_3)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_3)s AS text) END DESC LIMIT %(limit_4)s OFFSET %(offset_5)s;'  # noqa: E501  # fmt: skip
     assert parameters == {
         'json_key_0': key,
         'parameter_1': 'openai',
@@ -3207,11 +3188,7 @@ def test_postgresql_json_sort_without_criteria_validation() -> None:
         check_criteria_injection=False,
     )
 
-    assert query == (
-        """SELECT * FROM "events" ORDER BY CASE WHEN json_typeof(CAST("metadata" -> """
-        """CAST(%(json_key_0)s AS text) AS json)) = 'string' THEN "metadata" ->> """
-        'CAST(%(json_key_0)s AS text) END DESC;'
-    )
+    assert query == 'SELECT * FROM "events" ORDER BY CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END DESC;'  # noqa: E501  # fmt: skip
     assert parameters == {'json_key_0': 'provider'}
 
 

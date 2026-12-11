@@ -201,29 +201,35 @@ class BodyToCriteriaConverter(BaseInputConverter):
         )
 
         if 'where' in body_mapping:
+
+            def parse_leaf(node: Mapping[str, Any], path: str) -> Filter[Any]:
+                return cls._parse_filter(
+                    value=node,
+                    path=path,
+                    fields_mapping=fields_mapping,
+                    operator_mapping=operator_mapping,
+                    allow_field_references=allow_field_references,
+                    allow_ignore_case=allow_ignore_case,
+                    ignore_case_fields=ignore_case_fields,
+                    field_rules=field_rules,
+                    max_in_values=max_in_values,
+                )
+
             where, where_depth = cls._parse_where(
                 value=body_mapping['where'],
-                fields_mapping=fields_mapping,
-                operator_mapping=operator_mapping,
-                allow_field_references=allow_field_references,
-                allow_ignore_case=allow_ignore_case,
-                ignore_case_fields=ignore_case_fields,
-                field_rules=field_rules,
+                parse_leaf=parse_leaf,
                 max_filters=max_filters,
-                max_in_values=max_in_values,
                 max_criteria_depth=max_criteria_depth,
                 depth=0,
                 filter_count=[0],
                 path='where',
             )
-            if criteria.has_orders() or criteria.has_page_size():
-                if where_depth + 1 > max_criteria_depth:
-                    raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
-
-                criteria = criteria & where
-
-            else:
-                criteria = where
+            criteria = cls._attach_where(
+                criteria=criteria,
+                where=where,
+                where_depth=where_depth,
+                max_criteria_depth=max_criteria_depth,
+            )
 
         if check_operator_injection and valid_operators is not None:
             cls._ensure_operator_allowlist_size(
@@ -482,164 +488,6 @@ class BodyToCriteriaConverter(BaseInputConverter):
 
         except IntegrityError as error:
             raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> reference field must be a string that is non-empty, trimmed, and printable.') from error  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _parse_where(
-        cls,
-        *,
-        value: object,
-        fields_mapping: Mapping[str, str],
-        operator_mapping: Mapping[str, Operator],
-        allow_field_references: bool,
-        allow_ignore_case: bool,
-        ignore_case_fields: Sequence[str] | None,
-        field_rules: Mapping[str, FilterFieldRule] | None,
-        max_filters: int,
-        max_in_values: int,
-        max_criteria_depth: int,
-        depth: int,
-        filter_count: list[int],
-        path: str,
-    ) -> tuple[Criteria, int]:
-        """
-        Parse a bounded boolean expression into a criteria tree.
-
-        Args:
-            value (object): The expression to parse.
-            fields_mapping (Mapping[str, str]): External field names mapped to internal names.
-            operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
-            allow_field_references (bool): Interpret reference-shaped values as field references.
-            allow_ignore_case (bool): Accept the ignore_case key on filter leaves.
-            ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
-            field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
-            max_filters (int): Maximum number of filter leaves across the expression.
-            max_in_values (int): Maximum number of values in a membership or overlap filter.
-            max_criteria_depth (int): Maximum request nesting and generated criteria depth.
-            depth (int): Current request nesting depth, with the root at zero.
-            filter_count (list[int]): Shared single-item counter for parsed filter leaves.
-            path (str): The expression location in the request body.
-
-        Raises:
-            IntegrityError: If the expression is malformed or exceeds a structural limit.
-
-        Returns:
-            tuple[Criteria, int]: The parsed criteria and its generated tree depth, with a leaf at zero.
-        """
-        if depth > max_criteria_depth:
-            raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
-
-        if not isinstance(value, Mapping):
-            raise IntegrityError(message=f'BodyToCriteriaConverter {path} must be a mapping. Got <<<{type(value).__name__}>>> type.')  # noqa: E501  # fmt: skip
-
-        node = cls._ensure_mapping(value=value, path=path)
-        group_keys = set(node) & {'and', 'or', 'not'}
-        if not group_keys:
-            cls._ensure_index_below_limit(index=filter_count[0], limit=max_filters, resource='filters')
-            filter = cls._parse_filter(
-                value=node,
-                path=path,
-                fields_mapping=fields_mapping,
-                operator_mapping=operator_mapping,
-                allow_field_references=allow_field_references,
-                allow_ignore_case=allow_ignore_case,
-                ignore_case_fields=ignore_case_fields,
-                field_rules=field_rules,
-                max_in_values=max_in_values,
-            )
-            filter_count[0] += 1
-
-            return Criteria(filters=[filter]), 0
-
-        if len(node) != 1:
-            raise IntegrityError(message=f'BodyToCriteriaConverter {path} groups must contain exactly one group key.')
-
-        group = next(iter(group_keys))
-        if group == 'not':
-            child, child_depth = cls._parse_where(
-                value=node[group],
-                fields_mapping=fields_mapping,
-                operator_mapping=operator_mapping,
-                allow_field_references=allow_field_references,
-                allow_ignore_case=allow_ignore_case,
-                ignore_case_fields=ignore_case_fields,
-                field_rules=field_rules,
-                max_filters=max_filters,
-                max_in_values=max_in_values,
-                max_criteria_depth=max_criteria_depth,
-                depth=depth + 1,
-                filter_count=filter_count,
-                path=f'{path}.not',
-            )
-            if child_depth + 1 > max_criteria_depth:
-                raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
-
-            return ~child, child_depth + 1
-
-        children = node[group]
-        if not isinstance(children, list) or len(children) < 2:
-            raise IntegrityError(message=f'BodyToCriteriaConverter {path}.{group} must contain a list of at least two expressions.')  # noqa: E501  # fmt: skip
-
-        parsed = [
-            cls._parse_where(
-                value=child,
-                fields_mapping=fields_mapping,
-                operator_mapping=operator_mapping,
-                allow_field_references=allow_field_references,
-                allow_ignore_case=allow_ignore_case,
-                ignore_case_fields=ignore_case_fields,
-                field_rules=field_rules,
-                max_filters=max_filters,
-                max_in_values=max_in_values,
-                max_criteria_depth=max_criteria_depth,
-                depth=depth + 1,
-                filter_count=filter_count,
-                path=f'{path}.{group}[{index}]',
-            )
-            for index, child in enumerate(children)
-        ]
-
-        return cls._combine_where_group(parsed=parsed, group=group, max_criteria_depth=max_criteria_depth)
-
-    @classmethod
-    def _combine_where_group(
-        cls,
-        *,
-        parsed: list[tuple[Criteria, int]],
-        group: str,
-        max_criteria_depth: int,
-    ) -> tuple[Criteria, int]:
-        """
-        Build a balanced binary criteria tree for an `and` or `or` group.
-
-        Args:
-            parsed (list[tuple[Criteria, int]]): Parsed children paired with their generated tree depths.
-            group (str): The boolean group, either `and` or `or`.
-            max_criteria_depth (int): Maximum depth of the generated criteria tree.
-
-        Raises:
-            IntegrityError: If the generated tree exceeds its depth limit.
-
-        Returns:
-            tuple[Criteria, int]: The combined criteria and its generated tree depth.
-        """
-        while len(parsed) > 1:
-            combined: list[tuple[Criteria, int]] = []
-            for index in range(0, len(parsed), 2):
-                if index + 1 == len(parsed):
-                    combined.append(parsed[index])
-                    continue
-
-                left, left_depth = parsed[index]
-                right, right_depth = parsed[index + 1]
-                combined_depth = max(left_depth, right_depth) + 1
-                if combined_depth > max_criteria_depth:
-                    raise IntegrityError(message=f'BodyToCriteriaConverter where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
-
-                combined.append((left & right if group == 'and' else left | right, combined_depth))
-
-            parsed = combined
-
-        return parsed[0]
 
     @classmethod
     def _validate_filter_body(cls, *, value: object, path: str, allow_ignore_case: bool) -> Mapping[str, Any]:
@@ -905,31 +753,6 @@ class BodyToCriteriaConverter(BaseInputConverter):
             raise IntegrityError(message=f'BodyToCriteriaConverter order <<<orders[{index}]>>> has unsupported direction <<<{value}>>>.')  # noqa: E501  # fmt: skip
 
         return direction
-
-    @classmethod
-    def _ensure_mapping(cls, *, value: object, path: str) -> Mapping[str, Any]:
-        """
-        Ensure a nested body value is a mapping.
-
-        Args:
-            value (object): The nested value.
-            path (str): The nested body path.
-
-        Raises:
-            IntegrityError: If the value is not a mapping.
-            IntegrityError: If the mapping has non-string keys.
-
-        Returns:
-            Mapping[str, Any]: The validated mapping.
-        """
-        if not isinstance(value, Mapping):
-            raise IntegrityError(message=f'BodyToCriteriaConverter {path} <<<{value}>>> must be a mapping. Got <<<{type(value).__name__}>>> type.')  # noqa: E501  # fmt: skip
-
-        invalid_keys = [key for key in value if not isinstance(key, str)]
-        if invalid_keys:
-            raise IntegrityError(message=f'BodyToCriteriaConverter {path} keys <<<{", ".join(str(key) for key in invalid_keys)}>>> must be strings.')  # noqa: E501  # fmt: skip
-
-        return cast(Mapping[str, Any], value)
 
     @staticmethod
     def _validate_keys(*, keys: set[str], allowed_keys: set[str], required_keys: set[str], path: str) -> None:

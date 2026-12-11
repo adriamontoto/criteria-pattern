@@ -3057,15 +3057,7 @@ def test_mariadb_json_sort_with_filters_and_pagination() -> None:
         valid_directions=[Direction.ASC, Direction.DESC],
     )
 
-    assert query == (
-        'SELECT * FROM `events` WHERE '
-        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
-        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END = %s ORDER BY '
-        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
-        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END ASC, `channel` DESC, '
-        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
-        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END DESC LIMIT %s OFFSET %s;'
-    )
+    assert query == "SELECT * FROM `events` WHERE CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END = %s ORDER BY CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END ASC, `channel` DESC, CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END DESC LIMIT %s OFFSET %s;"  # noqa: E501  # fmt: skip
     assert parameters == [
         path,
         path,
@@ -3136,11 +3128,7 @@ def test_mariadb_json_sort_without_criteria_validation() -> None:
         check_criteria_injection=False,
     )
 
-    assert query == (
-        'SELECT * FROM `events` ORDER BY '
-        "CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
-        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END ASC;'
-    )
+    assert query == "SELECT * FROM `events` ORDER BY CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END ASC;"  # noqa: E501  # fmt: skip
     assert parameters == ['$."provider"', '$."provider"']
 
 
@@ -3169,14 +3157,7 @@ def test_mariadb_json_text_filters_in_composed_criteria() -> None:
         valid_directions=[Direction.ASC],
     )
 
-    assert query == (
-        'SELECT * FROM `events` WHERE '
-        "((CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
-        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END = %s OR `channel` = %s) '
-        "AND NOT (CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' "
-        'THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END IN (%s, %s))) '
-        'ORDER BY `channel` ASC LIMIT %s OFFSET %s;'
-    )
+    assert query == "SELECT * FROM `events` WHERE ((CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END = %s OR `channel` = %s) AND NOT (CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END IN (%s, %s))) ORDER BY `channel` ASC LIMIT %s OFFSET %s;"  # noqa: E501  # fmt: skip
     assert parameters == [
         path,
         path,

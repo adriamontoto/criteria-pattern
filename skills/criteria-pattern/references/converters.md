@@ -230,7 +230,7 @@ page_size=20
 page_number=1
 ```
 
-Signature shape is like the body converter except there is no `max_criteria_depth`:
+Signature shape matches the body converter, with `url` in place of `body`:
 
 ```python
 criteria = UrlToCriteriaConverter.convert(
@@ -253,8 +253,11 @@ criteria = UrlToCriteriaConverter.convert(
     max_orders=100,
     max_in_values=100,
     max_operator_allowlist=len(Operator),
+    max_criteria_depth=32,
 )
 ```
+
+For nested expressions use bracketed `where` parameters instead of `filters`, with the same tree shape as the body `where`: `?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][1][not][field]=status&where[or][1][not][operator]=EQUAL&where[or][1][not][value]=disabled` means `role = ADMIN OR NOT (status = disabled)`. `and`/`or` hold at least two numbered children (gaps allowed, read in index order); `not` holds one named child. Groups act as parentheses, so there is no precedence. Leaves take the `filters[n]` keys; unknown leaf keys and malformed `where` parameters raise `IntegrityError`. `filters` and `where` cannot be combined. `max_filters` counts all leaves and `max_criteria_depth` bounds nesting. Prefer the body converter for large trees because of URL length limits.
 
 Set `allow_ignore_case=True` to accept `filters[0][ignore_case]=true`; use `ignore_case_fields` to restrict the flag to mapped text fields. Case-insensitive operands remain strings.
 

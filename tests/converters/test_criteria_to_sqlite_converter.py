@@ -3123,15 +3123,7 @@ def test_sqlite_json_sort_with_filters_and_pagination() -> None:
         valid_directions=[Direction.ASC, Direction.DESC],
     )
 
-    assert query == (
-        'SELECT * FROM "events" WHERE '
-        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
-        'THEN json_extract("metadata", :json_path_0) END = :parameter_1 ORDER BY '
-        """CASE WHEN json_type("metadata", :json_path_2) = 'text' """
-        'THEN json_extract("metadata", :json_path_2) END ASC, "channel" DESC, '
-        """CASE WHEN json_type("metadata", :json_path_3) = 'text' """
-        'THEN json_extract("metadata", :json_path_3) END DESC LIMIT :limit_4 OFFSET :offset_5;'
-    )
+    assert query == 'SELECT * FROM "events" WHERE CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END = :parameter_1 ORDER BY CASE WHEN json_type("metadata", :json_path_2) = \'text\' THEN json_extract("metadata", :json_path_2) END ASC, "channel" DESC, CASE WHEN json_type("metadata", :json_path_3) = \'text\' THEN json_extract("metadata", :json_path_3) END DESC LIMIT :limit_4 OFFSET :offset_5;'  # noqa: E501  # fmt: skip
     assert parameters == {
         'json_path_0': path,
         'parameter_1': 'openai',
@@ -3199,11 +3191,7 @@ def test_sqlite_json_sort_without_criteria_validation() -> None:
         check_criteria_injection=False,
     )
 
-    assert query == (
-        'SELECT * FROM "events" ORDER BY '
-        'CASE WHEN json_type("metadata", :json_path_0) = \'text\' '
-        'THEN json_extract("metadata", :json_path_0) END ASC;'
-    )
+    assert query == 'SELECT * FROM "events" ORDER BY CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END ASC;'  # noqa: E501  # fmt: skip
     assert parameters == {'json_path_0': '$."provider"'}
 
 
@@ -3232,14 +3220,7 @@ def test_sqlite_json_text_filters_in_composed_criteria() -> None:
         valid_directions=[Direction.ASC],
     )
 
-    assert query == (
-        'SELECT * FROM "events" WHERE '
-        """((CASE WHEN json_type("metadata", :json_path_0) = 'text' """
-        'THEN json_extract("metadata", :json_path_0) END = :parameter_1 OR "channel" = :parameter_2) '
-        """AND NOT (CASE WHEN json_type("metadata", :json_path_3) = 'text' """
-        'THEN json_extract("metadata", :json_path_3) END IN (:parameter_4, :parameter_5))) '
-        'ORDER BY "channel" ASC LIMIT :limit_6 OFFSET :offset_7;'
-    )
+    assert query == 'SELECT * FROM "events" WHERE ((CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END = :parameter_1 OR "channel" = :parameter_2) AND NOT (CASE WHEN json_type("metadata", :json_path_3) = \'text\' THEN json_extract("metadata", :json_path_3) END IN (:parameter_4, :parameter_5))) ORDER BY "channel" ASC LIMIT :limit_6 OFFSET :offset_7;'  # noqa: E501  # fmt: skip
     assert parameters == {
         'json_path_0': path,
         'parameter_1': "O'Reilly",
@@ -3309,11 +3290,7 @@ def test_sqlite_json_filter_treats_dotted_keys_as_literal() -> None:
         valid_operators=[Operator.EQUAL],
     )
 
-    assert query == (
-        'SELECT "id" FROM "events" WHERE '
-        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
-        'THEN json_extract("metadata", :json_path_0) END = :parameter_1;'
-    )
+    assert query == 'SELECT "id" FROM "events" WHERE CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END = :parameter_1;'  # noqa: E501  # fmt: skip
     assert parameters == {'json_path_0': '$."provider.name\'s"', 'parameter_1': 'openai'}
 
 
@@ -3347,11 +3324,7 @@ def test_sqlite_json_filter_renders_inequality_for_text() -> None:
         valid_operators=[Operator.NOT_EQUAL],
     )
 
-    assert query == (
-        'SELECT * FROM "events" WHERE '
-        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
-        'THEN json_extract("metadata", :json_path_0) END != :parameter_1;'
-    )
+    assert query == 'SELECT * FROM "events" WHERE CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END != :parameter_1;'  # noqa: E501  # fmt: skip
     assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'openai'}
 
 
@@ -3368,11 +3341,7 @@ def test_sqlite_json_filter_binds_each_not_in_value() -> None:
         valid_operators=[Operator.NOT_IN],
     )
 
-    assert query == (
-        'SELECT * FROM "events" WHERE '
-        """CASE WHEN json_type("metadata", :json_path_0) = 'text' """
-        'THEN json_extract("metadata", :json_path_0) END NOT IN (:parameter_1, :parameter_2);'
-    )
+    assert query == 'SELECT * FROM "events" WHERE CASE WHEN json_type("metadata", :json_path_0) = \'text\' THEN json_extract("metadata", :json_path_0) END NOT IN (:parameter_1, :parameter_2);'  # noqa: E501  # fmt: skip
     assert parameters == {'json_path_0': '$."provider"', 'parameter_1': 'chrome', 'parameter_2': 'true'}
 
 

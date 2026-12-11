@@ -201,8 +201,18 @@ Supported parameter groups:
 - `orders[index][direction]`
 - `page_size`
 - `page_number`
+- `where[...]` for nested expressions
 
 Values are converted to Python primitives where possible: booleans, `null` / `none`, integers and floats.
+
+For nested `and`, `or`, and `not` conditions, use bracketed `where` parameters instead of `filters`. The tree has the same shape as the body converter's `where`: each `[...]` goes one level deeper, `and` and `or` hold at least two numbered expressions, and `not` holds one. Each group acts as a pair of parentheses, so no operator precedence rules apply. This URL means `role = ADMIN OR NOT (status = disabled)`:
+
+```text
+?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN
+&where[or][1][not][field]=status&where[or][1][not][operator]=EQUAL&where[or][1][not][value]=disabled
+```
+
+Each leaf accepts the same keys as a `filters[index]` entry (`field`, `operator`, `value`, `value_field`, `ignore_case`), and the same mappings, allowlists, and field rules apply. Numbers can have gaps; children are read in index order and errors report the index written in the URL, such as `where[or][5]`. `filters` and `where` cannot be combined; orders and pagination apply to the whole expression. Malformed `where` parameters and unknown leaf keys raise `IntegrityError` instead of being ignored. `max_filters` counts every leaf and `max_criteria_depth` (default 32) limits nesting. Deep trees make long URLs, and many servers cap URLs at around 8 KB, so prefer `BodyToCriteriaConverter` for large expressions.
 
 For bracketed URL filters, set `allow_ignore_case=True` and send `filters[0][ignore_case]=true`. Use `ignore_case_fields` to limit the flag to mapped text fields. Values remain literal text when the flag is true, including numeric-looking strings.
 

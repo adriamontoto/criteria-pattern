@@ -30,9 +30,7 @@ def test_json_field_repr_includes_both_value_objects() -> None:
     """
     field = JsonField(column='metadata', key='provider')
 
-    assert (
-        repr(field) == "JsonField(column=StringValueObject(value='metadata'), key=StringValueObject(value='provider'))"
-    )
+    assert repr(field) == "JsonField(column=StringValueObject(value='metadata'), key=StringValueObject(value='provider'))"  # noqa: E501  # fmt: skip
 
 
 @mark.unit_testing

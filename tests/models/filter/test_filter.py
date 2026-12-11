@@ -158,10 +158,7 @@ def test_filter_model_repr_method_happy_path() -> None:
     """
     filter = Filter(field='name', operator=Operator.EQUAL, value='John')
 
-    assert repr(filter) == (
-        "Filter(field=FilterField(value='name'), ignore_case=FilterIgnoreCase(value=False), "
-        "operator=FilterOperator(value=<Operator.EQUAL: 'EQUAL'>), value=FilterValue(value='John'))"
-    )
+    assert repr(filter) == "Filter(field=FilterField(value='name'), ignore_case=FilterIgnoreCase(value=False), operator=FilterOperator(value=<Operator.EQUAL: 'EQUAL'>), value=FilterValue(value='John'))"  # noqa: E501  # fmt: skip
 
 
 @mark.unit_testing

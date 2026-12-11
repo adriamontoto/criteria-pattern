@@ -451,7 +451,7 @@ print(criteria.orders[0].field, criteria.orders[0].direction)
 # >>> created_datetime DESC
 ```
 
-Structured URL values are converted to useful primitive types where possible: booleans, `null` / `none`, integers and floats.
+Structured URL values are converted to useful primitive types where possible: booleans, `null` / `none`, integers and floats. Use bracketed `where[...]` parameters instead of `filters` for nested `and`, `or`, and `not` expressions; see the [URL `where` example](docs/converters/README.md#urltocriteriaconverter).
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>

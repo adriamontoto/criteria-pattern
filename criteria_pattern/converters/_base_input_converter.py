@@ -2,10 +2,10 @@
 Shared helpers for converters that build Criteria objects from request input.
 """
 
-from collections.abc import Mapping, Sequence
-from typing import Any, ClassVar
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, ClassVar, cast
 
-from criteria_pattern import Criteria, FieldReference, Operator
+from criteria_pattern import Criteria, FieldReference, Filter, Operator
 from criteria_pattern.errors import IntegrityError, InvalidColumnError
 from criteria_pattern.errors.criteria_pattern_base_error import CriteriaPatternBaseError
 
@@ -247,3 +247,219 @@ class BaseInputConverter(BaseConverter):
 
         except (TypeError, ValueError, CriteriaPatternBaseError) as error:
             raise IntegrityError(message=f'{cls.__name__} filter field <<<{field}>>> has invalid value <<<{value}>>>: {error}') from error  # noqa: E501  # fmt: skip
+
+    @classmethod
+    def _parse_where(
+        cls,
+        *,
+        value: object,
+        parse_leaf: Callable[[Mapping[str, Any], str], Filter[Any]],
+        max_filters: int,
+        max_criteria_depth: int,
+        depth: int,
+        filter_count: list[int],
+        path: str,
+    ) -> tuple[Criteria, int]:
+        """
+        Parse a bounded boolean expression into a criteria tree.
+
+        A node is a filter leaf, an `and` or `or` group containing at least two expressions, or a `not` group containing
+        one expression. Leaves are parsed by `parse_leaf`, so each converter keeps its own value parsing.
+
+        Args:
+            value (object): The expression to parse.
+            parse_leaf (Callable[[Mapping[str, Any], str], Filter[Any]]): Parser for a filter leaf and its path.
+            max_filters (int): Maximum number of filter leaves across the expression.
+            max_criteria_depth (int): Maximum request nesting and generated criteria depth.
+            depth (int): Current request nesting depth, with the root at zero.
+            filter_count (list[int]): Shared single-item counter for parsed filter leaves.
+            path (str): The expression location in the request.
+
+        Raises:
+            IntegrityError: If the expression is malformed or exceeds a structural limit.
+
+        Returns:
+            tuple[Criteria, int]: The parsed criteria and its generated tree depth, with a leaf at zero.
+        """
+        if depth > max_criteria_depth:
+            raise IntegrityError(message=f'{cls.__name__} where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+        if not isinstance(value, Mapping):
+            raise IntegrityError(message=f'{cls.__name__} {path} must be a mapping. Got <<<{type(value).__name__}>>> type.')  # noqa: E501  # fmt: skip
+
+        node = cls._ensure_mapping(value=value, path=path)
+        group_keys = set(node) & {'and', 'or', 'not'}
+        if not group_keys:
+            cls._ensure_index_below_limit(index=filter_count[0], limit=max_filters, resource='filters')
+            filter = parse_leaf(node, path)
+            filter_count[0] += 1
+
+            return Criteria(filters=[filter]), 0
+
+        if len(node) != 1:
+            raise IntegrityError(message=f'{cls.__name__} {path} groups must contain exactly one group key.')
+
+        group = next(iter(group_keys))
+        if group == 'not':
+            child, child_depth = cls._parse_where(
+                value=node[group],
+                parse_leaf=parse_leaf,
+                max_filters=max_filters,
+                max_criteria_depth=max_criteria_depth,
+                depth=depth + 1,
+                filter_count=filter_count,
+                path=cls._where_child_path(path=path, group=group, index=None),
+            )
+            if child_depth + 1 > max_criteria_depth:
+                raise IntegrityError(message=f'{cls.__name__} where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+            return ~child, child_depth + 1
+
+        parsed = [
+            cls._parse_where(
+                value=child,
+                parse_leaf=parse_leaf,
+                max_filters=max_filters,
+                max_criteria_depth=max_criteria_depth,
+                depth=depth + 1,
+                filter_count=filter_count,
+                path=cls._where_child_path(path=path, group=group, index=index),
+            )
+            for index, child in cls._where_group_children(children=node[group], path=path, group=group)
+        ]
+
+        return cls._combine_where_group(parsed=parsed, group=group, max_criteria_depth=max_criteria_depth)
+
+    @classmethod
+    def _where_group_children(cls, *, children: object, path: str, group: str) -> list[tuple[int, object]]:
+        """
+        Read the children of an `and` or `or` group paired with their request indexes.
+
+        Args:
+            children (object): The raw group value, a list of expressions.
+            path (str): The group location in the request.
+            group (str): The boolean group, either `and` or `or`.
+
+        Raises:
+            IntegrityError: If the group is not a list of at least two expressions.
+
+        Returns:
+            list[tuple[int, object]]: The children paired with their indexes in request order.
+        """
+        if not isinstance(children, list) or len(children) < 2:
+            raise IntegrityError(message=f'{cls.__name__} {cls._where_child_path(path=path, group=group, index=None)} must contain a list of at least two expressions.')  # noqa: E501  # fmt: skip
+
+        return list(enumerate(children))
+
+    @staticmethod
+    def _where_child_path(*, path: str, group: str, index: int | None) -> str:
+        """
+        Format the location of a group or one of its children for error messages.
+
+        Args:
+            path (str): The parent expression location.
+            group (str): The boolean group key.
+            index (int | None): The child index, or `None` for the group itself and `not` children.
+
+        Returns:
+            str: The child location, for example `where.or[1]`.
+        """
+        return f'{path}.{group}' if index is None else f'{path}.{group}[{index}]'
+
+    @classmethod
+    def _combine_where_group(
+        cls,
+        *,
+        parsed: list[tuple[Criteria, int]],
+        group: str,
+        max_criteria_depth: int,
+    ) -> tuple[Criteria, int]:
+        """
+        Build a balanced binary criteria tree for an `and` or `or` group.
+
+        Args:
+            parsed (list[tuple[Criteria, int]]): Parsed children paired with their generated tree depths.
+            group (str): The boolean group, either `and` or `or`.
+            max_criteria_depth (int): Maximum depth of the generated criteria tree.
+
+        Raises:
+            IntegrityError: If the generated tree exceeds its depth limit.
+
+        Returns:
+            tuple[Criteria, int]: The combined criteria and its generated tree depth.
+        """
+        while len(parsed) > 1:
+            combined: list[tuple[Criteria, int]] = []
+            for index in range(0, len(parsed), 2):
+                if index + 1 == len(parsed):
+                    combined.append(parsed[index])
+                    continue
+
+                left, left_depth = parsed[index]
+                right, right_depth = parsed[index + 1]
+                combined_depth = max(left_depth, right_depth) + 1
+                if combined_depth > max_criteria_depth:
+                    raise IntegrityError(message=f'{cls.__name__} where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+                combined.append((left & right if group == 'and' else left | right, combined_depth))
+
+            parsed = combined
+
+        return parsed[0]
+
+    @classmethod
+    def _attach_where(
+        cls,
+        *,
+        criteria: Criteria,
+        where: Criteria,
+        where_depth: int,
+        max_criteria_depth: int,
+    ) -> Criteria:
+        """
+        Combine a parsed `where` expression with the orders and pagination of the request.
+
+        Args:
+            criteria (Criteria): Criteria holding the request orders and pagination.
+            where (Criteria): The parsed `where` expression.
+            where_depth (int): Generated tree depth of the `where` expression.
+            max_criteria_depth (int): Maximum depth of the generated criteria tree.
+
+        Raises:
+            IntegrityError: If attaching orders or pagination exceeds the depth limit.
+
+        Returns:
+            Criteria: The expression, combined with orders and pagination when present.
+        """
+        if not criteria.has_orders() and not criteria.has_page_size():
+            return where
+
+        if where_depth + 1 > max_criteria_depth:
+            raise IntegrityError(message=f'{cls.__name__} where exceeds maximum criteria depth of <<<{max_criteria_depth}>>>.')  # noqa: E501  # fmt: skip
+
+        return criteria & where
+
+    @classmethod
+    def _ensure_mapping(cls, *, value: object, path: str) -> Mapping[str, Any]:
+        """
+        Ensure a nested request value is a mapping with string keys.
+
+        Args:
+            value (object): The nested value.
+            path (str): The nested value location in the request.
+
+        Raises:
+            IntegrityError: If the value is not a mapping.
+            IntegrityError: If the mapping has non-string keys.
+
+        Returns:
+            Mapping[str, Any]: The validated mapping.
+        """
+        if not isinstance(value, Mapping):
+            raise IntegrityError(message=f'{cls.__name__} {path} <<<{value}>>> must be a mapping. Got <<<{type(value).__name__}>>> type.')  # noqa: E501  # fmt: skip
+
+        invalid_keys = [key for key in value if not isinstance(key, str)]
+        if invalid_keys:
+            raise IntegrityError(message=f'{cls.__name__} {path} keys <<<{", ".join(str(key) for key in invalid_keys)}>>> must be strings.')  # noqa: E501  # fmt: skip
+
+        return cast('Mapping[str, Any]', value)
