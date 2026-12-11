@@ -379,7 +379,7 @@ The SQL converters check every filter in the criteria tree, including composed `
 
 ## Case-insensitive text matching
 
-Set `ignore_case=True` on a `Filter` to compare literal text without regard to case. For decoded JSON requests, pass `allow_ignore_case=True` to `BodyToCriteriaConverter.convert` and set `"ignore_case": true` in the filter object. The option works on both flat `filters` and nested `where` leaves. Endpoints retain their field and operator allowlists.
+Set `ignore_case=True` on a `Filter` to compare literal text without regard to case. For decoded JSON requests, pass `allow_ignore_case=True` to `BodyToCriteriaConverter.convert` and set `"ignore_case": true` in the filter object. The option works on both flat `filters` and nested `where` leaves. Pass `ignore_case_fields` to limit `"ignore_case": true` to specific mapped text fields; other fields are rejected with `IntegrityError`. Endpoints retain their field and operator allowlists.
 
 ```python
 from criteria_pattern import Operator

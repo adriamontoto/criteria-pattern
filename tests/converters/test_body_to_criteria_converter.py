@@ -129,6 +129,108 @@ def test_body_to_criteria_converter_rejects_non_boolean_ignore_case_in_where() -
 
 
 @mark.unit_testing
+def test_body_to_criteria_converter_accepts_ignore_case_for_allowlisted_field() -> None:
+    """
+    Test that ignore_case is accepted for a mapped field listed in ignore_case_fields.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'q', 'operator': 'contains', 'value': 'AbC', 'ignore_case': True}]},
+        allow_ignore_case=True,
+        ignore_case_fields=['name'],
+        fields_mapping={'q': 'name'},
+        valid_fields=['name'],
+        valid_operators=[Operator.CONTAINS],
+    )
+    expected = Criteria(filters=[Filter(field='name', operator=Operator.CONTAINS, value='AbC', ignore_case=True)])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field_in_filters() -> None:
+    """
+    Test that ignore_case in the filters list is limited to the configured fields.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter filter <<<filters\[1\]>>> field <<<status>>> does not allow ignore_case\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={
+                'filters': [
+                    {'field': 'name', 'operator': 'contains', 'value': 'a', 'ignore_case': True},
+                    {'field': 'status', 'operator': 'equal', 'value': 'enabled', 'ignore_case': True},
+                ],
+            },
+            allow_ignore_case=True,
+            ignore_case_fields=['name'],
+            valid_fields=['name', 'status'],
+            valid_operators=[Operator.CONTAINS, Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field_in_where() -> None:
+    """
+    Test that ignore_case in a nested where leaf is limited to the configured fields.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter filter <<<where\.or\[1\]\.not>>> field <<<status>>> does not allow ignore_case\.$',  # noqa: E501
+    ):
+        BodyToCriteriaConverter.convert(
+            body={
+                'where': {
+                    'or': [
+                        {'field': 'name', 'operator': 'contains', 'value': 'a', 'ignore_case': True},
+                        {'not': {'field': 'status', 'operator': 'equal', 'value': 'enabled', 'ignore_case': True}},
+                    ],
+                },
+            },
+            allow_ignore_case=True,
+            ignore_case_fields=['name'],
+            valid_fields=['name', 'status'],
+            valid_operators=[Operator.CONTAINS, Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_accepts_false_ignore_case_for_unallowlisted_field() -> None:
+    """
+    Test that an explicit false ignore_case flag is accepted for a field outside ignore_case_fields.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'status', 'operator': 'equal', 'value': 'enabled', 'ignore_case': False}]},
+        allow_ignore_case=True,
+        ignore_case_fields=['name'],
+        valid_fields=['status'],
+        valid_operators=[Operator.EQUAL],
+    )
+    expected = Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='enabled')])
+
+    assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_matches_ignore_case_fields_against_mapped_name() -> None:
+    """
+    Test that ignore_case_fields is keyed by the mapped field name, not the public alias.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^BodyToCriteriaConverter filter <<<filters\[0\]>>> field <<<name>>> does not allow ignore_case\.$',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'q', 'operator': 'contains', 'value': 'a', 'ignore_case': True}]},
+            allow_ignore_case=True,
+            ignore_case_fields=['q'],
+            fields_mapping={'q': 'name'},
+            valid_fields=['name'],
+            valid_operators=[Operator.CONTAINS],
+        )
+
+
+@mark.unit_testing
 def test_body_to_criteria_converter_with_empty_body() -> None:
     """
     Test BodyToCriteriaConverter class with an empty body.

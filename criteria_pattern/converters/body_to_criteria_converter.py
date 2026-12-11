@@ -113,6 +113,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
         operator_mapping: Mapping[str, Operator] | None = None,
         allow_field_references: bool = False,
         allow_ignore_case: bool = False,
+        ignore_case_fields: Sequence[str] | None = None,
         field_rules: Mapping[str, FilterFieldRule] | None = None,
         check_field_injection: bool = True,
         check_operator_injection: bool = True,
@@ -144,7 +145,8 @@ class BodyToCriteriaConverter(BaseInputConverter):
         apply to all referenced fields.
 
         With `allow_ignore_case=True`, leaves in `filters` or `where` can set `ignore_case` to a boolean.
-        Field aliases, operator aliases, and their allowlists continue to apply to those leaves.
+        Field aliases, operator aliases, and their allowlists continue to apply to those leaves. Pass
+        `ignore_case_fields` to limit `ignore_case: true` to specific mapped fields.
 
         Args:
             body (Mapping[str, Any]): Decoded body (`filters` or `where`, `orders`, `page_size`, `page_number`).
@@ -153,6 +155,8 @@ class BodyToCriteriaConverter(BaseInputConverter):
             allow_field_references (bool, optional): Interpret a value containing only `field` as a reference. Default
             `False`.
             allow_ignore_case (bool, optional): Accept an ignore_case boolean on filter leaves. Default `False`.
+            ignore_case_fields (Sequence[str], optional): Allowed mapped fields for case-insensitive filters. Omitted
+            allows every field. Default `None`.
             field_rules (Mapping[str, FilterFieldRule], optional): Per-field operators and value parsing, keyed by
             mapped field name. Applies to `filters` and every `where` leaf. When set, every filter field needs a
             rule and the `valid_*` allowlists still apply. Default `None`.
@@ -223,6 +227,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
                 allow_ignore_case=allow_ignore_case,
+                ignore_case_fields=ignore_case_fields,
                 field_rules=field_rules,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
@@ -245,6 +250,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
                 allow_ignore_case=allow_ignore_case,
+                ignore_case_fields=ignore_case_fields,
                 field_rules=field_rules,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
@@ -410,6 +416,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
         operator_mapping: Mapping[str, Operator],
         allow_field_references: bool,
         allow_ignore_case: bool,
+        ignore_case_fields: Sequence[str] | None,
         field_rules: Mapping[str, FilterFieldRule] | None,
         max_filters: int,
         max_in_values: int,
@@ -423,6 +430,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
             operator_mapping (Mapping[str, Operator]): The operator mapping.
             allow_field_references (bool): Interpret reference-shaped values as field references.
             allow_ignore_case (bool): Accept the ignore_case key on filter leaves.
+            ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
             field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
             max_filters (int): Maximum number of filters.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
@@ -461,6 +469,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
                     operator_mapping=operator_mapping,
                     allow_field_references=allow_field_references,
                     allow_ignore_case=allow_ignore_case,
+                    ignore_case_fields=ignore_case_fields,
                     field_rules=field_rules,
                     max_in_values=max_in_values,
                 )
@@ -478,6 +487,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
         operator_mapping: Mapping[str, Operator],
         allow_field_references: bool,
         allow_ignore_case: bool,
+        ignore_case_fields: Sequence[str] | None,
         field_rules: Mapping[str, FilterFieldRule] | None,
         max_in_values: int,
     ) -> Filter[Any]:
@@ -491,6 +501,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
             operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
             allow_field_references (bool): Interpret reference-shaped values as field references.
             allow_ignore_case (bool): Accept the ignore_case key on filter leaves.
+            ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
             field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
 
@@ -504,6 +515,13 @@ class BodyToCriteriaConverter(BaseInputConverter):
         operator = cls._parse_operator(value=filter_body['operator'], path=path, operator_mapping=operator_mapping)
         raw_field = filter_body['field']
         field = fields_mapping.get(raw_field, raw_field) if isinstance(raw_field, str) else raw_field
+        if (
+            filter_body.get('ignore_case') is True
+            and ignore_case_fields is not None
+            and field not in ignore_case_fields
+        ):
+            raise IntegrityError(message=f'BodyToCriteriaConverter filter <<<{path}>>> field <<<{field}>>> does not allow ignore_case.')  # noqa: E501  # fmt: skip
+
         rule = cls._resolve_field_rule(field=field, operator=operator, field_rules=field_rules)
         raw_value = filter_body.get('value', cls._MISSING)
         if allow_field_references:
@@ -587,6 +605,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
         operator_mapping: Mapping[str, Operator],
         allow_field_references: bool,
         allow_ignore_case: bool,
+        ignore_case_fields: Sequence[str] | None,
         field_rules: Mapping[str, FilterFieldRule] | None,
         max_filters: int,
         max_in_values: int,
@@ -604,6 +623,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
             operator_mapping (Mapping[str, Operator]): Operator aliases mapped to operators.
             allow_field_references (bool): Interpret reference-shaped values as field references.
             allow_ignore_case (bool): Accept the ignore_case key on filter leaves.
+            ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
             field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
             max_filters (int): Maximum number of filter leaves across the expression.
             max_in_values (int): Maximum number of values in a membership or overlap filter.
@@ -635,6 +655,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
                 allow_ignore_case=allow_ignore_case,
+                ignore_case_fields=ignore_case_fields,
                 field_rules=field_rules,
                 max_in_values=max_in_values,
             )
@@ -653,6 +674,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
                 allow_ignore_case=allow_ignore_case,
+                ignore_case_fields=ignore_case_fields,
                 field_rules=field_rules,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
@@ -677,6 +699,7 @@ class BodyToCriteriaConverter(BaseInputConverter):
                 operator_mapping=operator_mapping,
                 allow_field_references=allow_field_references,
                 allow_ignore_case=allow_ignore_case,
+                ignore_case_fields=ignore_case_fields,
                 field_rules=field_rules,
                 max_filters=max_filters,
                 max_in_values=max_in_values,
