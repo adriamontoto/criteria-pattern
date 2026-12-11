@@ -6,10 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar, cast
 
 from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
-from criteria_pattern.errors import (
-    IntegrityError,
-    InvalidColumnError,
-)
+from criteria_pattern.errors import IntegrityError
 
 from ._base_input_converter import BaseInputConverter
 from .filter_field_rule import FilterFieldRule
@@ -59,46 +56,6 @@ class BodyToCriteriaConverter(BaseInputConverter):
     _FILTER_KEYS: ClassVar[set[str]] = {'field', 'operator', 'value'}
     _ORDER_KEYS: ClassVar[set[str]] = {'field', 'direction'}
     _MISSING: ClassVar[object] = object()
-    _OPERATOR_MAPPING: ClassVar[dict[str, Operator]] = {
-        'EQUAL': Operator.EQUAL,
-        'EQ': Operator.EQUAL,
-        'NOT_EQUAL': Operator.NOT_EQUAL,
-        'NE': Operator.NOT_EQUAL,
-        'GREATER': Operator.GREATER,
-        'GREATER_THAN': Operator.GREATER,
-        'GT': Operator.GREATER,
-        'GREATER_OR_EQUAL': Operator.GREATER_OR_EQUAL,
-        'GREATER_THAN_OR_EQUAL': Operator.GREATER_OR_EQUAL,
-        'GREATER_THAN_OR_EQUALS': Operator.GREATER_OR_EQUAL,
-        'GREATER_EQUAL': Operator.GREATER_OR_EQUAL,
-        'GTE': Operator.GREATER_OR_EQUAL,
-        'GE': Operator.GREATER_OR_EQUAL,
-        'LESS': Operator.LESS,
-        'LESS_THAN': Operator.LESS,
-        'LT': Operator.LESS,
-        'LESS_OR_EQUAL': Operator.LESS_OR_EQUAL,
-        'LESS_THAN_OR_EQUAL': Operator.LESS_OR_EQUAL,
-        'LESS_THAN_OR_EQUALS': Operator.LESS_OR_EQUAL,
-        'LESS_EQUAL': Operator.LESS_OR_EQUAL,
-        'LTE': Operator.LESS_OR_EQUAL,
-        'LE': Operator.LESS_OR_EQUAL,
-        'LIKE': Operator.LIKE,
-        'NOT_LIKE': Operator.NOT_LIKE,
-        'CONTAINS': Operator.CONTAINS,
-        'NOT_CONTAINS': Operator.NOT_CONTAINS,
-        'STARTS_WITH': Operator.STARTS_WITH,
-        'NOT_STARTS_WITH': Operator.NOT_STARTS_WITH,
-        'ENDS_WITH': Operator.ENDS_WITH,
-        'NOT_ENDS_WITH': Operator.NOT_ENDS_WITH,
-        'BETWEEN': Operator.BETWEEN,
-        'NOT_BETWEEN': Operator.NOT_BETWEEN,
-        'IS_NULL': Operator.IS_NULL,
-        'IS_NOT_NULL': Operator.IS_NOT_NULL,
-        'IN': Operator.IN,
-        'NOT_IN': Operator.NOT_IN,
-        'OVERLAPS': Operator.OVERLAPS,
-        'NOT_OVERLAPS': Operator.NOT_OVERLAPS,
-    }
     _DIRECTION_MAPPING: ClassVar[dict[str, Direction]] = {
         'ASC': Direction.ASC,
         'DESC': Direction.DESC,
@@ -303,40 +260,6 @@ class BodyToCriteriaConverter(BaseInputConverter):
         return criteria
 
     @classmethod
-    def _validate_criteria(
-        cls,
-        *,
-        criteria: Criteria,
-        columns_mapping: Mapping[str, str],
-        valid_columns: Sequence[str],
-    ) -> None:
-        """
-        Validate criteria filter and order fields against an allowlist.
-
-        Filter and order fields are validated after applying `columns_mapping`, so `valid_columns` must contain the SQL
-        column names that will appear in the generated query.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            columns_mapping (Mapping[str, str]): Mapping of criteria fields to SQL columns.
-            valid_columns (Sequence[str]): Allowed SQL column names.
-
-        Raises:
-            InvalidColumnError: If a resolved filter field is not allowed.
-            InvalidColumnError: If a resolved order field is not allowed.
-        """
-        for filter in criteria.filters:
-            for field in (filter.field, *filter.referenced_fields()):
-                column = cls._resolve_sql_column(field=field, columns_mapping=columns_mapping)
-                if column not in valid_columns:
-                    raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-        for order in criteria.orders:
-            column = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-    @classmethod
     def _validate_body(cls, *, body: Mapping[str, Any]) -> Mapping[str, Any]:
         """
         Validate the body mapping.
@@ -370,42 +293,6 @@ class BodyToCriteriaConverter(BaseInputConverter):
         )
 
         return typed_body
-
-    @classmethod
-    def _build_operator_mapping(cls, *, mapping: Mapping[str, Operator] | None) -> dict[str, Operator]:
-        """
-        Build the normalized operator alias mapping.
-
-        Args:
-            mapping (Mapping[str, Operator], optional): Custom operator mapping.
-
-        Returns:
-            dict[str, Operator]: The normalized operator mapping.
-        """
-        operator_mapping = {
-            cls._normalize_operator_key(operator=operator): operator for operator in cls._OPERATOR_MAPPING.values()
-        }
-        operator_mapping.update(
-            {cls._normalize_operator_key(operator=alias): operator for alias, operator in cls._OPERATOR_MAPPING.items()}
-        )
-
-        for alias, operator in (mapping or {}).items():
-            operator_mapping[cls._normalize_operator_key(operator=alias)] = operator
-
-        return operator_mapping
-
-    @staticmethod
-    def _normalize_operator_key(*, operator: str) -> str:
-        """
-        Normalize an operator alias for case-insensitive lookup.
-
-        Args:
-            operator (str): The operator key to normalize.
-
-        Returns:
-            str: The normalized operator key.
-        """
-        return operator.strip().upper().replace(' ', '_').replace('-', '_')
 
     @classmethod
     def _parse_filters(

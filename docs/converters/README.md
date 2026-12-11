@@ -138,7 +138,7 @@ criteria = BodyToCriteriaConverter.convert(
 
 Each `where` expression is a filter, an `and` or `or` group containing at least two expressions, or a `not` group containing one expression (for example, `{'not': {'field': 'status', 'operator': 'EQUAL', 'value': 'DELETED'}}`). Groups can be nested. `filters` and `where` cannot be supplied together. Orders and pagination still apply to the whole expression. Field and operator mappings and allowlists apply to every nested filter, and `max_filters` counts all filters. `max_in_values` limits each `IN`, `NOT_IN`, `OVERLAPS`, and `NOT_OVERLAPS` list; `BETWEEN` and `NOT_BETWEEN` require exactly two values. `max_criteria_depth` limits request nesting and the resulting criteria tree; it defaults to 32. The SQL converters also enforce their own criteria depth limit, which defaults to 32.
 
-Body operator aliases are intentionally forgiving. Examples include:
+Body operator aliases are intentionally forgiving. `UrlToCriteriaConverter` accepts the same aliases in `filters[n][operator]`. Examples include:
 
 | Body operator | Parsed operator |
 | --- | --- |
@@ -153,7 +153,7 @@ Body operator aliases are intentionally forgiving. Examples include:
 | `IN`, `NOT_IN` | List operators |
 | `IS_NULL`, `IS_NOT_NULL` | Null operators |
 
-You can add or override aliases:
+You can add or override aliases. `UrlToCriteriaConverter.convert` takes the same `operator_mapping` argument:
 
 ```python
 from criteria_pattern import Operator

@@ -228,12 +228,13 @@ page_size=20
 page_number=1
 ```
 
-Signature shape is like the body converter except there is no `operator_mapping` or `max_criteria_depth`:
+Signature shape is like the body converter except there is no `allow_field_references` or `max_criteria_depth`:
 
 ```python
 criteria = UrlToCriteriaConverter.convert(
     url=url,
     fields_mapping=None,
+    operator_mapping=None,
     allow_ignore_case=False,
     ignore_case_fields=None,
     check_field_injection=True,

@@ -46,31 +46,6 @@ class UrlToCriteriaConverter(BaseUrlConverter):
     DEFAULT_MAX_PAGE_NUMBER = 10000
     DEFAULT_MAX_OPERATOR_ALLOWLIST = len(Operator)
 
-    _OPERATOR_MAPPING: ClassVar[dict[str, Operator]] = {
-        'EQUAL': Operator.EQUAL,
-        'NOT_EQUAL': Operator.NOT_EQUAL,
-        'GREATER': Operator.GREATER,
-        'GREATER_OR_EQUAL': Operator.GREATER_OR_EQUAL,
-        'LESS': Operator.LESS,
-        'LESS_OR_EQUAL': Operator.LESS_OR_EQUAL,
-        'LIKE': Operator.LIKE,
-        'NOT_LIKE': Operator.NOT_LIKE,
-        'CONTAINS': Operator.CONTAINS,
-        'NOT_CONTAINS': Operator.NOT_CONTAINS,
-        'STARTS_WITH': Operator.STARTS_WITH,
-        'NOT_STARTS_WITH': Operator.NOT_STARTS_WITH,
-        'ENDS_WITH': Operator.ENDS_WITH,
-        'NOT_ENDS_WITH': Operator.NOT_ENDS_WITH,
-        'BETWEEN': Operator.BETWEEN,
-        'NOT_BETWEEN': Operator.NOT_BETWEEN,
-        'IS_NULL': Operator.IS_NULL,
-        'IS_NOT_NULL': Operator.IS_NOT_NULL,
-        'IN': Operator.IN,
-        'NOT_IN': Operator.NOT_IN,
-        'OVERLAPS': Operator.OVERLAPS,
-        'NOT_OVERLAPS': Operator.NOT_OVERLAPS,
-    }
-
     _DIRECTION_MAPPING: ClassVar[dict[str, Direction]] = {
         'ASC': Direction.ASC,
         'DESC': Direction.DESC,
@@ -85,6 +60,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         *,
         url: str,
         fields_mapping: Mapping[str, str] | None = None,
+        operator_mapping: Mapping[str, Operator] | None = None,
         allow_ignore_case: bool = False,
         ignore_case_fields: Sequence[str] | None = None,
         field_rules: Mapping[str, FilterFieldRule] | None = None,
@@ -106,11 +82,15 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         Convert a URL containing structured query parameters into criteria.
 
         Validation is on by default. Each `valid_*` allowlist is complete; omitting it or passing `[]` denies that
-        dimension. `fields_mapping` is applied before validation.
+        dimension. `fields_mapping` and `operator_mapping` are applied before validation.
+
+        Operator names are matched without regard to case, spaces, or hyphens. Besides the canonical `Operator` names,
+        the converter accepts the same built-in aliases as `BodyToCriteriaConverter`, such as `GT`, `GTE`, and `NE`.
 
         Args:
             url (str): URL with bracketed parameters (`filters[n][field]`, `orders[n][direction]`, etc.).
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
+            operator_mapping (Mapping[str, Operator], optional): Extra operator aliases for the URL parser.
             allow_ignore_case (bool): Accept the ignore_case flag. Default False.
             ignore_case_fields (Sequence[str], optional): Allowed mapped fields for case-insensitive filters.
             field_rules (Mapping[str, FilterFieldRule], optional): Per-field operators and value parsing, keyed by
@@ -161,11 +141,13 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         ```
         """  # noqa: E501  # fmt: skip
         fields_mapping = fields_mapping or {}
+        operator_mapping = cls._build_operator_mapping(mapping=operator_mapping)
         query_params = parse_qs(qs=urlparse(url=url).query, keep_blank_values=True)
 
         filters = cls._parse_filters(
             query_parameters=query_params,
             fields_mapping=fields_mapping,
+            operator_mapping=operator_mapping,
             allow_ignore_case=allow_ignore_case,
             ignore_case_fields=ignore_case_fields,
             field_rules=field_rules,
@@ -227,6 +209,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         *,
         query_parameters: Mapping[str, Sequence[str]],
         fields_mapping: Mapping[str, str],
+        operator_mapping: Mapping[str, Operator],
         allow_ignore_case: bool,
         ignore_case_fields: Sequence[str] | None,
         field_rules: Mapping[str, FilterFieldRule] | None,
@@ -239,6 +222,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         Args:
             query_parameters (Mapping[str, Sequence[str]]): The query parameters from the URL.
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
+            operator_mapping (Mapping[str, Operator]): Normalized operator aliases mapped to operators.
             allow_ignore_case (bool): Whether URL filters may specify ignore_case.
             ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
             field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
@@ -294,8 +278,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             if value_raw is None:
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has missing value.')
 
-            operator_key = operator_raw.upper().strip()
-            operator = cls._OPERATOR_MAPPING.get(operator_key)
+            operator = operator_mapping.get(cls._normalize_operator_key(operator=operator_raw))
             if not operator:
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has unsupported operator <<<{operator_raw}>>>.')  # noqa: E501  # fmt: skip
 

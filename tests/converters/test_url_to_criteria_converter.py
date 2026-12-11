@@ -3065,3 +3065,83 @@ def test_url_to_criteria_converter_field_rule_without_value_parsing_keeps_type_i
     )
 
     assert criteria.filters == [Filter(field='age', operator=Operator.EQUAL, value=18)]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_accepts_built_in_operator_alias() -> None:
+    """
+    Test that the URL converter accepts the built-in operator aliases shared with the body converter.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=age&filters[0][operator]=GTE&filters[0][value]=18',
+        valid_fields=['age'],
+        valid_operators=[Operator.GREATER_OR_EQUAL],
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_normalizes_operator_case_spaces_and_hyphens() -> None:
+    """
+    Test that URL operator names are matched without regard to case, spaces, or hyphens.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=age&filters[0][operator]=greater-than&filters[0][value]=18&filters[1][field]=age&filters[1][operator]=less+or+equal&filters[1][value]=65',  # noqa: E501
+        valid_fields=['age'],
+        valid_operators=[Operator.GREATER, Operator.LESS_OR_EQUAL],
+    )
+
+    assert criteria.filters == [
+        Filter(field='age', operator=Operator.GREATER, value=18),
+        Filter(field='age', operator=Operator.LESS_OR_EQUAL, value=65),
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_accepts_custom_operator_mapping() -> None:
+    """
+    Test that a custom operator alias is resolved before validation.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=age&filters[0][operator]=min&filters[0][value]=18',
+        operator_mapping={'MIN': Operator.GREATER_OR_EQUAL},
+        valid_fields=['age'],
+        valid_operators=[Operator.GREATER_OR_EQUAL],
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_validates_operator_alias_against_allowlist() -> None:
+    """
+    Test that an operator alias is validated against valid_operators by the operator it resolves to.
+    """
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match=r'^Invalid operator specified <<<GREATER_OR_EQUAL>>>\. Valid operators are <<<EQUAL>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=age&filters[0][operator]=min&filters[0][value]=18',
+            operator_mapping={'MIN': Operator.GREATER_OR_EQUAL},
+            valid_fields=['age'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_unmapped_operator_alias() -> None:
+    """
+    Test that an alias outside the built-in and custom mappings is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> has unsupported operator <<<AT_LEAST>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=age&filters[0][operator]=AT_LEAST&filters[0][value]=18',
+            operator_mapping={'MIN': Operator.GREATER_OR_EQUAL},
+            valid_fields=['age'],
+            valid_operators=[Operator.GREATER_OR_EQUAL],
+        )

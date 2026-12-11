@@ -52,7 +52,7 @@ Set `ignore_case=True` for `EQUAL`, `CONTAINS`, `STARTS_WITH`, `ENDS_WITH`, `IN`
 
 ## Request Converter Aliases
 
-`BodyToCriteriaConverter` accepts case-insensitive aliases such as:
+`BodyToCriteriaConverter` and `UrlToCriteriaConverter` accept the same case-insensitive aliases, such as:
 
 | Input alias | Parsed operator |
 | --- | --- |
@@ -74,7 +74,7 @@ Set `ignore_case=True` for `EQUAL`, `CONTAINS`, `STARTS_WITH`, `ENDS_WITH`, `IN`
 
 Directions accept `ASC` and `DESC`, case-insensitively.
 
-`BodyToCriteriaConverter.convert(..., operator_mapping={...})` can add aliases or override existing aliases before validation. Use this when an API wants public words such as `after` mapped to `Operator.GREATER`.
+`BodyToCriteriaConverter.convert(..., operator_mapping={...})` and `UrlToCriteriaConverter.convert(..., operator_mapping={...})` can add aliases or override existing aliases before validation. Use this when an API wants public words such as `after` mapped to `Operator.GREATER`.
 
 ## Simple URL Suffixes
 
