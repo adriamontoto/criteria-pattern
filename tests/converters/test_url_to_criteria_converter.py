@@ -2640,3 +2640,19 @@ def test_url_to_criteria_converter_without_ignore_case_is_case_sensitive() -> No
     expected = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Example')])
 
     assert criteria == expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_propagates_filter_error_without_ignore_case() -> None:
+    """
+    Test that a Filter validation error is raised unchanged when the filter does not use ignore_case.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Filter field <<< name>>> contains leading or trailing whitespaces\. Only trimmed values are allowed\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=%20name&filters[0][operator]=EQUAL&filters[0][value]=a',
+            valid_fields=[' name'],
+            valid_operators=[Operator.EQUAL],
+        )
