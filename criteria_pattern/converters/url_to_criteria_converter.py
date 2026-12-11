@@ -4,10 +4,10 @@ Converter from structured URL query parameters to Criteria objects.
 
 from collections.abc import Mapping, Sequence
 from re import Pattern, compile as re_compile
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from urllib.parse import parse_qs, urlparse
 
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
 from criteria_pattern.errors import IntegrityError
 
 from ._base_url_converter import BaseUrlConverter
@@ -61,6 +61,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         url: str,
         fields_mapping: Mapping[str, str] | None = None,
         operator_mapping: Mapping[str, Operator] | None = None,
+        allow_field_references: bool = False,
         allow_ignore_case: bool = False,
         ignore_case_fields: Sequence[str] | None = None,
         field_rules: Mapping[str, FilterFieldRule] | None = None,
@@ -87,10 +88,16 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         Operator names are matched without regard to case, spaces, or hyphens. Besides the canonical `Operator` names,
         the converter accepts the same built-in aliases as `BodyToCriteriaConverter`, such as `GT`, `GTE`, and `NE`.
 
+        With `allow_field_references=True`, a filter can send `filters[n][value_field]` instead of `filters[n][value]`
+        to compare against another field on the same row. Range and membership operators take comma-separated field
+        names. Field mappings and `valid_fields` apply to every referenced field.
+
         Args:
             url (str): URL with bracketed parameters (`filters[n][field]`, `orders[n][direction]`, etc.).
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
             operator_mapping (Mapping[str, Operator], optional): Extra operator aliases for the URL parser.
+            allow_field_references (bool, optional): Accept `filters[n][value_field]` as a field reference operand.
+            Default `False`.
             allow_ignore_case (bool): Accept the ignore_case flag. Default False.
             ignore_case_fields (Sequence[str], optional): Allowed mapped fields for case-insensitive filters.
             field_rules (Mapping[str, FilterFieldRule], optional): Per-field operators and value parsing, keyed by
@@ -148,6 +155,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             query_parameters=query_params,
             fields_mapping=fields_mapping,
             operator_mapping=operator_mapping,
+            allow_field_references=allow_field_references,
             allow_ignore_case=allow_ignore_case,
             ignore_case_fields=ignore_case_fields,
             field_rules=field_rules,
@@ -210,6 +218,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         query_parameters: Mapping[str, Sequence[str]],
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
+        allow_field_references: bool,
         allow_ignore_case: bool,
         ignore_case_fields: Sequence[str] | None,
         field_rules: Mapping[str, FilterFieldRule] | None,
@@ -223,6 +232,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             query_parameters (Mapping[str, Sequence[str]]): The query parameters from the URL.
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
             operator_mapping (Mapping[str, Operator]): Normalized operator aliases mapped to operators.
+            allow_field_references (bool): Whether URL filters may specify value_field.
             allow_ignore_case (bool): Whether URL filters may specify ignore_case.
             ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
             field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
@@ -234,6 +244,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             IntegrityError: If the filter has a missing operator.
             IntegrityError: If the filter has an unsupported operator.
             IntegrityError: If the filter has a missing value.
+            IntegrityError: If value_field is disabled, combined with value, or names an invalid field.
             IntegrityError: If ignore_case is disabled, invalid, or unsupported for the field or operator.
             IntegrityError: If the filter value is invalid.
             IntegrityError: If a list value exceeds its size limit.
@@ -275,7 +286,14 @@ class UrlToCriteriaConverter(BaseUrlConverter):
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has missing operator.')  # noqa: E501  # fmt: skip
 
             value_raw = bucket[idx].get('value')
-            if value_raw is None:
+            value_field_raw = bucket[idx].get('value_field')
+            if value_field_raw is not None and not allow_field_references:
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> cannot specify value_field unless allow_field_references is enabled.')  # noqa: E501  # fmt: skip
+
+            if value_raw is not None and value_field_raw is not None:
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> cannot specify both value and value_field.')  # noqa: E501  # fmt: skip
+
+            if value_raw is None and value_field_raw is None:
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has missing value.')
 
             operator = operator_mapping.get(cls._normalize_operator_key(operator=operator_raw))
@@ -295,25 +313,38 @@ class UrlToCriteriaConverter(BaseUrlConverter):
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> field <<<{actual_field}>>> does not allow ignore_case.')  # noqa: E501  # fmt: skip
 
             rule = cls._resolve_field_rule(field=actual_field, operator=operator, field_rules=field_rules)
-            try:
-                parsed_value = cls._parse_filter_value(
-                    raw_value=value_raw,
+            parsed_value: object
+            if value_field_raw is not None:
+                parsed_value = cls._parse_field_references(
+                    raw_value=value_field_raw,
                     operator=operator,
+                    fields_mapping=fields_mapping,
                     max_in_values=max_in_values,
-                    infer_types=rule is None or not rule.has_value_parsing(),
+                    index=idx,
                 )
 
-            except IntegrityError as error:
-                if 'exceeds maximum limit' in str(error):
-                    raise error
+            else:
+                value_raw = cast('str', value_raw)
+                try:
+                    parsed_value = cls._parse_filter_value(
+                        raw_value=value_raw,
+                        operator=operator,
+                        max_in_values=max_in_values,
+                        infer_types=rule is None or not rule.has_value_parsing(),
+                    )
 
-                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has invalid value <<<{value_raw}>>> for operator <<<{operator.value}>>>.') from error  # noqa: E501  # fmt: skip
+                except IntegrityError as error:
+                    if 'exceeds maximum limit' in str(error):
+                        raise error
 
-            if ignore_case:
-                if operator.is_membership() or operator.is_overlap():
-                    parsed_value = [part.strip() for part in value_raw.split(',') if part.strip()]
-                else:
-                    parsed_value = value_raw
+                    raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> has invalid value <<<{value_raw}>>> for operator <<<{operator.value}>>>.') from error  # noqa: E501  # fmt: skip
+
+                if ignore_case:
+                    if operator.is_membership() or operator.is_overlap():
+                        parsed_value = [part.strip() for part in value_raw.split(',') if part.strip()]
+
+                    else:
+                        parsed_value = value_raw
 
             parsed_value = cls._apply_field_rule(field=actual_field, operator=operator, value=parsed_value, rule=rule)
             try:
@@ -321,11 +352,58 @@ class UrlToCriteriaConverter(BaseUrlConverter):
                     Filter(field=actual_field, operator=operator, value=parsed_value, ignore_case=ignore_case)
                 )
             except IntegrityError as error:
-                if not ignore_case:
+                if not ignore_case and value_field_raw is None:
                     raise
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>>: {error}') from error
 
         return filters
+
+    @classmethod
+    def _parse_field_references(
+        cls,
+        *,
+        raw_value: str,
+        operator: Operator,
+        fields_mapping: Mapping[str, str],
+        max_in_values: int,
+        index: int,
+    ) -> FieldReference | list[FieldReference]:
+        """
+        Parse a `value_field` parameter into field references using the URL field mapping.
+
+        Range and membership operators read comma-separated field names; other operators read one field name.
+
+        Args:
+            raw_value (str): The raw value_field string.
+            operator (Operator): The filter operator.
+            fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
+            max_in_values (int): Maximum number of references in a membership list.
+            index (int): The filter index, used in error messages.
+
+        Raises:
+            IntegrityError: If a membership list exceeds its size limit.
+            IntegrityError: If a referenced field name is invalid.
+
+        Returns:
+            FieldReference | list[FieldReference]: One reference, or a list for range and membership operators.
+        """
+        names = [part.strip() for part in raw_value.split(',')] if operator.accepts_reference_list() else [raw_value]
+        if operator.is_membership():
+            cls._ensure_sequence_size(
+                values=names,
+                limit=max_in_values,
+                resource=f'IN values for filter <<<filters[{index}]>>>',
+            )
+
+        references: list[FieldReference] = []
+        for name in names:
+            try:
+                references.append(FieldReference(field=fields_mapping.get(name, name)))
+
+            except IntegrityError as error:
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{index}]>>> reference field must be a string that is non-empty, trimmed, and printable.') from error  # noqa: E501  # fmt: skip
+
+        return references if operator.accepts_reference_list() else references[0]
 
     @classmethod
     def _parse_filter_value(

@@ -10,7 +10,7 @@ from pytest import mark, raises as assert_raises
 from value_object_pattern import process, validation
 from value_object_pattern.usables import StringValueObject
 
-from criteria_pattern import Criteria, Direction, Filter, Operator, Order
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
 from criteria_pattern.converters import CriteriaToPostgresqlConverter, FilterFieldRule, UrlToCriteriaConverter
 from criteria_pattern.errors import (
     IntegrityError,
@@ -3144,4 +3144,223 @@ def test_url_to_criteria_converter_rejects_unmapped_operator_alias() -> None:
             operator_mapping={'MIN': Operator.GREATER_OR_EQUAL},
             valid_fields=['age'],
             valid_operators=[Operator.GREATER_OR_EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_parses_value_field_as_mapped_field_reference() -> None:
+    """
+    Test that value_field becomes a field reference after applying the fields mapping.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=updated&filters[0][operator]=GREATER&filters[0][value_field]=created',
+        fields_mapping={'updated': 'updated_at', 'created': 'created_at'},
+        allow_field_references=True,
+        valid_fields=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+    )
+
+    assert criteria.filters == [
+        Filter(field='updated_at', operator=Operator.GREATER, value=FieldReference(field='created_at')),
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_value_field_generates_column_comparison_sql() -> None:
+    """
+    Test that a URL field reference renders as a column comparison without bound parameters.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=updated_at&filters[0][operator]=GREATER&filters[0][value_field]=created_at',
+        allow_field_references=True,
+        valid_fields=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='task',
+        valid_columns=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+    )
+
+    assert query == 'SELECT * FROM "task" WHERE "updated_at" > "created_at";'
+    assert parameters == {}
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_parses_between_value_field_as_two_references() -> None:
+    """
+    Test that a range operator reads two comma-separated referenced fields.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value_field]=min_price,max_price',
+        allow_field_references=True,
+        valid_fields=['price', 'min_price', 'max_price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    assert criteria.filters == [
+        Filter(
+            field='price',
+            operator=Operator.BETWEEN,
+            value=[FieldReference(field='min_price'), FieldReference(field='max_price')],
+        ),
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_parses_in_value_field_as_reference_list() -> None:
+    """
+    Test that a membership operator reads comma-separated referenced fields and trims each name.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=email&filters[0][operator]=IN&filters[0][value_field]=work_email,%20home_email',
+        allow_field_references=True,
+        valid_fields=['email', 'work_email', 'home_email'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert criteria.filters == [
+        Filter(
+            field='email',
+            operator=Operator.IN,
+            value=[FieldReference(field='work_email'), FieldReference(field='home_email')],
+        ),
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_value_field_without_opt_in() -> None:
+    """
+    Test that an endpoint must explicitly enable field references.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify value_field unless allow_field_references is enabled\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=updated_at&filters[0][operator]=GREATER&filters[0][value_field]=created_at',
+            valid_fields=['updated_at', 'created_at'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_value_and_value_field_together() -> None:
+    """
+    Test that a filter cannot send both a literal value and a field reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify both value and value_field\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=updated_at&filters[0][operator]=GREATER&filters[0][value]=1&filters[0][value_field]=created_at',  # noqa: E501
+            allow_field_references=True,
+            valid_fields=['updated_at', 'created_at'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_value_field_outside_valid_fields() -> None:
+    """
+    Test that a referenced field is validated against valid_fields like the filter field.
+    """
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<password_hash>>>\. Valid columns are <<<updated_at, created_at>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=updated_at&filters[0][operator]=EQUAL&filters[0][value_field]=password_hash',
+            allow_field_references=True,
+            valid_fields=['updated_at', 'created_at'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_between_value_field_with_one_reference() -> None:
+    """
+    Test that a range field reference requires exactly two referenced fields.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<BETWEEN>>> requires exactly two operands\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value_field]=min_price',
+            allow_field_references=True,
+            valid_fields=['price', 'min_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_value_field_for_null_check() -> None:
+    """
+    Test that null check operators reject a field reference operand.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<IS_NULL>>> does not support a FieldReference value\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=deleted_at&filters[0][operator]=IS_NULL&filters[0][value_field]=created_at',
+            allow_field_references=True,
+            valid_fields=['deleted_at', 'created_at'],
+            valid_operators=[Operator.IS_NULL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_empty_value_field() -> None:
+    """
+    Test that an empty referenced field name is rejected with the filter index.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> reference field must be a string that is non-empty, trimmed, and printable\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=updated_at&filters[0][operator]=GREATER&filters[0][value_field]=',
+            allow_field_references=True,
+            valid_fields=['updated_at'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_in_value_field_above_max_in_values() -> None:
+    """
+    Test that a membership reference list is limited by max_in_values.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter IN values for filter <<<filters\[0\]>>> exceeds maximum limit of <<<2>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=email&filters[0][operator]=IN&filters[0][value_field]=work_email,home_email,other_email',  # noqa: E501
+            allow_field_references=True,
+            max_in_values=2,
+            valid_fields=['email', 'work_email', 'home_email', 'other_email'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_value_field_with_ignore_case() -> None:
+    """
+    Test that a case-insensitive filter requires a literal string rather than a field reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<EQUAL>>> with ignore_case requires a string\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value_field]=nickname&filters[0][ignore_case]=true',  # noqa: E501
+            allow_field_references=True,
+            allow_ignore_case=True,
+            valid_fields=['name', 'nickname'],
+            valid_operators=[Operator.EQUAL],
         )

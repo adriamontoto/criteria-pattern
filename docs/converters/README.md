@@ -337,7 +337,7 @@ How rules are applied:
 - When `field_rules` is set, every filter field needs a rule. The endpoint-wide `valid_*` allowlists still apply as well.
 - URL converters pass the raw query string to a rule that has `parse_value` instead of inferring a type, so `00123` stays `'00123'`. A rule with only `operators` keeps the normal type inference.
 - `IN`, `NOT_IN`, `BETWEEN`, `NOT_BETWEEN`, `OVERLAPS`, and `NOT_OVERLAPS` values are parsed element by element after their usual shape checks.
-- `IS_NULL` and `IS_NOT_NULL` never call the parser. Field references in `BodyToCriteriaConverter` are left unchanged.
+- `IS_NULL` and `IS_NOT_NULL` never call the parser. Field references in `BodyToCriteriaConverter` and `UrlToCriteriaConverter` are left unchanged.
 - A missing rule, an operator the rule does not list, or a value that `parse_value` rejects raises `IntegrityError` with the field name.
 - A value object in `parse_value` is built with the converter name as `title` and the field as `parameter`, so its messages read `BodyToCriteriaConverter country <<<34>>> must be a string. ...` instead of exposing the value object class name. `value_object_pattern` rewrites the class name and the word `value` in any validation message, including your own, so `CountryCode value <<<e1>>> must be two letters.` becomes `UrlToCriteriaConverter country <<<e1>>> must be two letters.`
 
@@ -426,6 +426,8 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 ```
 
 For decoded JSON bodies, set `allow_field_references=True` in `BodyToCriteriaConverter.convert` to accept an exact single-key object such as `{"field": "deadlineDatetime"}` as an operand in `filters` or a `where` leaf. For example, a range can have `"value": [{"field": "minimum"}, 100]`. The option defaults to `False`. The request mapping and allowlist apply to each referenced field. Literal values are bound as parameters.
+
+For bracketed URLs, set `allow_field_references=True` in `UrlToCriteriaConverter.convert` and send `filters[n][value_field]` instead of `filters[n][value]`, for example `filters[0][field]=completed&filters[0][operator]=GREATER&filters[0][value_field]=deadline`. Range and membership operators take comma-separated field names, such as `value_field=minimum,maximum`. A filter cannot send both `value` and `value_field`, and URL filters cannot mix literals with references. The URL field mapping and `valid_fields` apply to each referenced field.
 
 If the referenced field name is invalid, the error gives the request path and field-name rules. For a reference in a list or range, the path includes its operand index.
 

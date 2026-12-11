@@ -106,6 +106,8 @@ Each SQL converter resolves reference operands to quoted columns in its regular 
 
 For a decoded body, opt in with `allow_field_references=True` and use an exact `{'field': 'deadline'}` operand in `filters` or a `where` leaf. A range can use `{'value': [{'field': 'minimum'}, 100]}`. The default treats the reference shape as a literal dictionary. Plain strings are always literals.
 
+For bracketed URLs, set `allow_field_references=True` in `UrlToCriteriaConverter.convert` and send `filters[n][value_field]` instead of `filters[n][value]`, for example `filters[0][field]=completed&filters[0][operator]=GREATER&filters[0][value_field]=deadline`. Range and membership operators take comma-separated field names, such as `value_field=minimum,maximum`. A filter cannot send both `value` and `value_field`, and URL filters cannot mix literals with references.
+
 An invalid reference name raises `IntegrityError` with the request path and field-name rules. For list and range operands, the path includes the operand index.
 
 ### Case-insensitive text matching
@@ -228,13 +230,14 @@ page_size=20
 page_number=1
 ```
 
-Signature shape is like the body converter except there is no `allow_field_references` or `max_criteria_depth`:
+Signature shape is like the body converter except there is no `max_criteria_depth`:
 
 ```python
 criteria = UrlToCriteriaConverter.convert(
     url=url,
     fields_mapping=None,
     operator_mapping=None,
+    allow_field_references=False,
     allow_ignore_case=False,
     ignore_case_fields=None,
     check_field_injection=True,
@@ -323,7 +326,7 @@ criteria = SimpleUrlToCriteriaConverter.convert(
 - `FilterFieldRule(operators, parse_value=None)`: `operators` is a non-empty iterable of `Operator`; `parse_value` is a callable for one raw value, or a `value_object_pattern` `ValueObject` subclass, which is called with `value=` and the filter receives its `.value`.
 - With `field_rules` set, every filter field needs a rule and the `valid_*` allowlists still apply.
 - URL converters pass raw strings to rules that have `parse_value` instead of inferring types. Rules with only `operators` keep type inference.
-- List and range operators are parsed element by element after shape checks. Null checks skip parsing. Body field references are not parsed.
+- List and range operators are parsed element by element after shape checks. Null checks skip parsing. Body and URL field references are not parsed.
 - Missing rules, disallowed operators, and parse failures (including value object validation) raise `IntegrityError` naming the field.
 - Value objects in `parse_value` receive `title=<converter name>` and `parameter=<field>`, so value object validation messages, including custom ones that use the class name, name the converter and field instead of the class (skipped when the value object constructor does not accept them).
 - SQL converters also accept `field_rules` as the last `convert()` argument. They enforce only `operators` (values are already typed, so `parse_value` is ignored), key rules by criteria field name before `columns_mapping`, check every filter in composed criteria, and raise `IntegrityError` for a missing rule or disallowed operator. The same mapping can be shared with the request converters.
