@@ -73,8 +73,7 @@ def test_body_to_criteria_converter_reports_the_path_of_an_invalid_reference() -
 
     with assert_raises(
         expected_exception=IntegrityError,
-        match=r'^BodyToCriteriaConverter filter <<<where\.not>>> reference field must be a string '
-        r'that is non-empty, trimmed, and printable\.$',
+        match=r'^BodyToCriteriaConverter filter <<<where\.not>>> reference field must be a string that is non-empty, trimmed, and printable\.$',  # noqa: E501
     ):
         BodyToCriteriaConverter.convert(body=body, allow_field_references=True)
 
@@ -88,8 +87,7 @@ def test_body_to_criteria_converter_reports_the_index_of_an_invalid_reference() 
 
     with assert_raises(
         expected_exception=IntegrityError,
-        match=r'^BodyToCriteriaConverter filter <<<where\.not\.value\[1\]>>> reference field must be a string '
-        r'that is non-empty, trimmed, and printable\.$',
+        match=r'^BodyToCriteriaConverter filter <<<where\.not\.value\[1\]>>> reference field must be a string that is non-empty, trimmed, and printable\.$',  # noqa: E501
     ) as error:
         BodyToCriteriaConverter.convert(body=body, allow_field_references=True)
 

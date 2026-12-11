@@ -4,14 +4,18 @@ Test BodyToCriteriaConverter class.
 
 from re import escape
 from typing import Any, cast
+from uuid import UUID
 
 from pytest import mark, raises as assert_raises
+from value_object_pattern import process, validation
+from value_object_pattern.usables import StringValueObject
 
 from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
 from criteria_pattern.converters import (
     BodyToCriteriaConverter,
     CriteriaToPostgresqlConverter,
     CriteriaToSqliteConverter,
+    FilterFieldRule,
 )
 from criteria_pattern.errors import (
     IntegrityError,
@@ -114,10 +118,7 @@ def test_body_to_criteria_converter_rejects_non_boolean_ignore_case_in_where() -
     """
     with assert_raises(
         expected_exception=IntegrityError,
-        match=(
-            r'^BodyToCriteriaConverter filter <<<where\.not>>>: '
-            r'Filter ignore_case must be a boolean\. Got <<<str>>> type\.$'
-        ),
+        match=r'^BodyToCriteriaConverter filter <<<where\.not>>>: Filter ignore_case must be a boolean\. Got <<<str>>> type\.$',  # noqa: E501
     ):
         BodyToCriteriaConverter.convert(
             body={'where': {'not': {'field': 'q', 'operator': 'contains', 'value': 'a', 'ignore_case': 'false'}}},
@@ -1649,8 +1650,7 @@ def test_body_to_criteria_converter_rejects_a_forbidden_reference_in_a_nested_fi
 
     with assert_raises(
         expected_exception=InvalidColumnError,
-        match=r'^Invalid column specified <<<deadline_datetime>>>\. '
-        r'Valid columns are <<<status, completed_datetime, deadlineDatetime>>>\.$',
+        match=r'^Invalid column specified <<<deadline_datetime>>>\. Valid columns are <<<status, completed_datetime, deadlineDatetime>>>\.$',  # noqa: E501
     ):
         BodyToCriteriaConverter.convert(
             body=body,
@@ -1779,8 +1779,7 @@ def test_body_to_criteria_converter_rejects_a_reference_for_a_null_check() -> No
 
     with assert_raises(
         expected_exception=IntegrityError,
-        match=r'^BodyToCriteriaConverter filter <<<where\.not>>>: '
-        r'Operator <<<IS_NULL>>> does not support a FieldReference value\.$',
+        match=r'^BodyToCriteriaConverter filter <<<where\.not>>>: Operator <<<IS_NULL>>> does not support a FieldReference value\.$',  # noqa: E501
     ):
         BodyToCriteriaConverter.convert(body=body, allow_field_references=True)
 
@@ -1933,3 +1932,518 @@ def test_body_to_criteria_converter_counts_a_single_reference_toward_the_members
         match=r'^BodyToCriteriaConverter IN values for filter <<<filters\[0\]>>> exceeds maximum limit of <<<0>>>\.$',
     ):
         BodyToCriteriaConverter.convert(body=body, allow_field_references=True, max_in_values=0)
+
+
+class _UppercaseCountryValueObject(StringValueObject):
+    """
+    String value object that uppercases its value, used to test field rule value objects.
+    """
+
+    @process(order=0)
+    def _uppercase(self, value: str) -> str:
+        """
+        Uppercase the value.
+
+        Args:
+            value (str): The value to normalize.
+
+        Returns:
+            str: The uppercased value.
+        """
+        return value.upper()
+
+
+class _CountryCodeValueObject(StringValueObject):
+    """
+    String value object that only accepts two letters, used to test field rule value object error messages.
+    """
+
+    @validation(order=0)
+    def _ensure_two_letters(self, value: str) -> None:
+        """
+        Ensure the value has exactly two letters.
+
+        Args:
+            value (str): The value to validate.
+
+        Raises:
+            ValueError: If the value is not two letters.
+        """
+        if len(value) != 2 or not value.isalpha():
+            raise ValueError(f'_CountryCodeValueObject value <<<{value}>>> must be two letters.')
+
+
+class _ValueOnlyCountryCodeValueObject(_CountryCodeValueObject):
+    """
+    Two letter value object whose constructor only accepts value, used to test the title and parameter fallback.
+    """
+
+    def __init__(self, *, value: str) -> None:
+        """
+        Build the value object without title or parameter.
+
+        Args:
+            value (str): The value.
+        """
+        super().__init__(value=value)
+
+
+def _parser_must_not_be_called(value: object) -> object:
+    """
+    Fail the test when a field rule parser runs.
+
+    Args:
+        value (object): The value passed to the parser.
+
+    Raises:
+        AssertionError: Always.
+    """
+    raise AssertionError(f'Parser must not be called for <<<{value}>>>.')
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_value() -> None:
+    """
+    Test a field rule converts a scalar value with parse_value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={
+            'filters': [{'field': 'identifier', 'operator': 'EQUAL', 'value': '3fa85f64-5717-4562-b3fc-2c963f66afa6'}]
+        },
+        valid_fields=['identifier'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'identifier': FilterFieldRule(operators={Operator.EQUAL}, parse_value=UUID)},
+    )
+
+    assert criteria.filters == [
+        Filter(field='identifier', operator=Operator.EQUAL, value=UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'))
+    ]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_each_in_value() -> None:
+    """
+    Test a field rule parses every element of an IN value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={
+            'filters': [
+                {
+                    'field': 'identifier',
+                    'operator': 'IN',
+                    'value': ['3fa85f64-5717-4562-b3fc-2c963f66afa6', '6fa459ea-ee8a-3ca4-894e-db77e160355e'],
+                }
+            ]
+        },
+        valid_fields=['identifier'],
+        valid_operators=[Operator.IN],
+        field_rules={'identifier': FilterFieldRule(operators={Operator.IN}, parse_value=UUID)},
+    )
+
+    assert criteria.filters == [
+        Filter(
+            field='identifier',
+            operator=Operator.IN,
+            value=[UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'), UUID('6fa459ea-ee8a-3ca4-894e-db77e160355e')],
+        ),
+    ]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_each_between_value() -> None:
+    """
+    Test a field rule parses both bounds of a BETWEEN value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'age', 'operator': 'BETWEEN', 'value': ['18', '65']}]},
+        valid_fields=['age'],
+        valid_operators=[Operator.BETWEEN],
+        field_rules={'age': FilterFieldRule(operators={Operator.BETWEEN}, parse_value=int)},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.BETWEEN, value=[18, 65])]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_each_overlap_value() -> None:
+    """
+    Test a field rule parses every element of an OVERLAPS value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'tags', 'operator': 'OVERLAPS', 'value': ['red', 'blue']}]},
+        valid_fields=['tags'],
+        valid_operators=[Operator.OVERLAPS],
+        field_rules={'tags': FilterFieldRule(operators={Operator.OVERLAPS}, parse_value=str.upper)},
+    )
+
+    assert criteria.filters == [Filter(field='tags', operator=Operator.OVERLAPS, value=['RED', 'BLUE'])]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_skips_parser_for_null_check() -> None:
+    """
+    Test a field rule does not call its parser for IS_NULL.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'deleted_at', 'operator': 'IS_NULL'}]},
+        valid_fields=['deleted_at'],
+        valid_operators=[Operator.IS_NULL],
+        field_rules={
+            'deleted_at': FilterFieldRule(operators={Operator.IS_NULL}, parse_value=_parser_must_not_be_called)
+        },
+    )
+
+    assert criteria.filters == [Filter(field='deleted_at', operator=Operator.IS_NULL, value=None)]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_each_not_in_value() -> None:
+    """
+    Test a field rule parses every element of a NOT_IN value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'age', 'operator': 'NOT_IN', 'value': ['18', '65']}]},
+        valid_fields=['age'],
+        valid_operators=[Operator.NOT_IN],
+        field_rules={'age': FilterFieldRule(operators={Operator.NOT_IN}, parse_value=int)},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.NOT_IN, value=[18, 65])]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_each_not_between_value() -> None:
+    """
+    Test a field rule parses both bounds of a NOT_BETWEEN value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'age', 'operator': 'NOT_BETWEEN', 'value': ['18', '65']}]},
+        valid_fields=['age'],
+        valid_operators=[Operator.NOT_BETWEEN],
+        field_rules={'age': FilterFieldRule(operators={Operator.NOT_BETWEEN}, parse_value=int)},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.NOT_BETWEEN, value=[18, 65])]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_each_not_overlap_value() -> None:
+    """
+    Test a field rule parses every element of a NOT_OVERLAPS value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'tags', 'operator': 'NOT_OVERLAPS', 'value': ['red', 'blue']}]},
+        valid_fields=['tags'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+        field_rules={'tags': FilterFieldRule(operators={Operator.NOT_OVERLAPS}, parse_value=str.upper)},
+    )
+
+    assert criteria.filters == [Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['RED', 'BLUE'])]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_skips_parser_for_not_null_check() -> None:
+    """
+    Test a field rule does not call its parser for IS_NOT_NULL.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'deleted_at', 'operator': 'IS_NOT_NULL'}]},
+        valid_fields=['deleted_at'],
+        valid_operators=[Operator.IS_NOT_NULL],
+        field_rules={
+            'deleted_at': FilterFieldRule(operators={Operator.IS_NOT_NULL}, parse_value=_parser_must_not_be_called)
+        },
+    )
+
+    assert criteria.filters == [Filter(field='deleted_at', operator=Operator.IS_NOT_NULL, value=None)]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_parses_value_with_ignore_case() -> None:
+    """
+    Test a field rule parses the value of a case-insensitive filter and keeps ignore_case.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'abc', 'ignore_case': True}]},
+        allow_ignore_case=True,
+        valid_fields=['name'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'name': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str.upper)},
+    )
+
+    assert criteria.filters == [Filter(field='name', operator=Operator.EQUAL, value='ABC', ignore_case=True)]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_skips_parser_for_field_reference() -> None:
+    """
+    Test a field rule does not parse a field reference value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'updated_at', 'operator': 'GREATER', 'value': {'field': 'created_at'}}]},
+        allow_field_references=True,
+        valid_fields=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+        field_rules={
+            'updated_at': FilterFieldRule(operators={Operator.GREATER}, parse_value=_parser_must_not_be_called)
+        },
+    )
+
+    assert criteria.filters == [
+        Filter(field='updated_at', operator=Operator.GREATER, value=FieldReference(field='created_at')),
+    ]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_skips_parser_for_field_reference_list_items() -> None:
+    """
+    Test a field rule parses literal list items and leaves field reference items unchanged.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'score', 'operator': 'IN', 'value': ['10', {'field': 'target_score'}]}]},
+        allow_field_references=True,
+        valid_fields=['score', 'target_score'],
+        valid_operators=[Operator.IN],
+        field_rules={'score': FilterFieldRule(operators={Operator.IN}, parse_value=int)},
+    )
+
+    assert criteria.filters == [
+        Filter(field='score', operator=Operator.IN, value=[10, FieldReference(field='target_score')]),
+    ]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_applies_to_where_leaves() -> None:
+    """
+    Test field rules apply to every leaf of a nested where expression.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={
+            'where': {
+                'or': [
+                    {'field': 'identifier', 'operator': 'EQUAL', 'value': '3fa85f64-5717-4562-b3fc-2c963f66afa6'},
+                    {'field': 'age', 'operator': 'BETWEEN', 'value': ['18', '65']},
+                ],
+            },
+        },
+        valid_fields=['identifier', 'age'],
+        valid_operators=[Operator.EQUAL, Operator.BETWEEN],
+        field_rules={
+            'identifier': FilterFieldRule(operators={Operator.EQUAL}, parse_value=UUID),
+            'age': FilterFieldRule(operators={Operator.BETWEEN}, parse_value=int),
+        },
+    )
+
+    assert criteria.filters == [
+        Filter(field='identifier', operator=Operator.EQUAL, value=UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6')),
+        Filter(field='age', operator=Operator.BETWEEN, value=[18, 65]),
+    ]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_rejects_operator_not_in_rule() -> None:
+    """
+    Test a field rule rejects an operator it does not list, even when the endpoint allows it.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='BodyToCriteriaConverter filter field <<<identifier>>> does not allow operator <<<CONTAINS>>>. Allowed operators are <<<EQUAL, IN>>>.',  # noqa: E501
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'identifier', 'operator': 'CONTAINS', 'value': 'abc'}]},
+            valid_fields=['identifier'],
+            valid_operators=[Operator.EQUAL, Operator.IN, Operator.CONTAINS],
+            field_rules={'identifier': FilterFieldRule(operators={Operator.EQUAL, Operator.IN}, parse_value=UUID)},
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_requires_rule_for_every_field() -> None:
+    """
+    Test that configured field rules require a rule for every filter field.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='BodyToCriteriaConverter filter field <<<hostname>>> has no field rule.',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'hostname', 'operator': 'EQUAL', 'value': 'example.com'}]},
+            valid_fields=['hostname', 'identifier'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'identifier': FilterFieldRule(operators={Operator.EQUAL})},
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_reports_invalid_value() -> None:
+    """
+    Test a value the field rule cannot parse raises IntegrityError with the field name.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match="BodyToCriteriaConverter filter field <<<age>>> has invalid value <<<x>>>: invalid literal for int\\(\\) with base 10: 'x'",  # noqa: E501
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'age', 'operator': 'BETWEEN', 'value': ['18', 'x']}]},
+            valid_fields=['age'],
+            valid_operators=[Operator.BETWEEN],
+            field_rules={'age': FilterFieldRule(operators={Operator.BETWEEN}, parse_value=int)},
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_resolves_field_alias_before_lookup() -> None:
+    """
+    Test field rules are looked up by the mapped field name.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'id', 'operator': 'EQUAL', 'value': '3fa85f64-5717-4562-b3fc-2c963f66afa6'}]},
+        fields_mapping={'id': 'identifier'},
+        valid_fields=['identifier'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'identifier': FilterFieldRule(operators={Operator.EQUAL}, parse_value=UUID)},
+    )
+
+    assert criteria.filters == [
+        Filter(field='identifier', operator=Operator.EQUAL, value=UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'))
+    ]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_uses_value_object() -> None:
+    """
+    Test a value object class given as parse_value validates and normalizes each value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'country', 'operator': 'IN', 'value': ['es', 'fr']}]},
+        valid_fields=['country'],
+        valid_operators=[Operator.IN],
+        field_rules={'country': FilterFieldRule(operators={Operator.IN}, parse_value=_UppercaseCountryValueObject)},
+    )
+
+    assert criteria.filters == [Filter(field='country', operator=Operator.IN, value=['ES', 'FR'])]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_reports_value_object_error_with_converter_and_field() -> None:
+    """
+    Test a value object error names the converter and the field instead of the value object class.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: BodyToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'country', 'operator': 'EQUAL', 'value': 'e1'}]},
+            valid_fields=['country'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'country': FilterFieldRule(operators={Operator.EQUAL}, parse_value=_CountryCodeValueObject)},
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_reports_value_object_error_for_list_element() -> None:
+    """
+    Test a value object error in an IN list names the invalid element.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: BodyToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'country', 'operator': 'IN', 'value': ['es', 'e1']}]},
+            valid_fields=['country'],
+            valid_operators=[Operator.IN],
+            field_rules={'country': FilterFieldRule(operators={Operator.IN}, parse_value=_CountryCodeValueObject)},
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_keeps_value_object_name_when_it_does_not_accept_title() -> None:
+    """
+    Test a value object whose constructor does not accept title and parameter keeps its own name in the error.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: _ValueOnlyCountryCodeValueObject value <<<e1>>> must be two letters.',  # noqa: E501
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'country', 'operator': 'EQUAL', 'value': 'e1'}]},
+            valid_fields=['country'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={
+                'country': FilterFieldRule(operators={Operator.EQUAL}, parse_value=_ValueOnlyCountryCodeValueObject)
+            },
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_reports_value_object_error() -> None:
+    """
+    Test a value object validation error raises IntegrityError with the field name.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<34>>>: BodyToCriteriaConverter country <<<34>>> must be a string. Got <<<int>>> type.',  # noqa: E501
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 'country', 'operator': 'EQUAL', 'value': 34}]},
+            valid_fields=['country'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={
+                'country': FilterFieldRule(operators={Operator.EQUAL}, parse_value=_UppercaseCountryValueObject)
+            },
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_keeps_endpoint_allowlists() -> None:
+    """
+    Test the endpoint operator allowlist still applies when a field rule allows the operator.
+    """
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match='Invalid operator specified <<<IN>>>. Valid operators are <<<EQUAL>>>.',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={
+                'filters': [
+                    {'field': 'identifier', 'operator': 'IN', 'value': ['3fa85f64-5717-4562-b3fc-2c963f66afa6']}
+                ]
+            },
+            valid_fields=['identifier'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'identifier': FilterFieldRule(operators={Operator.EQUAL, Operator.IN}, parse_value=UUID)},
+        )
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_without_value_parsing_keeps_value() -> None:
+    """
+    Test a field rule without parse_value keeps the decoded value.
+    """
+    criteria = BodyToCriteriaConverter.convert(
+        body={'filters': [{'field': 'age', 'operator': 'EQUAL', 'value': 18}]},
+        valid_fields=['age'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'age': FilterFieldRule(operators={Operator.EQUAL})},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.EQUAL, value=18)]
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_field_rule_leaves_invalid_field_to_filter_validation() -> None:
+    """
+    Test a non-string field is reported by Filter validation instead of the field rule lookup.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='Filter field <<<42>>> must be a string. Got <<<int>>> type.',
+    ):
+        BodyToCriteriaConverter.convert(
+            body={'filters': [{'field': 42, 'operator': 'EQUAL', 'value': 'a'}]},
+            valid_fields=['age'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'age': FilterFieldRule(operators={Operator.EQUAL})},
+        )

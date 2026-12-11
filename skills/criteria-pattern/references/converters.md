@@ -297,6 +297,35 @@ category_not_in=deprecated&category_not_in=archived
 price_between=10,100
 ```
 
+## Per-Field Filter Rules
+
+`BodyToCriteriaConverter`, `UrlToCriteriaConverter`, and `SimpleUrlToCriteriaConverter` accept an opt-in `field_rules: Mapping[str, FilterFieldRule]` keyed by mapped field name. Import `FilterFieldRule` from `criteria_pattern.converters`.
+
+```python
+from uuid import UUID
+
+from criteria_pattern import Operator
+from criteria_pattern.converters import FilterFieldRule, SimpleUrlToCriteriaConverter
+
+criteria = SimpleUrlToCriteriaConverter.convert(
+    url='identifier=3fa85f64-5717-4562-b3fc-2c963f66afa6&postal_code=00123',
+    valid_fields=['identifier', 'postal_code'],
+    valid_operators=[Operator.EQUAL, Operator.IN],
+    field_rules={
+        'identifier': FilterFieldRule(operators={Operator.EQUAL, Operator.IN}, parse_value=UUID),
+        'postal_code': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str),
+    },
+)
+```
+
+- `FilterFieldRule(operators, parse_value=None)`: `operators` is a non-empty iterable of `Operator`; `parse_value` is a callable for one raw value, or a `value_object_pattern` `ValueObject` subclass, which is called with `value=` and the filter receives its `.value`.
+- With `field_rules` set, every filter field needs a rule and the `valid_*` allowlists still apply.
+- URL converters pass raw strings to rules that have `parse_value` instead of inferring types. Rules with only `operators` keep type inference.
+- List and range operators are parsed element by element after shape checks. Null checks skip parsing. Body field references are not parsed.
+- Missing rules, disallowed operators, and parse failures (including value object validation) raise `IntegrityError` naming the field.
+- Value objects in `parse_value` receive `title=<converter name>` and `parameter=<field>`, so value object validation messages, including custom ones that use the class name, name the converter and field instead of the class (skipped when the value object constructor does not accept them).
+- SQL converters also accept `field_rules` as the last `convert()` argument. They enforce only `operators` (values are already typed, so `parse_value` is ignored), key rules by criteria field name before `columns_mapping`, check every filter in composed criteria, and raise `IntegrityError` for a missing rule or disallowed operator. The same mapping can be shared with the request converters.
+
 ## Pagination Output
 
 SQL converters render:

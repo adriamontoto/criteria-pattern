@@ -255,6 +255,7 @@ Use this rule of thumb:
 | Selected columns | SQL identifier injection | `valid_columns` allowlist (validation on by default) |
 | Filter and order fields | SQL identifier injection | `valid_fields` when parsing; `valid_columns` with mapped SQL column names when converting |
 | Operators | Query behavior abuse | `valid_operators` allowlist with only the operators you expose |
+| Field and operator combinations, value types | Unexpected comparisons such as `identifier CONTAINS 'abc'` | `field_rules` with `FilterFieldRule` in request converters, and optionally SQL converters ([guide](docs/converters/README.md#per-field-filter-rules)) |
 | Directions | Query behavior abuse | `valid_directions` allowlist |
 | Page size and page number | Expensive queries / overflow | strict `max_page_size` / `max_page_number` (validation on by default) |
 

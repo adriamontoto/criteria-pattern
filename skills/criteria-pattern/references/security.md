@@ -143,6 +143,7 @@ Expose only the operators each endpoint needs:
 - Numeric ranges often need `GREATER_OR_EQUAL` and `LESS_OR_EQUAL`.
 - Admin-only screens may need `IS_NULL`, `IN`, or `BETWEEN`.
 - Avoid broad wildcard-heavy operators unless the database and indexes can handle them.
+- `valid_fields` and `valid_operators` are independent. Use request converter `field_rules` with `FilterFieldRule` to restrict operators per field and parse values strictly.
 
 ## Errors To Expect
 

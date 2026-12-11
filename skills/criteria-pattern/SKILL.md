@@ -61,6 +61,8 @@ For filters and orders on top-level JSON strings, use `JsonField` in the SQL con
 
 For same-row column comparisons, use `FieldReference` and allowlist every referenced field after mapping. See the operand rules and example in `references/converters.md`.
 
+To restrict operators per field and parse request values strictly (for example as `UUID`, or through a `value_object_pattern` value object), pass `field_rules={field: FilterFieldRule(...)}` to the request converters. SQL converters accept the same `field_rules` and enforce only the per-field operators. See the per-field filter rules section in `references/converters.md`.
+
 ## Secure Production Recipe
 
 For public APIs:

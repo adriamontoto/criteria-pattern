@@ -3,12 +3,15 @@ Test UrlToCriteriaConverter class.
 """
 
 from urllib.parse import quote_plus
+from uuid import UUID
 
 from object_mother_pattern.mothers import IntegerMother, StringMother
 from pytest import mark, raises as assert_raises
+from value_object_pattern import process, validation
+from value_object_pattern.usables import StringValueObject
 
 from criteria_pattern import Criteria, Direction, Filter, Operator, Order
-from criteria_pattern.converters import CriteriaToPostgresqlConverter, UrlToCriteriaConverter
+from criteria_pattern.converters import CriteriaToPostgresqlConverter, FilterFieldRule, UrlToCriteriaConverter
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -2504,10 +2507,7 @@ def test_url_to_criteria_converter_rejects_ignore_case_without_opt_in() -> None:
     """
     with assert_raises(
         expected_exception=IntegrityError,
-        match=(
-            r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify ignore_case '
-            r'unless allow_ignore_case is enabled\.$'
-        ),
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify ignore_case unless allow_ignore_case is enabled\.$',  # noqa: E501
     ):
         UrlToCriteriaConverter.convert(
             url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=a&filters[0][ignore_case]=true',
@@ -2576,10 +2576,7 @@ def test_url_to_criteria_converter_rejects_invalid_ignore_case_flag() -> None:
     """
     with assert_raises(
         expected_exception=IntegrityError,
-        match=(
-            r'^UrlToCriteriaConverter filter <<<filters\[3\]>>> has invalid ignore_case value <<<yes>>>; '
-            r'expected <<<true>>> or <<<false>>>\.$'
-        ),
+        match=r'^UrlToCriteriaConverter filter <<<filters\[3\]>>> has invalid ignore_case value <<<yes>>>; expected <<<true>>> or <<<false>>>\.$',  # noqa: E501
     ):
         UrlToCriteriaConverter.convert(
             url='?filters[3][field]=name&filters[3][operator]=EQUAL&filters[3][value]=a&filters[3][ignore_case]=yes',
@@ -2596,10 +2593,7 @@ def test_url_to_criteria_converter_rejects_unsupported_operator_with_ignore_case
     """
     with assert_raises(
         expected_exception=IntegrityError,
-        match=(
-            r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: '
-            r'Operator <<<GREATER>>> does not support ignore_case\.$'
-        ),
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<GREATER>>> does not support ignore_case\.$',  # noqa: E501
     ):
         UrlToCriteriaConverter.convert(
             url='?filters[0][field]=name&filters[0][operator]=GREATER&filters[0][value]=a&filters[0][ignore_case]=true',
@@ -2646,13 +2640,428 @@ def test_url_to_criteria_converter_without_ignore_case_is_case_sensitive() -> No
 def test_url_to_criteria_converter_propagates_filter_error_without_ignore_case() -> None:
     """
     Test that a Filter validation error is raised unchanged when the filter does not use ignore_case.
+
+    value_object_pattern renames validator classes in its messages in a non-deterministic order, so the same error can
+    start with `Filter` or `TrimmedFilter`. The pattern accepts both and checks the rest of the message exactly.
     """
     with assert_raises(
         expected_exception=IntegrityError,
-        match=r'^Filter field <<< name>>> contains leading or trailing whitespaces\. Only trimmed values are allowed\.$',
+        match=r'^(Trimmed)?Filter field <<< name>>> contains leading or trailing whitespaces\. Only trimmed values are allowed\.$',  # noqa: E501
     ):
         UrlToCriteriaConverter.convert(
             url='?filters[0][field]=%20name&filters[0][operator]=EQUAL&filters[0][value]=a',
             valid_fields=[' name'],
             valid_operators=[Operator.EQUAL],
         )
+
+
+class _UppercaseCountryValueObject(StringValueObject):
+    """
+    String value object that uppercases its value, used to test field rule value objects.
+    """
+
+    @process(order=0)
+    def _uppercase(self, value: str) -> str:
+        """
+        Uppercase the value.
+
+        Args:
+            value (str): The value to normalize.
+
+        Returns:
+            str: The uppercased value.
+        """
+        return value.upper()
+
+
+class _CountryCodeValueObject(StringValueObject):
+    """
+    String value object that only accepts two letters, used to test field rule value object error messages.
+    """
+
+    @validation(order=0)
+    def _ensure_two_letters(self, value: str) -> None:
+        """
+        Ensure the value has exactly two letters.
+
+        Args:
+            value (str): The value to validate.
+
+        Raises:
+            ValueError: If the value is not two letters.
+        """
+        if len(value) != 2 or not value.isalpha():
+            raise ValueError(f'_CountryCodeValueObject value <<<{value}>>> must be two letters.')
+
+
+class _ValueOnlyCountryCodeValueObject(_CountryCodeValueObject):
+    """
+    Two letter value object whose constructor only accepts value, used to test the title and parameter fallback.
+    """
+
+    def __init__(self, *, value: str) -> None:
+        """
+        Build the value object without title or parameter.
+
+        Args:
+            value (str): The value.
+        """
+        super().__init__(value=value)
+
+
+def _parser_must_not_be_called(value: object) -> object:
+    """
+    Fail the test when a field rule parser runs.
+
+    Args:
+        value (object): The value passed to the parser.
+
+    Raises:
+        AssertionError: Always.
+    """
+    raise AssertionError(f'Parser must not be called for <<<{value}>>>.')
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_keeps_raw_text_instead_of_inferring_type() -> None:
+    """
+    Test a field rule receives the raw query string, so numeric-looking text stays text.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=postal_code&filters[0][operator]=EQUAL&filters[0][value]=00123',
+        valid_fields=['postal_code'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'postal_code': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str)},
+    )
+
+    assert criteria.filters == [Filter(field='postal_code', operator=Operator.EQUAL, value='00123')]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_value() -> None:
+    """
+    Test a field rule converts a scalar value with parse_value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=identifier&filters[0][operator]=EQUAL&filters[0][value]=3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        valid_fields=['identifier'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'identifier': FilterFieldRule(operators={Operator.EQUAL}, parse_value=UUID)},
+    )
+
+    assert criteria.filters == [
+        Filter(field='identifier', operator=Operator.EQUAL, value=UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'))
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_each_in_value() -> None:
+    """
+    Test a field rule parses every element of an IN value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=identifier&filters[0][operator]=IN&filters[0][value]=3fa85f64-5717-4562-b3fc-2c963f66afa6,6fa459ea-ee8a-3ca4-894e-db77e160355e',
+        valid_fields=['identifier'],
+        valid_operators=[Operator.IN],
+        field_rules={'identifier': FilterFieldRule(operators={Operator.IN}, parse_value=UUID)},
+    )
+
+    assert criteria.filters == [
+        Filter(
+            field='identifier',
+            operator=Operator.IN,
+            value=[UUID('3fa85f64-5717-4562-b3fc-2c963f66afa6'), UUID('6fa459ea-ee8a-3ca4-894e-db77e160355e')],
+        ),
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_each_between_value() -> None:
+    """
+    Test a field rule parses both bounds of a BETWEEN value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=age&filters[0][operator]=BETWEEN&filters[0][value]=18,65',
+        valid_fields=['age'],
+        valid_operators=[Operator.BETWEEN],
+        field_rules={'age': FilterFieldRule(operators={Operator.BETWEEN}, parse_value=int)},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.BETWEEN, value=[18, 65])]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_skips_parser_for_null_check() -> None:
+    """
+    Test a field rule does not call its parser for IS_NULL.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=deleted_at&filters[0][operator]=IS_NULL&filters[0][value]=',
+        valid_fields=['deleted_at'],
+        valid_operators=[Operator.IS_NULL],
+        field_rules={
+            'deleted_at': FilterFieldRule(operators={Operator.IS_NULL}, parse_value=_parser_must_not_be_called)
+        },
+    )
+
+    assert criteria.filters == [Filter(field='deleted_at', operator=Operator.IS_NULL, value=None)]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_each_not_in_value() -> None:
+    """
+    Test a field rule parses every element of a NOT_IN value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=age&filters[0][operator]=NOT_IN&filters[0][value]=18,65',
+        valid_fields=['age'],
+        valid_operators=[Operator.NOT_IN],
+        field_rules={'age': FilterFieldRule(operators={Operator.NOT_IN}, parse_value=int)},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.NOT_IN, value=[18, 65])]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_each_not_between_value() -> None:
+    """
+    Test a field rule parses both bounds of a NOT_BETWEEN value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=age&filters[0][operator]=NOT_BETWEEN&filters[0][value]=18,65',
+        valid_fields=['age'],
+        valid_operators=[Operator.NOT_BETWEEN],
+        field_rules={'age': FilterFieldRule(operators={Operator.NOT_BETWEEN}, parse_value=int)},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.NOT_BETWEEN, value=[18, 65])]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_each_overlap_value() -> None:
+    """
+    Test a field rule parses every element of an OVERLAPS value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=tags&filters[0][operator]=OVERLAPS&filters[0][value]=red,blue',
+        valid_fields=['tags'],
+        valid_operators=[Operator.OVERLAPS],
+        field_rules={'tags': FilterFieldRule(operators={Operator.OVERLAPS}, parse_value=str.upper)},
+    )
+
+    assert criteria.filters == [Filter(field='tags', operator=Operator.OVERLAPS, value=['RED', 'BLUE'])]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_each_not_overlap_value() -> None:
+    """
+    Test a field rule parses every element of a NOT_OVERLAPS value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=tags&filters[0][operator]=NOT_OVERLAPS&filters[0][value]=red,blue',
+        valid_fields=['tags'],
+        valid_operators=[Operator.NOT_OVERLAPS],
+        field_rules={'tags': FilterFieldRule(operators={Operator.NOT_OVERLAPS}, parse_value=str.upper)},
+    )
+
+    assert criteria.filters == [Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['RED', 'BLUE'])]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_skips_parser_for_not_null_check() -> None:
+    """
+    Test a field rule does not call its parser for IS_NOT_NULL.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=deleted_at&filters[0][operator]=IS_NOT_NULL&filters[0][value]=',
+        valid_fields=['deleted_at'],
+        valid_operators=[Operator.IS_NOT_NULL],
+        field_rules={
+            'deleted_at': FilterFieldRule(operators={Operator.IS_NOT_NULL}, parse_value=_parser_must_not_be_called)
+        },
+    )
+
+    assert criteria.filters == [Filter(field='deleted_at', operator=Operator.IS_NOT_NULL, value=None)]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_parses_value_with_ignore_case() -> None:
+    """
+    Test a field rule parses the value of a case-insensitive filter and keeps ignore_case.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=abc&filters[0][ignore_case]=true',
+        allow_ignore_case=True,
+        valid_fields=['name'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'name': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str.upper)},
+    )
+
+    assert criteria.filters == [Filter(field='name', operator=Operator.EQUAL, value='ABC', ignore_case=True)]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_rejects_operator_not_in_rule() -> None:
+    """
+    Test a field rule rejects an operator it does not list, even when the endpoint allows it.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='UrlToCriteriaConverter filter field <<<postal_code>>> does not allow operator <<<IN>>>. Allowed operators are <<<EQUAL>>>.',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=postal_code&filters[0][operator]=IN&filters[0][value]=00123,00124',
+            valid_fields=['postal_code'],
+            valid_operators=[Operator.EQUAL, Operator.IN],
+            field_rules={'postal_code': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str)},
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_requires_rule_for_every_field() -> None:
+    """
+    Test that configured field rules require a rule for every filter field.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='UrlToCriteriaConverter filter field <<<hostname>>> has no field rule.',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=hostname&filters[0][operator]=EQUAL&filters[0][value]=example.com',
+            valid_fields=['hostname', 'postal_code'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'postal_code': FilterFieldRule(operators={Operator.EQUAL})},
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_reports_invalid_value() -> None:
+    """
+    Test a value the field rule cannot parse raises IntegrityError with the field name.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='UrlToCriteriaConverter filter field <<<identifier>>> has invalid value <<<abc>>>: badly formed hexadecimal UUID string',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=identifier&filters[0][operator]=EQUAL&filters[0][value]=abc',
+            valid_fields=['identifier'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'identifier': FilterFieldRule(operators={Operator.EQUAL}, parse_value=UUID)},
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_resolves_field_alias_before_lookup() -> None:
+    """
+    Test field rules are looked up by the mapped field name.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=zip&filters[0][operator]=EQUAL&filters[0][value]=00123',
+        fields_mapping={'zip': 'postal_code'},
+        valid_fields=['postal_code'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'postal_code': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str)},
+    )
+
+    assert criteria.filters == [Filter(field='postal_code', operator=Operator.EQUAL, value='00123')]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_uses_value_object() -> None:
+    """
+    Test a value object class given as parse_value validates and normalizes each value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=country&filters[0][operator]=IN&filters[0][value]=es,fr',
+        valid_fields=['country'],
+        valid_operators=[Operator.IN],
+        field_rules={'country': FilterFieldRule(operators={Operator.IN}, parse_value=_UppercaseCountryValueObject)},
+    )
+
+    assert criteria.filters == [Filter(field='country', operator=Operator.IN, value=['ES', 'FR'])]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_reports_value_object_error_with_converter_and_field() -> None:
+    """
+    Test a value object error names the converter and the field instead of the value object class.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='UrlToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: UrlToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=country&filters[0][operator]=EQUAL&filters[0][value]=e1',
+            valid_fields=['country'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'country': FilterFieldRule(operators={Operator.EQUAL}, parse_value=_CountryCodeValueObject)},
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_reports_value_object_error_for_list_element() -> None:
+    """
+    Test a value object error in an IN list names the invalid element.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='UrlToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: UrlToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=country&filters[0][operator]=IN&filters[0][value]=es,e1',
+            valid_fields=['country'],
+            valid_operators=[Operator.IN],
+            field_rules={'country': FilterFieldRule(operators={Operator.IN}, parse_value=_CountryCodeValueObject)},
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_keeps_value_object_name_when_it_does_not_accept_title() -> None:
+    """
+    Test a value object whose constructor does not accept title and parameter keeps its own name in the error.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='UrlToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: _ValueOnlyCountryCodeValueObject value <<<e1>>> must be two letters.',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=country&filters[0][operator]=EQUAL&filters[0][value]=e1',
+            valid_fields=['country'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={
+                'country': FilterFieldRule(operators={Operator.EQUAL}, parse_value=_ValueOnlyCountryCodeValueObject)
+            },
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_keeps_endpoint_allowlists() -> None:
+    """
+    Test the endpoint operator allowlist still applies when a field rule allows the operator.
+    """
+    with assert_raises(
+        expected_exception=InvalidOperatorError,
+        match='Invalid operator specified <<<IN>>>. Valid operators are <<<EQUAL>>>.',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=postal_code&filters[0][operator]=IN&filters[0][value]=00123,00124',
+            valid_fields=['postal_code'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'postal_code': FilterFieldRule(operators={Operator.EQUAL, Operator.IN}, parse_value=str)},
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_field_rule_without_value_parsing_keeps_type_inference() -> None:
+    """
+    Test a field rule without parse_value keeps the generic type inference.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=age&filters[0][operator]=EQUAL&filters[0][value]=18',
+        valid_fields=['age'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'age': FilterFieldRule(operators={Operator.EQUAL})},
+    )
+
+    assert criteria.filters == [Filter(field='age', operator=Operator.EQUAL, value=18)]

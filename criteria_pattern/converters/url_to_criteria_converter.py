@@ -11,6 +11,7 @@ from criteria_pattern import Criteria, Direction, Filter, Operator, Order
 from criteria_pattern.errors import IntegrityError
 
 from ._base_url_converter import BaseUrlConverter
+from .filter_field_rule import FilterFieldRule
 
 
 class UrlToCriteriaConverter(BaseUrlConverter):
@@ -86,6 +87,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         fields_mapping: Mapping[str, str] | None = None,
         allow_ignore_case: bool = False,
         ignore_case_fields: Sequence[str] | None = None,
+        field_rules: Mapping[str, FilterFieldRule] | None = None,
         check_field_injection: bool = True,
         check_operator_injection: bool = True,
         check_direction_injection: bool = True,
@@ -111,6 +113,10 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
             allow_ignore_case (bool): Accept the ignore_case flag. Default False.
             ignore_case_fields (Sequence[str], optional): Allowed mapped fields for case-insensitive filters.
+            field_rules (Mapping[str, FilterFieldRule], optional): Per-field operators and value parsing, keyed by
+            mapped field name. When set, every filter field needs a rule and the `valid_*` allowlists still
+            apply. Fields whose rule parses values receive the raw query string instead of an inferred type.
+            Default `None`.
             check_field_injection (bool, optional): Validate fields against `valid_fields`. Default `True`.
             check_operator_injection (bool, optional): Validate operators against `valid_operators`. Default `True`.
             check_direction_injection (bool, optional): Validate directions against `valid_directions`. Default `True`.
@@ -128,6 +134,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         Raises:
             IntegrityError: If the query is malformed.
             IntegrityError: If a structural limit is exceeded.
+            IntegrityError: If a filter field has no rule, its rule rejects the operator, or a value cannot be parsed.
             InvalidColumnError: Field not allowed when `check_field_injection` is enabled.
             InvalidOperatorError: Operator not allowed when `check_operator_injection` is enabled.
             InvalidDirectionError: Direction not allowed when `check_direction_injection` is enabled.
@@ -161,6 +168,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             fields_mapping=fields_mapping,
             allow_ignore_case=allow_ignore_case,
             ignore_case_fields=ignore_case_fields,
+            field_rules=field_rules,
             max_filters=max_filters,
             max_in_values=max_in_values,
         )
@@ -221,6 +229,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         fields_mapping: Mapping[str, str],
         allow_ignore_case: bool,
         ignore_case_fields: Sequence[str] | None,
+        field_rules: Mapping[str, FilterFieldRule] | None,
         max_filters: int,
         max_in_values: int,
     ) -> list[Filter[Any]]:
@@ -232,6 +241,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
             allow_ignore_case (bool): Whether URL filters may specify ignore_case.
             ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
+            field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
 
         Raises:
             IntegrityError: If the filter index is not an integer.
@@ -243,6 +253,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             IntegrityError: If ignore_case is disabled, invalid, or unsupported for the field or operator.
             IntegrityError: If the filter value is invalid.
             IntegrityError: If a list value exceeds its size limit.
+            IntegrityError: If a field rule is missing, rejects the operator, or cannot parse the value.
 
         Returns:
             list[Filter]: The parsed list of filter criteria.
@@ -300,11 +311,13 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             if ignore_case and ignore_case_fields is not None and actual_field not in ignore_case_fields:
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<filters[{idx}]>>> field <<<{actual_field}>>> does not allow ignore_case.')  # noqa: E501  # fmt: skip
 
+            rule = cls._resolve_field_rule(field=actual_field, operator=operator, field_rules=field_rules)
             try:
                 parsed_value = cls._parse_filter_value(
                     raw_value=value_raw,
                     operator=operator,
                     max_in_values=max_in_values,
+                    infer_types=rule is None or not rule.has_value_parsing(),
                 )
 
             except IntegrityError as error:
@@ -318,6 +331,8 @@ class UrlToCriteriaConverter(BaseUrlConverter):
                     parsed_value = [part.strip() for part in value_raw.split(',') if part.strip()]
                 else:
                     parsed_value = value_raw
+
+            parsed_value = cls._apply_field_rule(field=actual_field, operator=operator, value=parsed_value, rule=rule)
             try:
                 filters.append(
                     Filter(field=actual_field, operator=operator, value=parsed_value, ignore_case=ignore_case)
@@ -330,13 +345,23 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         return filters
 
     @classmethod
-    def _parse_filter_value(cls, *, raw_value: str | None, operator: Operator, max_in_values: int) -> object:
+    def _parse_filter_value(
+        cls,
+        *,
+        raw_value: str | None,
+        operator: Operator,
+        max_in_values: int,
+        infer_types: bool = True,
+    ) -> object:
         """
         Parse a raw filter value according to operator value-shape requirements.
 
         Args:
             raw_value (str | None): The raw value from the query parameter.
             operator (Operator): The operator to use for parsing.
+            max_in_values (int): Maximum number of values allowed in a list.
+            infer_types (bool, optional): Convert raw strings to primitives. `False` keeps raw strings for a field rule.
+            Default `True`.
 
         Raises:
             IntegrityError: If the raw value is missing.
@@ -359,25 +384,26 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             if len(parts) != 2:
                 raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{raw_value}>>> expects exactly two comma-separated values.')  # noqa: E501  # fmt: skip
 
-            return [cls._convert_primitive(value=part) for part in parts]
+            return [cls._convert_primitive(value=part) if infer_types else part for part in parts]
 
         if operator in (Operator.IN, Operator.NOT_IN):
-            return cls._parse_list_values(raw_value=raw_value, max_in_values=max_in_values)
+            return cls._parse_list_values(raw_value=raw_value, max_in_values=max_in_values, infer_types=infer_types)
 
         if operator in (Operator.OVERLAPS, Operator.NOT_OVERLAPS):
-            values = cls._parse_list_values(raw_value=raw_value, max_in_values=max_in_values)
+            values = cls._parse_list_values(raw_value=raw_value, max_in_values=max_in_values, infer_types=infer_types)
             return cls._validate_overlap_values(value=values)
 
-        return cls._convert_primitive(value=raw_value)
+        return cls._convert_primitive(value=raw_value) if infer_types else raw_value
 
     @classmethod
-    def _parse_list_values(cls, *, raw_value: str, max_in_values: int) -> list[Any]:
+    def _parse_list_values(cls, *, raw_value: str, max_in_values: int, infer_types: bool = True) -> list[Any]:
         """
         Parse a comma-separated filter value and enforce the list size limit.
 
         Args:
             raw_value (str): The raw value from the query parameter.
             max_in_values (int): Maximum number of values allowed.
+            infer_types (bool, optional): Convert raw strings to primitives. Default `True`.
 
         Raises:
             IntegrityError: If the list is empty.
@@ -390,7 +416,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         if not parts:
             raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{raw_value}>>> expects at least one comma-separated value.')  # noqa: E501  # fmt: skip
 
-        parsed_values = [cls._convert_primitive(value=part) for part in parts]
+        parsed_values = [cls._convert_primitive(value=part) if infer_types else part for part in parts]
         cls._ensure_sequence_size(
             values=parsed_values,
             limit=max_in_values,

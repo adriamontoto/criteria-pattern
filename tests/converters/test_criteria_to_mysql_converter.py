@@ -11,7 +11,7 @@ from pytest import mark, raises as assert_raises
 from sqlglot import parse_one
 
 from criteria_pattern import Criteria, Direction, FieldReference, Filter, JsonField, Operator, Order
-from criteria_pattern.converters import CriteriaToMysqlConverter
+from criteria_pattern.converters import CriteriaToMysqlConverter, FilterFieldRule
 from criteria_pattern.errors import (
     IntegrityError,
     InvalidColumnError,
@@ -4134,4 +4134,116 @@ def test_criteria_to_mysql_converter_rejects_case_insensitive_overlap_on_a_json_
             columns_mapping={'tags': JsonField(column='metadata', key='tags')},
             valid_columns=['metadata'],
             valid_operators=[Operator.OVERLAPS],
+        )
+
+
+def _field_rule_parser_must_not_be_called(value: object) -> object:
+    """
+    Fail the test when a field rule parser runs.
+
+    Args:
+        value (object): The value passed to the parser.
+
+    Raises:
+        AssertionError: Always.
+    """
+    raise AssertionError(f'Parser must not be called for <<<{value}>>>.')
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_field_rule_allows_listed_operator_without_parsing_value() -> None:
+    """
+    Test CriteriaToMysqlConverter accepts an operator listed in the field rule and does not run the rule parser.
+    """
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')]),
+        table='user',
+        valid_columns=['status'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={
+            'status': FilterFieldRule(
+                operators={Operator.EQUAL, Operator.IN},
+                parse_value=_field_rule_parser_must_not_be_called,
+            ),
+        },
+    )
+
+    assert query == 'SELECT * FROM `user` WHERE `status` = %s;'  # noqa: S608
+    assert parameters == ['active']
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_field_rule_uses_criteria_field_before_columns_mapping() -> None:
+    """
+    Test CriteriaToMysqlConverter looks up field rules by criteria field name, before columns_mapping is applied.
+    """
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')]),
+        table='user',
+        columns_mapping={'status': 'user_status'},
+        valid_columns=['user_status'],
+        valid_operators=[Operator.EQUAL],
+        field_rules={'status': FilterFieldRule(operators={Operator.EQUAL})},
+    )
+
+    assert query == 'SELECT * FROM `user` WHERE `user_status` = %s;'  # noqa: S608
+    assert parameters == ['active']
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_field_rule_rejects_operator_not_in_rule() -> None:
+    """
+    Test CriteriaToMysqlConverter rejects an operator that is missing from its field rule.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='CriteriaToMysqlConverter filter field <<<status>>> does not allow operator <<<CONTAINS>>>. Allowed operators are <<<EQUAL, IN>>>.',  # noqa: E501
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=Criteria(filters=[Filter(field='status', operator=Operator.CONTAINS, value='act')]),
+            table='user',
+            valid_columns=['status'],
+            valid_operators=[Operator.EQUAL, Operator.IN, Operator.CONTAINS],
+            field_rules={'status': FilterFieldRule(operators={Operator.EQUAL, Operator.IN})},
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_field_rule_requires_rule_for_every_field() -> None:
+    """
+    Test CriteriaToMysqlConverter requires a field rule for every filter field when field rules are configured.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='CriteriaToMysqlConverter filter field <<<name>>> has no field rule.',
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')]),
+            table='user',
+            valid_columns=['status', 'name'],
+            valid_operators=[Operator.EQUAL],
+            field_rules={'status': FilterFieldRule(operators={Operator.EQUAL})},
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_field_rule_checks_filters_inside_composed_criteria() -> None:
+    """
+    Test CriteriaToMysqlConverter applies field rules to filters nested in OR and NOT criteria.
+    """
+    active = Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')])
+    not_archived = ~Criteria(filters=[Filter(field='status', operator=Operator.CONTAINS, value='archived')])
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match='CriteriaToMysqlConverter filter field <<<status>>> does not allow operator <<<CONTAINS>>>. Allowed operators are <<<EQUAL>>>.',  # noqa: E501
+    ):
+        CriteriaToMysqlConverter.convert(
+            criteria=active | not_archived,
+            table='user',
+            valid_columns=['status'],
+            valid_operators=[Operator.EQUAL, Operator.CONTAINS],
+            field_rules={'status': FilterFieldRule(operators={Operator.EQUAL})},
         )

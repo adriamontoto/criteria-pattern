@@ -10,6 +10,7 @@ from criteria_pattern.errors import IntegrityError, InvalidColumnError, InvalidT
 from criteria_pattern.models.criteria import AndCriteria, NotCriteria, OrCriteria
 
 from ._base_converter import BaseConverter
+from .filter_field_rule import FilterFieldRule
 
 
 class BaseSqlConverter(BaseConverter):
@@ -58,6 +59,7 @@ class BaseSqlConverter(BaseConverter):
         max_criteria_depth: int,
         max_in_values: int,
         max_operator_allowlist: int,
+        field_rules: Mapping[str, FilterFieldRule] | None = None,
     ) -> None:
         """
         Run every enabled validation step for a SQL conversion request.
@@ -69,6 +71,7 @@ class BaseSqlConverter(BaseConverter):
             InvalidTableError: If the table is not allowed.
             InvalidColumnError: If a selected, mapped, or criteria column is not allowed.
             InvalidOperatorError: If an operator is not allowed.
+            IntegrityError: If a filter field has no rule or its rule does not allow the operator.
             InvalidDirectionError: If a direction is not allowed.
             PaginationBoundsError: If pagination exceeds its maximum.
         """
@@ -108,6 +111,9 @@ class BaseSqlConverter(BaseConverter):
                 valid_operators=list(valid_operators) if valid_operators is not None else [],
             )
 
+        if field_rules is not None:
+            cls._validate_field_rules(criteria=criteria, field_rules=field_rules)
+
         if check_direction_injection:
             cls._validate_directions(
                 criteria=criteria,
@@ -119,6 +125,30 @@ class BaseSqlConverter(BaseConverter):
                 criteria=criteria,
                 max_page_size=max_page_size,
                 max_page_number=max_page_number,
+            )
+
+    @classmethod
+    def _validate_field_rules(cls, *, criteria: Criteria, field_rules: Mapping[str, FilterFieldRule]) -> None:
+        """
+        Validate every filter operator against the rule for its criteria field.
+
+        Rules are keyed by criteria field name, before `columns_mapping` is applied, so the same rules can be shared
+        with the request converters. Only `FilterFieldRule.operators` is enforced; values are already typed, so
+        `parse_value` is not applied.
+
+        Args:
+            criteria (Criteria): Criteria tree to validate, including composed criteria.
+            field_rules (Mapping[str, FilterFieldRule]): Rules by criteria field name.
+
+        Raises:
+            IntegrityError: If a filter field has no rule.
+            IntegrityError: If a field rule does not allow the filter operator.
+        """
+        for filter in cls._iter_criteria_filters(criteria=criteria):
+            cls._resolve_field_rule(
+                field=filter.field,
+                operator=Operator(value=filter.operator),
+                field_rules=field_rules,
             )
 
     @staticmethod

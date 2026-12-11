@@ -2,17 +2,19 @@
 Shared validation helpers for every converter.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from math import isfinite
 from typing import Any
 
 from criteria_pattern import Criteria, Direction, Operator
 from criteria_pattern.errors import IntegrityError, InvalidDirectionError, InvalidOperatorError, PaginationBoundsError
 
+from .filter_field_rule import FilterFieldRule
+
 
 class BaseConverter:
     """
-    Provide allowlist, pagination, and overlap validation shared by every converter.
+    Provide allowlist, field rule, pagination, and overlap validation shared by every converter.
 
     ***This class is internal. Use the concrete converters exported by `criteria_pattern.converters`.***
     """
@@ -117,3 +119,40 @@ class BaseConverter:
             raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require finite numeric values.')
 
         return list(value)
+
+    @classmethod
+    def _resolve_field_rule(
+        cls,
+        *,
+        field: object,
+        operator: Operator,
+        field_rules: Mapping[str, FilterFieldRule] | None,
+    ) -> FilterFieldRule | None:
+        """
+        Find the rule for a mapped filter field and check that it allows the operator.
+
+        Args:
+            field (object): Filter field after applying the fields mapping.
+            operator (Operator): Filter operator.
+            field_rules (Mapping[str, FilterFieldRule] | None): Rules by mapped field name; `None` turns rules off.
+
+        Raises:
+            IntegrityError: If rules are configured and the field has no rule.
+            IntegrityError: If the field rule does not allow the operator.
+
+        Returns:
+            FilterFieldRule | None: The field rule, or `None` when rules are off or the field is not a string. Invalid
+            fields are reported later by `Filter` validation.
+        """
+        if field_rules is None or not isinstance(field, str):
+            return None
+
+        rule = field_rules.get(field)
+        if rule is None:
+            raise IntegrityError(message=f'{cls.__name__} filter field <<<{field}>>> has no field rule.')
+
+        if operator not in rule.operators:
+            allowed_operators = ', '.join(sorted(allowed.name for allowed in rule.operators))
+            raise IntegrityError(message=f'{cls.__name__} filter field <<<{field}>>> does not allow operator <<<{operator.name}>>>. Allowed operators are <<<{allowed_operators}>>>.')  # noqa: E501  # fmt: skip
+
+        return rule

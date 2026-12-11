@@ -10,6 +10,7 @@ from criteria_pattern import Criteria, Filter, Operator
 from criteria_pattern.errors import IntegrityError
 
 from ._base_url_converter import BaseUrlConverter
+from .filter_field_rule import FilterFieldRule
 
 
 class SimpleUrlToCriteriaConverter(BaseUrlConverter):
@@ -81,6 +82,7 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
         url: str,
         fields_mapping: Mapping[str, str] | None = None,
         suffix_operator_mapping: Mapping[str, Operator] | None = None,
+        field_rules: Mapping[str, FilterFieldRule] | None = None,
         check_field_injection: bool = True,
         check_operator_injection: bool = True,
         check_pagination_bounds: bool = True,
@@ -102,6 +104,10 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
             url (str): URL or query string; each non-pagination parameter becomes an `AND` filter.
             fields_mapping (Mapping[str, str], optional): Public field names mapped to internal names.
             suffix_operator_mapping (Mapping[str, Operator], optional): Extra suffix aliases (for example `_gte`).
+            field_rules (Mapping[str, FilterFieldRule], optional): Per-field operators and value parsing, keyed by
+            mapped field name. When set, every filter field needs a rule and the `valid_*` allowlists still
+            apply. Fields whose rule parses values receive the raw query string instead of an inferred type.
+            Default `None`.
             check_field_injection (bool, optional): Validate fields against `valid_fields`. Default `True`.
             check_operator_injection (bool, optional): Validate operators against `valid_operators`. Default `True`.
             check_pagination_bounds (bool, optional): Cap `page_size` and `page_number`. Default `True`.
@@ -116,6 +122,7 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
         Raises:
             IntegrityError: If a parameter cannot be parsed.
             IntegrityError: If a structural limit is exceeded.
+            IntegrityError: If a filter field has no rule, its rule rejects the operator, or a value cannot be parsed.
             InvalidColumnError: Field not allowed when `check_field_injection` is enabled.
             InvalidOperatorError: Operator not allowed when `check_operator_injection` is enabled.
             PaginationBoundsError: If page size exceeds its maximum when bounds checking is enabled.
@@ -131,6 +138,7 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
             query_parameters=query_parameters,
             fields_mapping=fields_mapping,
             suffix_operator_mapping=suffix_operator_mapping,
+            field_rules=field_rules,
             max_filters=max_filters,
             max_in_values=max_in_values,
         )
@@ -227,6 +235,7 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
         query_parameters: Mapping[str, Sequence[str]],
         fields_mapping: Mapping[str, str],
         suffix_operator_mapping: Mapping[str, Operator],
+        field_rules: Mapping[str, FilterFieldRule] | None,
         max_filters: int,
         max_in_values: int,
     ) -> list[Filter[Any]]:
@@ -237,9 +246,11 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
             query_parameters (Mapping[str, Sequence[str]]): The query parameters from the URL.
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
             suffix_operator_mapping (Mapping[str, Operator]): The suffix operator mapping.
+            field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
 
         Raises:
             IntegrityError: If a filter value is invalid for its operator.
+            IntegrityError: If a field rule is missing, rejects the operator, or cannot parse the value.
             IntegrityError: If the number of filters exceeds its limit.
             IntegrityError: If a list value exceeds its size limit.
 
@@ -263,12 +274,14 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
                 suffix_operator_mapping=suffix_operator_mapping,
             )
             actual_field = fields_mapping.get(field_name, field_name)
+            rule = cls._resolve_field_rule(field=actual_field, operator=operator, field_rules=field_rules)
 
             try:
                 parsed_value = cls._parse_filter_value(
                     raw_values=values,
                     operator=operator,
                     max_in_values=max_in_values,
+                    infer_types=rule is None or not rule.has_value_parsing(),
                 )
 
             except IntegrityError as error:
@@ -278,6 +291,7 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
                 raw_value = ','.join(values)
                 raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{name}>>> has invalid value <<<{raw_value}>>> for operator <<<{operator.value}>>>.') from error  # noqa: E501  # fmt: skip
 
+            parsed_value = cls._apply_field_rule(field=actual_field, operator=operator, value=parsed_value, rule=rule)
             filters.append(Filter(field=actual_field, operator=operator, value=parsed_value))
 
         return filters
@@ -308,13 +322,23 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
         return name, suffix_operator_mapping['']
 
     @classmethod
-    def _parse_filter_value(cls, *, raw_values: Sequence[str], operator: Operator, max_in_values: int) -> object:
+    def _parse_filter_value(
+        cls,
+        *,
+        raw_values: Sequence[str],
+        operator: Operator,
+        max_in_values: int,
+        infer_types: bool = True,
+    ) -> object:
         """
         Parse the raw filter values based on the operator.
 
         Args:
             raw_values (Sequence[str]): The raw values from the query parameter.
             operator (Operator): The operator to use for parsing.
+            max_in_values (int): Maximum number of values allowed in a list.
+            infer_types (bool, optional): Convert raw strings to primitives. `False` keeps raw strings for a field rule.
+            Default `True`.
 
         Raises:
             IntegrityError: If a range value does not contain exactly two items.
@@ -329,24 +353,25 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
             return None
 
         if operator in (Operator.BETWEEN, Operator.NOT_BETWEEN):
-            return cls._parse_between_values(raw_values=raw_values)
+            return cls._parse_between_values(raw_values=raw_values, infer_types=infer_types)
 
         if operator in (Operator.IN, Operator.NOT_IN):
-            return cls._parse_list_values(raw_values=raw_values, max_in_values=max_in_values)
+            return cls._parse_list_values(raw_values=raw_values, max_in_values=max_in_values, infer_types=infer_types)
 
         if operator in (Operator.OVERLAPS, Operator.NOT_OVERLAPS):
-            values = cls._parse_list_values(raw_values=raw_values, max_in_values=max_in_values)
+            values = cls._parse_list_values(raw_values=raw_values, max_in_values=max_in_values, infer_types=infer_types)
             return cls._validate_overlap_values(value=values)
 
-        return cls._convert_primitive(value=raw_values[0])
+        return cls._convert_primitive(value=raw_values[0]) if infer_types else raw_values[0]
 
     @classmethod
-    def _parse_between_values(cls, *, raw_values: Sequence[str]) -> list[Any]:
+    def _parse_between_values(cls, *, raw_values: Sequence[str], infer_types: bool = True) -> list[Any]:
         """
         Parse between operator values.
 
         Args:
             raw_values (Sequence[str]): The raw values from the query parameter.
+            infer_types (bool, optional): Convert raw strings to primitives. Default `True`.
 
         Raises:
             IntegrityError: If exactly two values are not provided.
@@ -358,15 +383,23 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
         if len(parts) != 2:
             raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{",".join(raw_values)}>>> expects exactly two values.')  # noqa: E501  # fmt: skip
 
-        return [cls._convert_primitive(value=part) for part in parts]
+        return [cls._convert_primitive(value=part) if infer_types else part for part in parts]
 
     @classmethod
-    def _parse_list_values(cls, *, raw_values: Sequence[str], max_in_values: int) -> list[Any]:
+    def _parse_list_values(
+        cls,
+        *,
+        raw_values: Sequence[str],
+        max_in_values: int,
+        infer_types: bool = True,
+    ) -> list[Any]:
         """
         Parse list-valued operator values.
 
         Args:
             raw_values (Sequence[str]): The raw values from the query parameter.
+            max_in_values (int): Maximum number of values allowed.
+            infer_types (bool, optional): Convert raw strings to primitives. Default `True`.
 
         Raises:
             IntegrityError: If the list is empty.
@@ -379,7 +412,7 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
         if not parts:
             raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{",".join(raw_values)}>>> expects at least one value.')  # noqa: E501  # fmt: skip
 
-        parsed_values = [cls._convert_primitive(value=part) for part in parts]
+        parsed_values = [cls._convert_primitive(value=part) if infer_types else part for part in parts]
         cls._ensure_sequence_size(
             values=parsed_values,
             limit=max_in_values,

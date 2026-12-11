@@ -103,6 +103,7 @@ Test conventions:
 - Existing tests use `pytest.mark.unit_testing`.
 - Assertions are plain `assert`; Ruff permits `assert` in test files.
 - When asserting an exception, use `assert_raises(expected_exception=..., match=...)` to check its message as well.
+  Write the complete message as one inline string, not split across lines; add `# noqa: E501` when it is too long.
 - Test data helpers come from `object_mother_pattern` and `criteria_pattern.models.testing.mothers`.
 - Tests use `pytest-randomly`, so do not write assertions whose expected value depends on random object-mother output ordering or primitive conversion side effects.
 - Keep exact string and `to_primitives()` assertions deterministic. Prefer fixed values over object mothers when testing formatting or serialization output.

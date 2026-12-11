@@ -10,6 +10,7 @@ from criteria_pattern.errors import IntegrityError
 from criteria_pattern.models.criteria import AndCriteria, NotCriteria, OrCriteria
 
 from ._base_sql_converter import BaseSqlConverter
+from .filter_field_rule import FilterFieldRule
 
 
 class CriteriaToPostgresqlConverter(BaseSqlConverter):
@@ -70,6 +71,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
         max_criteria_depth: int = DEFAULT_MAX_CRITERIA_COMPOSITION_DEPTH,
         max_in_values: int = DEFAULT_MAX_IN_VALUES,
         max_operator_allowlist: int = DEFAULT_MAX_OPERATOR_ALLOWLIST,
+        field_rules: Mapping[str, FilterFieldRule] | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """
         Convert criteria into a PostgreSQL query and parameter mapping.
@@ -101,6 +103,10 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             max_criteria_depth (int, optional): Max `AND` / `OR` / `NOT` nesting depth. Default `32`.
             max_in_values (int, optional): Max values per `IN` / `NOT_IN` list. Default `100`.
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
+            field_rules (Mapping[str, FilterFieldRule], optional): Allowed operators per criteria field, keyed by
+            field name before `columns_mapping`. When set, every filter field needs a rule. Only `operators` is
+            enforced; `parse_value` is ignored because values are already typed.
+            Default `None`.
 
         Raises:
             IntegrityError: If criteria nesting exceeds `max_criteria_depth`.
@@ -113,6 +119,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             InvalidColumnError: If a mapping target is not allowed when column checking is enabled.
             InvalidColumnError: If a criteria field is not allowed when criteria checking is enabled.
             InvalidOperatorError: Operator not allowed when `check_operator_injection` is enabled.
+            IntegrityError: If a filter field has no rule or its rule does not allow the operator.
             InvalidDirectionError: Direction not allowed when `check_direction_injection` is enabled.
             PaginationBoundsError: If page size exceeds its maximum when `check_pagination_bounds` is enabled.
             PaginationBoundsError: If page number exceeds its maximum when `check_pagination_bounds` is enabled.
@@ -163,6 +170,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             max_criteria_depth=max_criteria_depth,
             max_in_values=max_in_values,
             max_operator_allowlist=max_operator_allowlist,
+            field_rules=field_rules,
         )
 
         quoted_columns = [

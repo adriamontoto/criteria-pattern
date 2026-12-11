@@ -128,6 +128,8 @@ criteria = BodyToCriteriaConverter.convert(
 
 Request converters validate after applying `fields_mapping`, so `valid_fields` should contain the mapped internal names.
 
+`valid_fields` and `valid_operators` are independent allowlists. To restrict which operators each field accepts and to parse its values strictly (for example as a `UUID` or through a value object), also pass `field_rules`. SQL converters accept the same `field_rules` and enforce the per-field operators again before rendering SQL. See [per-field filter rules](../converters/README.md#per-field-filter-rules).
+
 ## SQL Converter Validation
 
 Enable SQL converter checks when table names, selected columns or criteria fields might be affected by request data.

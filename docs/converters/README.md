@@ -283,6 +283,100 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 For user-facing APIs, prefer mapping in the request converter so the final criteria contains internal field names before SQL conversion.
 
+## Per-field filter rules
+
+`valid_fields` and `valid_operators` are checked separately, so allowing `identifier`, `hostname`, and `CONTAINS` also allows `identifier CONTAINS 'abc'`. Pass `field_rules` to `BodyToCriteriaConverter`, `UrlToCriteriaConverter`, or `SimpleUrlToCriteriaConverter` to define, for each field, which operators it accepts and how its values are parsed. Rules are opt-in; without `field_rules` the converters behave as before.
+
+A `FilterFieldRule` has:
+
+- `operators`: the operators accepted for the field.
+- `parse_value` (optional): a callable that converts one raw value, such as `UUID`, `int`, or `str`. It should raise `ValueError` or `TypeError` for invalid input. A `value_object_pattern` value object class also works here: it is called with `value=` and the filter receives the value object's `.value`, so SQL drivers still bind plain values.
+
+```python
+from uuid import UUID
+
+from value_object_pattern import process, validation
+from value_object_pattern.usables import StringValueObject
+
+from criteria_pattern import Operator
+from criteria_pattern.converters import FilterFieldRule, SimpleUrlToCriteriaConverter
+
+
+class CountryCode(StringValueObject):
+    @process(order=0)
+    def _uppercase(self, value: str) -> str:
+        return value.upper()
+
+    @validation(order=0)
+    def _two_letters(self, value: str) -> None:
+        if len(value) != 2 or not value.isalpha():
+            raise ValueError(f'CountryCode value <<<{value}>>> must be two letters.')
+
+
+field_rules = {
+    'identifier': FilterFieldRule(operators={Operator.EQUAL, Operator.IN}, parse_value=UUID),
+    'postal_code': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str),
+    'country': FilterFieldRule(operators={Operator.EQUAL, Operator.IN}, parse_value=CountryCode),
+}
+
+criteria = SimpleUrlToCriteriaConverter.convert(
+    url='postal_code=00123&country_in=es,fr',
+    valid_fields=['identifier', 'postal_code', 'country'],
+    valid_operators=[Operator.EQUAL, Operator.IN],
+    field_rules=field_rules,
+)
+for filter in criteria.filters:
+    print(filter.field, filter.operator, repr(filter.value))
+# >>> postal_code EQUAL '00123'
+# >>> country IN ['ES', 'FR']
+```
+
+How rules are applied:
+
+- Rules are keyed by the mapped field name, so `fields_mapping` is applied before the lookup.
+- When `field_rules` is set, every filter field needs a rule. The endpoint-wide `valid_*` allowlists still apply as well.
+- URL converters pass the raw query string to a rule that has `parse_value` instead of inferring a type, so `00123` stays `'00123'`. A rule with only `operators` keeps the normal type inference.
+- `IN`, `NOT_IN`, `BETWEEN`, `NOT_BETWEEN`, `OVERLAPS`, and `NOT_OVERLAPS` values are parsed element by element after their usual shape checks.
+- `IS_NULL` and `IS_NOT_NULL` never call the parser. Field references in `BodyToCriteriaConverter` are left unchanged.
+- A missing rule, an operator the rule does not list, or a value that `parse_value` rejects raises `IntegrityError` with the field name.
+- A value object in `parse_value` is built with the converter name as `title` and the field as `parameter`, so its messages read `BodyToCriteriaConverter country <<<34>>> must be a string. ...` instead of exposing the value object class name. `value_object_pattern` rewrites the class name and the word `value` in any validation message, including your own, so `CountryCode value <<<e1>>> must be two letters.` becomes `UrlToCriteriaConverter country <<<e1>>> must be two letters.`
+
+### Field rules in SQL converters
+
+`CriteriaToPostgresqlConverter`, `CriteriaToMysqlConverter`, `CriteriaToMariadbConverter`, and `CriteriaToSqliteConverter` also accept `field_rules`. This is useful when criteria are built in code instead of by a request converter, or as a second check. SQL converters only enforce `operators`: a criteria already holds typed values, so `parse_value` is ignored. Rules are keyed by criteria field name, before `columns_mapping`, so the same mapping can be passed to both layers:
+
+```python
+from uuid import UUID
+
+from criteria_pattern import Operator
+from criteria_pattern.converters import CriteriaToPostgresqlConverter, FilterFieldRule, SimpleUrlToCriteriaConverter
+
+field_rules = {
+    'identifier': FilterFieldRule(operators={Operator.EQUAL, Operator.IN}, parse_value=UUID),
+    'postal_code': FilterFieldRule(operators={Operator.EQUAL}, parse_value=str),
+}
+criteria = SimpleUrlToCriteriaConverter.convert(
+    url='postal_code=00123',
+    valid_fields=['identifier', 'postal_code'],
+    valid_operators=[Operator.EQUAL, Operator.IN],
+    field_rules=field_rules,
+)
+query, parameters = CriteriaToPostgresqlConverter.convert(
+    criteria=criteria,
+    table='address',
+    columns_mapping={'postal_code': 'zip'},
+    valid_columns=['identifier', 'zip'],
+    valid_operators=[Operator.EQUAL, Operator.IN],
+    field_rules=field_rules,
+)
+print(query)
+print(parameters)
+# >>> SELECT * FROM "address" WHERE "zip" = %(parameter_0)s;
+# >>> {'parameter_0': '00123'}
+```
+
+The SQL converters check every filter in the criteria tree, including composed `AND`, `OR`, and `NOT` criteria. A missing rule or an operator the rule does not list raises `IntegrityError` with the field name. `valid_columns` and `valid_operators` still apply.
+
 ## Case-insensitive text matching
 
 Set `ignore_case=True` on a `Filter` to compare literal text without regard to case. For decoded JSON requests, pass `allow_ignore_case=True` to `BodyToCriteriaConverter.convert` and set `"ignore_case": true` in the filter object. The option works on both flat `filters` and nested `where` leaves. Endpoints retain their field and operator allowlists.
