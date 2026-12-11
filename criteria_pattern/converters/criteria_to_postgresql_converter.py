@@ -2,23 +2,17 @@
 PostgreSQL SQL converter for Criteria objects.
 """
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
-from math import isfinite
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, assert_never, cast
 
 from criteria_pattern import Criteria, Direction, FieldReference, JsonField, Operator
-from criteria_pattern.errors import (
-    IntegrityError,
-    InvalidColumnError,
-    InvalidDirectionError,
-    InvalidOperatorError,
-    InvalidTableError,
-    PaginationBoundsError,
-)
+from criteria_pattern.errors import IntegrityError
 from criteria_pattern.models.criteria import AndCriteria, NotCriteria, OrCriteria
 
+from ._base_sql_converter import BaseSqlConverter
 
-class CriteriaToPostgresqlConverter:
+
+class CriteriaToPostgresqlConverter(BaseSqlConverter):
     """
     Convert `Criteria` objects into PostgreSQL `SELECT` statements.
 
@@ -53,22 +47,9 @@ class CriteriaToPostgresqlConverter:
     DEFAULT_MAX_PAGE_SIZE = 1000
     DEFAULT_MAX_PAGE_NUMBER = 10000
     DEFAULT_MAX_OPERATOR_ALLOWLIST = len(Operator)
-    LIKE_VALUE_OPERATORS = frozenset(
-        {
-            Operator.LIKE,
-            Operator.NOT_LIKE,
-            Operator.CONTAINS,
-            Operator.NOT_CONTAINS,
-            Operator.STARTS_WITH,
-            Operator.NOT_STARTS_WITH,
-            Operator.ENDS_WITH,
-            Operator.NOT_ENDS_WITH,
-        }
-    )
-    SQL_LIKE_ESCAPE_CLAUSE = " ESCAPE '\\'"
 
     @classmethod
-    def convert(  # noqa: C901
+    def convert(
         cls,
         criteria: Criteria,
         table: str,
@@ -162,54 +143,27 @@ class CriteriaToPostgresqlConverter:
         """  # noqa: E501  # fmt: skip
         columns = columns or ['*']
         columns_mapping = columns_mapping or {}
-        cls._validate_criteria_bounds(
+        cls._validate_conversion(
             criteria=criteria,
+            table=table,
+            columns=columns,
+            columns_mapping=columns_mapping,
+            check_table_injection=check_table_injection,
+            check_column_injection=check_column_injection,
+            check_criteria_injection=check_criteria_injection,
+            check_operator_injection=check_operator_injection,
+            check_direction_injection=check_direction_injection,
+            check_pagination_bounds=check_pagination_bounds,
+            valid_tables=valid_tables,
+            valid_columns=valid_columns,
+            valid_operators=valid_operators,
+            valid_directions=valid_directions,
+            max_page_size=max_page_size,
+            max_page_number=max_page_number,
             max_criteria_depth=max_criteria_depth,
             max_in_values=max_in_values,
+            max_operator_allowlist=max_operator_allowlist,
         )
-        if check_operator_injection and valid_operators is not None:
-            cls._ensure_operator_allowlist_size(
-                operators=valid_operators,
-                limit=max_operator_allowlist,
-            )
-        if check_table_injection:
-            cls._validate_table(
-                table=table,
-                valid_tables=list(valid_tables) if valid_tables is not None else [table],
-            )
-
-        if check_column_injection:
-            cls._validate_columns(
-                columns=columns,
-                columns_mapping=columns_mapping,
-                valid_columns=list(valid_columns) if valid_columns is not None else [],
-            )
-
-        if check_criteria_injection:
-            cls._validate_criteria(
-                criteria=criteria,
-                columns_mapping=columns_mapping,
-                valid_columns=list(valid_columns) if valid_columns is not None else [],
-            )
-
-        if check_operator_injection:
-            cls._validate_operators(
-                criteria=criteria,
-                valid_operators=list(valid_operators) if valid_operators is not None else [],
-            )
-
-        if check_direction_injection:
-            cls._validate_directions(
-                criteria=criteria,
-                valid_directions=list(valid_directions) if valid_directions is not None else [],
-            )
-
-        if check_pagination_bounds:
-            cls._validate_pagination_bounds(
-                criteria=criteria,
-                max_page_size=max_page_size,
-                max_page_number=max_page_number,
-            )
 
         quoted_columns = [
             '*' if column == '*' else cls._quote_double_quoted_identifier(identifier=column) for column in columns
@@ -605,164 +559,6 @@ class CriteriaToPostgresqlConverter:
 
         return orders.rstrip(', ')
 
-    @staticmethod
-    def _resolve_filter_column(
-        *, field: str, columns_mapping: Mapping[str, str | JsonField], allow_json_field: bool = True
-    ) -> tuple[str, str | None]:
-        """
-        Resolve a filter field to its backing SQL column and optional JSON key.
-
-        Args:
-            field (str): Criteria filter field name.
-            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
-            allow_json_field (bool): Whether the operand can use a mapped JSON key.
-
-        Raises:
-            IntegrityError: If the operand maps to a JSON field and requires an ordinary SQL column.
-
-        Returns:
-            tuple[str, str | None]: The resolved SQL column name and the literal key for a JSON target. The key is
-            `None` for a regular column.
-        """
-        target = columns_mapping.get(field, field)
-        if isinstance(target, JsonField):
-            if not allow_json_field:
-                raise IntegrityError(message='FieldReference comparisons require ordinary SQL columns.')
-
-            return target.column, target.key
-
-        return target, None
-
-    @classmethod
-    def _validate_table(cls, *, table: str, valid_tables: Sequence[str]) -> None:
-        """
-        Validate the table name against an allowlist.
-
-        Args:
-            table (str): Name of the table to query.
-            valid_tables (Sequence[str]): Allowed table names.
-
-        Raises:
-            InvalidTableError: If the table is not allowed.
-        """
-        if table not in valid_tables:
-            raise InvalidTableError(table=table, valid_tables=valid_tables)
-
-    @classmethod
-    def _validate_columns(
-        cls,
-        *,
-        columns: Sequence[str],
-        columns_mapping: Mapping[str, str | JsonField],
-        valid_columns: Sequence[str],
-    ) -> None:
-        """
-        Validate selected and mapped column names against an allowlist.
-
-        Args:
-            columns (Sequence[str]): SQL columns to select. A `'*'` entry skips its own allowlist check.
-            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
-            valid_columns (Sequence[str]): Allowed SQL column names, including backing columns for JSON targets.
-
-        Raises:
-            InvalidColumnError: If a selected column is not allowed.
-            InvalidColumnError: If a mapped column is not allowed.
-        """
-        for column in columns:
-            if column == '*':
-                continue
-
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-        for target in columns_mapping.values():
-            column = target.column if isinstance(target, JsonField) else target
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-    @classmethod
-    def _validate_criteria(
-        cls,
-        *,
-        criteria: Criteria,
-        columns_mapping: Mapping[str, str | JsonField],
-        valid_columns: Sequence[str],
-    ) -> None:
-        """
-        Validate criteria filter and order fields against an allowlist.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
-            valid_columns (Sequence[str]): Allowed SQL column names.
-
-        Raises:
-            InvalidColumnError: If a resolved filter field is not allowed.
-            InvalidColumnError: If a resolved order field is not allowed.
-        """
-        for filter in criteria.filters:
-            for field in (filter.field, *filter.referenced_fields()):
-                column, _ = cls._resolve_filter_column(field=field, columns_mapping=columns_mapping)
-                if column not in valid_columns:
-                    raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-        for order in criteria.orders:
-            column, _ = cls._resolve_filter_column(field=order.field, columns_mapping=columns_mapping)
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-    @classmethod
-    def _validate_operators(cls, *, criteria: Criteria, valid_operators: Sequence[Operator]) -> None:
-        """
-        Validate criteria filter operators against an allowlist.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            valid_operators (Sequence[Operator]): Allowed operators.
-
-        Raises:
-            InvalidOperatorError: If an operator is not allowed.
-        """
-        for filter in criteria.filters:
-            if filter.operator not in valid_operators:
-                raise InvalidOperatorError(operator=Operator(value=filter.operator), valid_operators=valid_operators)
-
-    @classmethod
-    def _validate_directions(cls, *, criteria: Criteria, valid_directions: Sequence[Direction]) -> None:
-        """
-        Validate criteria order directions against an allowlist.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            valid_directions (Sequence[Direction]): Allowed directions.
-
-        Raises:
-            InvalidDirectionError: If a direction is not allowed.
-        """
-        for order in criteria.orders:
-            if order.direction not in valid_directions:
-                raise InvalidDirectionError(direction=Direction(value=order.direction), valid_directions=valid_directions)  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _validate_pagination_bounds(cls, *, criteria: Criteria, max_page_size: int, max_page_number: int) -> None:
-        """
-        Validate pagination parameters against configured maxima.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            max_page_size (int): Maximum allowed page_size.
-            max_page_number (int): Maximum allowed page_number.
-
-        Raises:
-            PaginationBoundsError: If page size exceeds its maximum.
-            PaginationBoundsError: If page number exceeds its maximum.
-        """
-        if criteria.page_size is not None and criteria.page_size > max_page_size:
-            raise PaginationBoundsError(parameter='page_size', value=criteria.page_size, max_value=max_page_size)
-
-        if criteria.page_number is not None and criteria.page_number > max_page_number:
-            raise PaginationBoundsError(parameter='page_number', value=criteria.page_number, max_value=max_page_number)
-
     @classmethod
     def _escape_double_quoted_identifier(cls, *, identifier: str) -> str:
         """
@@ -818,164 +614,3 @@ class CriteriaToPostgresqlConverter:
             return value
 
         return value.replace(escape, escape * 2).replace('%', f'{escape}%').replace('_', f'{escape}_')
-
-    @classmethod
-    def _ensure_operator_allowlist_size(
-        cls,
-        *,
-        operators: Sequence[Operator],
-        limit: int,
-    ) -> None:
-        """
-        Ensure an explicit operator allowlist does not exceed a configured maximum.
-
-        Args:
-            operators (Sequence[Operator]): Operator allowlist provided by the caller.
-            limit (int): Maximum allowed operators in the allowlist.
-
-        Raises:
-            IntegrityError: If the allowlist exceeds the limit.
-        """
-        if len(operators) > limit:
-            raise IntegrityError(message=f'{cls.__name__} valid_operators exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _criteria_composition_depth(cls, *, criteria: Criteria) -> int:
-        """
-        Measure the nesting depth of boolean criteria composition.
-
-        Args:
-            criteria (Criteria): Criteria tree to measure.
-
-        Returns:
-            int: Composition depth where plain criteria leaves are zero.
-        """
-        if isinstance(criteria, AndCriteria | OrCriteria):
-            return 1 + max(
-                cls._criteria_composition_depth(criteria=criteria.left),
-                cls._criteria_composition_depth(criteria=criteria.right),
-            )
-
-        if isinstance(criteria, NotCriteria):
-            return 1 + cls._criteria_composition_depth(criteria=criteria.criteria)
-
-        return 0
-
-    @classmethod
-    def _ensure_criteria_composition_depth(cls, *, criteria: Criteria, limit: int) -> None:
-        """
-        Ensure boolean criteria composition does not exceed a configured depth.
-
-        Args:
-            criteria (Criteria): Criteria tree to validate.
-            limit (int): Maximum allowed composition depth.
-
-        Raises:
-            IntegrityError: If composition depth exceeds the limit.
-        """
-        depth = cls._criteria_composition_depth(criteria=criteria)
-        if depth > limit:
-            raise IntegrityError(message=f'{cls.__name__} criteria composition depth <<<{depth}>>> exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _iter_criteria_filters(cls, *, criteria: Criteria) -> Iterator[Any]:
-        """
-        Yield every filter in a criteria tree, including composed criteria.
-
-        Args:
-            criteria (Criteria): Criteria tree to traverse.
-
-        Yields:
-            Filter: Each filter contained in the tree.
-        """
-        if isinstance(criteria, AndCriteria | OrCriteria):
-            yield from cls._iter_criteria_filters(criteria=criteria.left)
-            yield from cls._iter_criteria_filters(criteria=criteria.right)
-            return
-
-        if isinstance(criteria, NotCriteria):
-            yield from cls._iter_criteria_filters(criteria=criteria.criteria)
-            return
-
-        yield from criteria.filters
-
-    @classmethod
-    def _ensure_criteria_in_list_sizes(cls, *, criteria: Criteria, limit: int) -> None:
-        """
-        Ensure IN and NOT IN filter values do not exceed a configured maximum.
-
-        Args:
-            criteria (Criteria): Criteria tree to validate.
-            limit (int): Maximum allowed values per IN list.
-
-        Raises:
-            IntegrityError: If any IN list exceeds the limit.
-        """
-        for filter in cls._iter_criteria_filters(criteria=criteria):
-            operator = Operator(value=filter.operator)
-            if not (operator.is_membership() or operator.is_overlap()):
-                continue
-
-            if isinstance(filter.value, (list, tuple)):
-                size = len(filter.value)
-
-            elif operator.is_membership() and isinstance(filter.value, FieldReference):
-                size = 1
-
-            else:
-                continue
-
-            if size > limit:
-                raise IntegrityError(message=f'{cls.__name__} IN values for field <<<{filter.field}>>> exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _validate_criteria_bounds(
-        cls,
-        *,
-        criteria: Criteria,
-        max_criteria_depth: int,
-        max_in_values: int,
-    ) -> None:
-        """
-        Validate structural bounds for SQL conversion input.
-
-        Args:
-            criteria (Criteria): Criteria tree to validate.
-            max_criteria_depth (int): Maximum allowed composition depth.
-            max_in_values (int): Maximum allowed values per IN list.
-
-        Raises:
-            IntegrityError: If criteria nesting exceeds its limit.
-            IntegrityError: If a list exceeds its size limit.
-        """
-        cls._ensure_criteria_composition_depth(criteria=criteria, limit=max_criteria_depth)
-        cls._ensure_criteria_in_list_sizes(criteria=criteria, limit=max_in_values)
-
-    @staticmethod
-    def _validate_overlap_values(*, value: object) -> list[Any]:
-        """
-        Validate the values supplied to an overlap filter.
-
-        Args:
-            value (object): Non-empty list or tuple of strings, integers, finite floats, or booleans of one type.
-
-        Raises:
-            IntegrityError: If the value is neither a list nor a tuple.
-            IntegrityError: If the list is empty.
-            IntegrityError: If values are not all of one supported scalar type.
-            IntegrityError: If values are floats and any are not finite.
-
-        Returns:
-            list[Any]: Validated values as a list.
-        """
-        if not isinstance(value, (list, tuple)) or not value:
-            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require a non-empty list of values.')
-
-        item_type = type(value[0])
-        if item_type not in (str, int, float, bool) or any(type(item) is not item_type for item in value):
-            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require values of one supported scalar type.')
-
-        if item_type is float and not all(isfinite(item) for item in value):
-            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require finite numeric values.')
-
-        return list(value)

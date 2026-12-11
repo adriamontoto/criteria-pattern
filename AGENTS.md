@@ -11,6 +11,8 @@ Key paths:
 - `criteria_pattern/models/order/`: order fields, directions, and the `Direction` enum.
 - `criteria_pattern/models/filters.py` and `criteria_pattern/models/orders.py`: list value objects for filter and order collections.
 - `criteria_pattern/converters/`: PostgreSQL, MySQL, MariaDB, SQLite, and URL-to-criteria converters.
+- `criteria_pattern/converters/_base_*.py`: internal base classes holding validation and parsing helpers shared by
+  the converters (`BaseConverter`, `BaseSqlConverter`, `BaseInputConverter`, `BaseUrlConverter`).
 - `criteria_pattern/errors/`: package-specific integrity, validation, and bounds errors.
 - `criteria_pattern/models/testing/mothers/`: object mother helpers used by tests and downstream users.
 - `tests/`: pytest suite organized to mirror `criteria_pattern/`.
@@ -130,7 +132,9 @@ Architecture conventions:
 - New filter operators belong in `criteria_pattern/models/filter/operator.py`; update validation, converters, and tests together.
 - New order directions belong in `criteria_pattern/models/order/direction.py`; update validation, converters, and tests together.
 - SQL converter behavior is dialect-specific. Update each dialect converter only when the behavior applies to that dialect.
-- Keep helper functions in the module that uses them. Prefer existing model validation and avoid duplicating it in converters.
+- Keep helper functions in the module that uses them. When a helper is shared by several converters, put it in the
+  matching internal base class under `criteria_pattern/converters/_base_*.py` instead of copying it. Keep dialect-specific
+  SQL rendering in each dialect converter. Prefer existing model validation and avoid duplicating it in converters.
 - URL parsing behavior belongs in `criteria_pattern/converters/url_to_criteria_converter.py`.
 - Package-specific exceptions belong under `criteria_pattern/errors/`.
 - Test-only object mothers belong under `criteria_pattern/models/testing/mothers/`.

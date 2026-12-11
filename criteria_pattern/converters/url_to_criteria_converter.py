@@ -3,22 +3,17 @@ Converter from structured URL query parameters to Criteria objects.
 """
 
 from collections.abc import Mapping, Sequence
-from math import isfinite
 from re import Pattern, compile as re_compile
 from typing import Any, ClassVar
 from urllib.parse import parse_qs, urlparse
 
 from criteria_pattern import Criteria, Direction, Filter, Operator, Order
-from criteria_pattern.errors import (
-    IntegrityError,
-    InvalidColumnError,
-    InvalidDirectionError,
-    InvalidOperatorError,
-    PaginationBoundsError,
-)
+from criteria_pattern.errors import IntegrityError
+
+from ._base_url_converter import BaseUrlConverter
 
 
-class UrlToCriteriaConverter:
+class UrlToCriteriaConverter(BaseUrlConverter):
     """
     Convert structured URL query parameters into `Criteria` objects.
 
@@ -219,105 +214,6 @@ class UrlToCriteriaConverter:
         return criteria
 
     @classmethod
-    def _resolve_sql_column(cls, *, field: str, columns_mapping: Mapping[str, str]) -> str:
-        """
-        Resolve a criteria field to the SQL column used in generated queries.
-
-        Args:
-            field (str): Criteria field name.
-            columns_mapping (Mapping[str, str]): Criteria field to SQL column mapping.
-
-        Returns:
-            str: SQL column name.
-        """
-        return columns_mapping.get(field, field)
-
-    @classmethod
-    def _validate_criteria(
-        cls,
-        *,
-        criteria: Criteria,
-        columns_mapping: Mapping[str, str],
-        valid_columns: Sequence[str],
-    ) -> None:
-        """
-        Validate criteria filter and order fields against an allowlist.
-
-        Filter and order fields are validated after applying `columns_mapping`, so `valid_columns` must contain the SQL
-        column names that will appear in the generated query.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            columns_mapping (Mapping[str, str]): Mapping of criteria fields to SQL columns.
-            valid_columns (Sequence[str]): Allowed SQL column names.
-
-        Raises:
-            InvalidColumnError: If a resolved filter field is not allowed.
-            InvalidColumnError: If a resolved order field is not allowed.
-        """
-        for filter in criteria.filters:
-            column = cls._resolve_sql_column(field=filter.field, columns_mapping=columns_mapping)
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-        for order in criteria.orders:
-            column = cls._resolve_sql_column(field=order.field, columns_mapping=columns_mapping)
-            if column not in valid_columns:
-                raise InvalidColumnError(column=column, valid_columns=valid_columns)
-
-    @classmethod
-    def _validate_operators(cls, *, criteria: Criteria, valid_operators: Sequence[Operator]) -> None:
-        """
-        Validate criteria filter operators against an allowlist.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            valid_operators (Sequence[Operator]): Allowed operators.
-
-        Raises:
-            InvalidOperatorError: If an operator is not allowed.
-        """
-        for filter in criteria.filters:
-            if filter.operator not in valid_operators:
-                raise InvalidOperatorError(operator=Operator(value=filter.operator), valid_operators=valid_operators)
-
-    @classmethod
-    def _validate_directions(cls, *, criteria: Criteria, valid_directions: Sequence[Direction]) -> None:
-        """
-        Validate criteria order directions against an allowlist.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            valid_directions (Sequence[Direction]): Allowed directions.
-
-        Raises:
-            InvalidDirectionError: If a direction is not allowed.
-        """
-        for order in criteria.orders:
-            if order.direction not in valid_directions:
-                raise InvalidDirectionError(direction=Direction(value=order.direction), valid_directions=valid_directions)  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _validate_pagination_bounds(cls, *, criteria: Criteria, max_page_size: int, max_page_number: int) -> None:
-        """
-        Validate pagination parameters against configured maxima.
-
-        Args:
-            criteria (Criteria): Criteria to validate.
-            max_page_size (int): Maximum allowed page_size.
-            max_page_number (int): Maximum allowed page_number.
-
-        Raises:
-            PaginationBoundsError: If page size exceeds its maximum.
-            PaginationBoundsError: If page number exceeds its maximum.
-        """
-        if criteria.page_size is not None and criteria.page_size > max_page_size:
-            raise PaginationBoundsError(parameter='page_size', value=criteria.page_size, max_value=max_page_size)
-
-        if criteria.page_number is not None and criteria.page_number > max_page_number:
-            raise PaginationBoundsError(parameter='page_number', value=criteria.page_number, max_value=max_page_number)
-
-    @classmethod
     def _parse_filters(  # noqa: C901
         cls,
         *,
@@ -503,41 +399,6 @@ class UrlToCriteriaConverter:
 
         return parsed_values
 
-    @staticmethod
-    def _convert_primitive(*, value: str) -> object:
-        """
-        Convert a raw string value to a primitive Python type.
-
-        Args:
-            value (str): The raw string value to convert.
-
-        Returns:
-            object: The converted primitive value.
-        """
-        lower_value = value.lower()
-        if lower_value in ('true', 'false'):
-            return lower_value == 'true'
-
-        if lower_value in ('null', 'none'):
-            return None
-
-        if value == '':
-            return ''
-
-        try:
-            return int(value)
-
-        except ValueError:
-            pass
-
-        try:
-            return float(value)
-
-        except ValueError:
-            pass
-
-        return value
-
     @classmethod
     def _parse_orders(
         cls,
@@ -604,126 +465,3 @@ class UrlToCriteriaConverter:
             orders.append(Order(field=actual_field, direction=direction))
 
         return orders
-
-    @classmethod
-    def _parse_page_number(cls, *, query_parameters: Mapping[str, Sequence[str]]) -> int | None:
-        """
-        Parse the 'page_number' query parameter.
-
-        Args:
-            query_parameters (Mapping[str, Sequence[str]]): The query parameters from the URL.
-
-        Returns:
-            int | None: The parsed page number or None if not present.
-        """
-        values = query_parameters.get('page_number')
-        if not values:
-            return None
-
-        try:
-            return int(values[0])
-
-        except ValueError:
-            return values[0]  # type: ignore[ty:invalid-return-type]
-
-    @classmethod
-    def _parse_page_size(cls, *, query_parameters: Mapping[str, Sequence[str]]) -> int | None:
-        """
-        Parse the 'page_size' query parameter.
-
-        Args:
-            query_parameters (Mapping[str, Sequence[str]]): The query parameters from the URL.
-
-        Returns:
-            int | None: The parsed page size or None if not present.
-        """
-        values = query_parameters.get('page_size')
-        if not values:
-            return None
-
-        try:
-            return int(values[0])
-
-        except ValueError:
-            return values[0]  # type: ignore[ty:invalid-return-type]
-
-    @classmethod
-    def _ensure_index_below_limit(cls, *, index: int, limit: int, resource: str) -> None:
-        """
-        Ensure a zero-based collection index stays below a configured maximum.
-
-        Args:
-            index (int): Current index.
-            limit (int): Maximum allowed count for the collection.
-            resource (str): Human-readable resource name such as filters or orders.
-
-        Raises:
-            IntegrityError: If the index is at least the limit.
-        """
-        if index >= limit:
-            raise IntegrityError(message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _ensure_sequence_size(cls, *, values: Sequence[Any], limit: int, resource: str) -> None:
-        """
-        Ensure a sequence does not exceed a configured maximum length.
-
-        Args:
-            values (Sequence[Any]): Values to validate.
-            limit (int): Maximum allowed length.
-            resource (str): Human-readable resource name such as IN values.
-
-        Raises:
-            IntegrityError: If the sequence exceeds the limit.
-        """
-        if len(values) > limit:
-            raise IntegrityError(message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
-
-    @classmethod
-    def _ensure_operator_allowlist_size(
-        cls,
-        *,
-        operators: Sequence[Operator],
-        limit: int,
-    ) -> None:
-        """
-        Ensure an explicit operator allowlist does not exceed a configured maximum.
-
-        Args:
-            operators (Sequence[Operator]): Operator allowlist provided by the caller.
-            limit (int): Maximum allowed operators in the allowlist.
-
-        Raises:
-            IntegrityError: If the allowlist exceeds the limit.
-        """
-        if len(operators) > limit:
-            raise IntegrityError(message=f'{cls.__name__} valid_operators exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
-
-    @staticmethod
-    def _validate_overlap_values(*, value: object) -> list[Any]:
-        """
-        Validate the values supplied to an overlap filter.
-
-        Args:
-            value (object): Non-empty list or tuple of strings, integers, finite floats, or booleans of one type.
-
-        Raises:
-            IntegrityError: If the value is neither a list nor a tuple.
-            IntegrityError: If the list is empty.
-            IntegrityError: If values are not all of one supported scalar type.
-            IntegrityError: If values are floats and any are not finite.
-
-        Returns:
-            list[Any]: Validated values as a list.
-        """
-        if not isinstance(value, (list, tuple)) or not value:
-            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require a non-empty list of values.')
-
-        item_type = type(value[0])
-        if item_type not in (str, int, float, bool) or any(type(item) is not item_type for item in value):
-            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require values of one supported scalar type.')
-
-        if item_type is float and not all(isfinite(item) for item in value):
-            raise IntegrityError(message='OVERLAPS and NOT_OVERLAPS require finite numeric values.')
-
-        return list(value)
