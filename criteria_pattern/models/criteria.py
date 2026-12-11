@@ -462,7 +462,148 @@ class Criteria(BaseModel):
         return self
 
 
-class AndCriteria(Criteria):
+class _BinaryCriteria(Criteria):
+    """
+    Shared base for binary criteria composition nodes.
+
+    Filters and orders are exposed as the combined values from both operands. Pagination is resolved by preferring the
+    left operand when it is set, then falling back to the right operand.
+
+    ***This class is not intended to be used directly. Use the `&` or `|` operators on Criteria objects instead.***
+    """
+
+    _left: Criteria
+    _right: Criteria
+
+    def __init__(self, *, left: Criteria, right: Criteria) -> None:
+        """
+        Binary criteria constructor.
+
+        Args:
+            left (Criteria): Left criteria.
+            right (Criteria): Right criteria.
+        """
+        self._left = left
+        self._right = right
+
+    @override
+    def __repr__(self) -> str:
+        """
+        Get string representation of the binary criteria.
+
+        Returns:
+            str: String representation of the binary criteria.
+        """
+        return f'{self.__class__.__name__}(left={self._left!r}, right={self._right!r})'
+
+    @override
+    def __str__(self) -> str:
+        """
+        Get string representation of the binary criteria.
+
+        Returns:
+            str: String representation of the binary criteria.
+        """
+        return f'{self.__class__.__name__}(left={self._left}, right={self._right})'
+
+    @property
+    @override
+    def filters(self) -> list[Filter[Any]]:
+        """
+        Get filters from the left side followed by filters from the right side.
+
+        Returns:
+            list[Filter[Any]]: List of filters.
+        """
+        return self.left.filters + self.right.filters
+
+    @property
+    @override
+    def orders(self) -> list[Order]:
+        """
+        Get orders from the left side followed by orders from the right side.
+
+        Returns:
+            list[Order]: List of orders.
+        """
+        return self.left.orders + self.right.orders
+
+    @property
+    @override
+    def page_size(self) -> int | None:
+        """
+        Get the page size, preferring the left criteria when present.
+
+        Returns:
+            int | None: Page size for pagination, or None if not set.
+        """
+        if self.left.page_size is None:
+            return self.right.page_size
+
+        return self.left.page_size
+
+    @property
+    @override
+    def page_number(self) -> int | None:
+        """
+        Get the page number, preferring the left criteria when present.
+
+        Returns:
+            int | None: Page number for pagination, or None if not set.
+        """
+        if self.left.page_number is None:
+            return self.right.page_number
+
+        return self.left.page_number
+
+    @property
+    def left(self) -> Criteria:
+        """
+        Get left criteria.
+
+        Returns:
+            Criteria: Left criteria.
+        """
+        return self._left
+
+    @property
+    def right(self) -> Criteria:
+        """
+        Get right criteria.
+
+        Returns:
+            Criteria: Right criteria.
+        """
+        return self._right
+
+    @override
+    def clean_orders(self) -> Criteria:
+        """
+        Remove ordering rules from both sides and return this criteria.
+
+        Returns:
+            Criteria: The same instance with ordering rules cleared from children.
+        """
+        self.left.clean_orders()
+        self.right.clean_orders()
+
+        return self
+
+    @override
+    def clean_pagination(self) -> Criteria:
+        """
+        Remove pagination from both sides and return this criteria.
+
+        Returns:
+            Criteria: The same instance with pagination cleared from children.
+        """
+        self.left.clean_pagination()
+        self.right.clean_pagination()
+
+        return self
+
+
+class AndCriteria(_BinaryCriteria):
     """
     Criteria composition node for boolean AND.
 
@@ -472,138 +613,8 @@ class AndCriteria(Criteria):
     ***This class is not intended to be used directly. Use the `&` operator on Criteria objects instead.***
     """
 
-    _left: Criteria
-    _right: Criteria
 
-    def __init__(self, *, left: Criteria, right: Criteria) -> None:
-        """
-        AndCriteria constructor.
-
-        Args:
-            left (Criteria): Left criteria.
-            right (Criteria): Right criteria.
-        """
-        self._left = left
-        self._right = right
-
-    @override
-    def __repr__(self) -> str:
-        """
-        Get string representation of AndCriteria.
-
-        Returns:
-            str: String representation of AndCriteria.
-        """
-        return f'{self.__class__.__name__}(left={self._left!r}, right={self._right!r})'
-
-    @override
-    def __str__(self) -> str:
-        """
-        Get string representation of AndCriteria.
-
-        Returns:
-            str: String representation of AndCriteria.
-        """
-        return f'{self.__class__.__name__}(left={self._left}, right={self._right})'
-
-    @property
-    @override
-    def filters(self) -> list[Filter[Any]]:
-        """
-        Get filters from the left side followed by filters from the right side.
-
-        Returns:
-            list[Filter[Any]]: List of filters.
-        """
-        return self.left.filters + self.right.filters
-
-    @property
-    @override
-    def orders(self) -> list[Order]:
-        """
-        Get orders from the left side followed by orders from the right side.
-
-        Returns:
-            list[Order]: List of orders.
-        """
-        return self.left.orders + self.right.orders
-
-    @property
-    @override
-    def page_size(self) -> int | None:
-        """
-        Get the page size, preferring the left criteria when present.
-
-        Returns:
-            int | None: Page size for pagination, or None if not set.
-        """
-        if self.left.page_size is None:
-            return self.right.page_size
-
-        return self.left.page_size
-
-    @property
-    @override
-    def page_number(self) -> int | None:
-        """
-        Get the page number, preferring the left criteria when present.
-
-        Returns:
-            int | None: Page number for pagination, or None if not set.
-        """
-        if self.left.page_number is None:
-            return self.right.page_number
-
-        return self.left.page_number
-
-    @property
-    def left(self) -> Criteria:
-        """
-        Get left criteria.
-
-        Returns:
-            Criteria: Left criteria.
-        """
-        return self._left
-
-    @property
-    def right(self) -> Criteria:
-        """
-        Get right criteria.
-
-        Returns:
-            Criteria: Right criteria.
-        """
-        return self._right
-
-    @override
-    def clean_orders(self) -> Criteria:
-        """
-        Remove ordering rules from both sides and return this criteria.
-
-        Returns:
-            Criteria: The same AndCriteria instance with ordering rules cleared from children.
-        """
-        self.left.clean_orders()
-        self.right.clean_orders()
-
-        return self
-
-    @override
-    def clean_pagination(self) -> Criteria:
-        """
-        Remove pagination from both sides of the AND criteria.
-
-        Returns:
-            Criteria: The same AndCriteria instance with pagination cleared from children.
-        """
-        self.left.clean_pagination()
-        self.right.clean_pagination()
-
-        return self
-
-
-class OrCriteria(Criteria):
+class OrCriteria(_BinaryCriteria):
     """
     Criteria composition node for boolean OR.
 
@@ -612,136 +623,6 @@ class OrCriteria(Criteria):
 
     ***This class is not intended to be used directly. Use the `|` operator on Criteria objects instead.***
     """
-
-    _left: Criteria
-    _right: Criteria
-
-    def __init__(self, *, left: Criteria, right: Criteria) -> None:
-        """
-        OrCriteria constructor.
-
-        Args:
-            left (Criteria): Left criteria.
-            right (Criteria): Right criteria.
-        """
-        self._left = left
-        self._right = right
-
-    @override
-    def __repr__(self) -> str:
-        """
-        Get string representation of OrCriteria.
-
-        Returns:
-            str: String representation of OrCriteria.
-        """
-        return f'{self.__class__.__name__}(left={self._left!r}, right={self._right!r})'
-
-    @override
-    def __str__(self) -> str:
-        """
-        Get string representation of OrCriteria.
-
-        Returns:
-            str: String representation of OrCriteria.
-        """
-        return f'{self.__class__.__name__}(left={self._left}, right={self._right})'
-
-    @property
-    @override
-    def filters(self) -> list[Filter[Any]]:
-        """
-        Get filters from the left side followed by filters from the right side.
-
-        Returns:
-            list[Filter[Any]]: List of filters.
-        """
-        return self.left.filters + self.right.filters
-
-    @property
-    @override
-    def orders(self) -> list[Order]:
-        """
-        Get orders from the left side followed by orders from the right side.
-
-        Returns:
-            list[Order]: List of orders.
-        """
-        return self.left.orders + self.right.orders
-
-    @property
-    @override
-    def page_size(self) -> int | None:
-        """
-        Get the page size, preferring the left criteria when present.
-
-        Returns:
-            int | None: Page size for pagination, or None if not set.
-        """
-        if self.left.page_size is None:
-            return self.right.page_size
-
-        return self.left.page_size
-
-    @property
-    @override
-    def page_number(self) -> int | None:
-        """
-        Get the page number, preferring the left criteria when present.
-
-        Returns:
-            int | None: Page number for pagination, or None if not set.
-        """
-        if self.left.page_number is None:
-            return self.right.page_number
-
-        return self.left.page_number
-
-    @property
-    def left(self) -> Criteria:
-        """
-        Get left criteria.
-
-        Returns:
-            Criteria: Left criteria.
-        """
-        return self._left
-
-    @property
-    def right(self) -> Criteria:
-        """
-        Get right criteria.
-
-        Returns:
-            Criteria: Right criteria.
-        """
-        return self._right
-
-    @override
-    def clean_orders(self) -> Criteria:
-        """
-        Remove ordering rules from both sides and return this criteria.
-
-        Returns:
-            Criteria: The same AndCriteria instance with ordering rules cleared from children.
-        """
-        self.left.clean_orders()
-        self.right.clean_orders()
-
-        return self
-
-    @override
-    def clean_pagination(self) -> Criteria:
-        """
-        Remove pagination from both sides of the OR criteria.
-
-        Returns:
-            Criteria: The same OrCriteria instance with pagination cleared from children.
-        """
-        self.left.clean_pagination()
-        self.right.clean_pagination()
-
-        return self
 
 
 class NotCriteria(Criteria):
