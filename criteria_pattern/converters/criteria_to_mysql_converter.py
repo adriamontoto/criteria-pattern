@@ -114,7 +114,7 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
             IntegrityError: If a list exceeds `max_in_values`.
             IntegrityError: If the operator allowlist exceeds `max_operator_allowlist`.
             IntegrityError: If overlap values are invalid.
-            IntegrityError: If an order refers to a JSON field.
+            IntegrityError: If an overlap filter targets a JSON field.
             InvalidTableError: Table not allowed when `check_table_injection` is enabled.
             InvalidColumnError: If a selected column is not allowed when column checking is enabled.
             InvalidColumnError: If a mapping target is not allowed when column checking is enabled.
@@ -229,7 +229,8 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
             quoted_table (str): Quoted table name for references from correlated subqueries.
 
         Raises:
-            IntegrityError: If a reference maps to a JSON field or an overlap filter contains invalid values.
+            IntegrityError: If a reference or an overlap filter maps to a JSON field.
+            IntegrityError: If an overlap filter contains invalid values.
 
         Returns:
             tuple[str, list[Any]]: SQL predicate and positional bindings for filter values and JSON paths.
@@ -257,6 +258,7 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
             parameters (list[Any], optional): Existing list to append bindings to. Defaults to a new list.
 
         Raises:
+            IntegrityError: If an overlap filter targets a JSON field.
             IntegrityError: If an overlap filter contains invalid comparison values.
 
         Returns:
@@ -358,6 +360,9 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
             if json_key is not None:
                 if filter.ignore_case and operator.is_overlap():
                     raise IntegrityError(message='Array overlap with ignore_case requires an ordinary SQL column.')
+
+                if operator.is_overlap():
+                    raise IntegrityError(message='Array overlap requires an ordinary SQL column.')
 
                 json_path = f'$.{dumps(json_key, ensure_ascii=False)}'
                 parameters.extend((json_path, json_path))

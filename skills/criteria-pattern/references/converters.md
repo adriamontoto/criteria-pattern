@@ -135,7 +135,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 )
 ```
 
-Allowlist the backing SQL column. The request converter's field allowlist uses the exposed field name. All four SQL converters support ordering by `JsonField` entries. Each key names a top-level member, so `provider.name` refers to the literal key containing a dot. Use strings with `EQUAL` and `NOT_EQUAL`, or non-empty lists or tuples of strings with `IN` and `NOT_IN`. A missing key, JSON null, or non-string JSON value yields SQL `NULL` in comparisons and sort expressions. Each database uses its usual collation and null ordering. The key or its encoded path and all comparison values stay in driver parameters.
+Allowlist the backing SQL column. The request converter's field allowlist uses the exposed field name. All four SQL converters support ordering by `JsonField` entries. Each key names a top-level member, so `provider.name` refers to the literal key containing a dot. Use strings with `EQUAL` and `NOT_EQUAL`, or non-empty lists or tuples of strings with `IN` and `NOT_IN`. `OVERLAPS` and `NOT_OVERLAPS` on a `JsonField` raise `IntegrityError`; use an ordinary array column. A missing key, JSON null, or non-string JSON value yields SQL `NULL` in comparisons and sort expressions. Each database uses its usual collation and null ordering. The key or its encoded path and all comparison values stay in driver parameters.
 
 ## BodyToCriteriaConverter
 

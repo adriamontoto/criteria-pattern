@@ -4004,6 +4004,50 @@ def test_criteria_to_mariadb_converter_rejects_case_insensitive_overlap_on_a_jso
         )
 
 
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_rejects_overlap_on_a_json_field() -> None:
+    """
+    Test that array overlap requires an array column instead of a JSON text field.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['urgent'])],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Array overlap requires an ordinary SQL column\.$',
+    ):
+        CriteriaToMariadbConverter.convert(
+            criteria=criteria,
+            table='samples',
+            columns_mapping={'tags': JsonField(column='metadata', key='tags')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.OVERLAPS],
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_mariadb_converter_rejects_not_overlap_on_a_json_field() -> None:
+    """
+    Test that negated array overlap requires an array column instead of a JSON text field.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['urgent'])],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Array overlap requires an ordinary SQL column\.$',
+    ):
+        CriteriaToMariadbConverter.convert(
+            criteria=criteria,
+            table='samples',
+            columns_mapping={'tags': JsonField(column='metadata', key='tags')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+        )
+
+
 def _field_rule_parser_must_not_be_called(value: object) -> object:
     """
     Fail the test when a field rule parser runs.

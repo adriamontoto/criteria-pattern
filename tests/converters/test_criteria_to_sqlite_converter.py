@@ -4178,6 +4178,50 @@ def test_criteria_to_sqlite_converter_rejects_case_insensitive_overlap_on_a_json
 
 
 @mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_overlap_on_a_json_field() -> None:
+    """
+    Test that array overlap requires an array column instead of a JSON text field.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['urgent'])],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Array overlap requires an ordinary SQL column\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='samples',
+            columns_mapping={'tags': JsonField(column='metadata', key='tags')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.OVERLAPS],
+        )
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_rejects_not_overlap_on_a_json_field() -> None:
+    """
+    Test that negated array overlap requires an array column instead of a JSON text field.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['urgent'])],
+    )
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^Array overlap requires an ordinary SQL column\.$',
+    ):
+        CriteriaToSqliteConverter.convert(
+            criteria=criteria,
+            table='samples',
+            columns_mapping={'tags': JsonField(column='metadata', key='tags')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.NOT_OVERLAPS],
+        )
+
+
+@mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_in_on_a_json_field() -> None:
     """
     Test that case-insensitive IN extracts JSON strings and binds the path and search value.

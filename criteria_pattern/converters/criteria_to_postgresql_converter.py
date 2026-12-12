@@ -113,7 +113,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             IntegrityError: If a list exceeds `max_in_values`.
             IntegrityError: If the operator allowlist exceeds `max_operator_allowlist`.
             IntegrityError: If overlap values are invalid.
-            IntegrityError: If an order refers to a JSON field.
+            IntegrityError: If an overlap filter targets a JSON field.
             InvalidTableError: Table not allowed when `check_table_injection` is enabled.
             InvalidColumnError: If a selected column is not allowed when column checking is enabled.
             InvalidColumnError: If a mapping target is not allowed when column checking is enabled.
@@ -225,7 +225,8 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
 
         Raises:
-            IntegrityError: If a reference maps to a JSON field or an overlap filter contains invalid values.
+            IntegrityError: If a reference or an overlap filter maps to a JSON field.
+            IntegrityError: If an overlap filter contains invalid values.
 
         Returns:
             tuple[str, dict[str, Any]]: SQL predicate and named bindings for filter values and JSON keys.
@@ -249,6 +250,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             parameters_counter (int): Starting index for the generated parameter names.
 
         Raises:
+            IntegrityError: If an overlap filter targets a JSON field.
             IntegrityError: If an overlap filter contains invalid comparison values.
 
         Returns:
@@ -340,6 +342,9 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             if json_key is not None:
                 if filter.ignore_case and operator.is_overlap():
                     raise IntegrityError(message='Array overlap with ignore_case requires an ordinary SQL column.')
+
+                if operator.is_overlap():
+                    raise IntegrityError(message='Array overlap requires an ordinary SQL column.')
 
                 key_parameter = f'json_key_{parameters_counter + len(parameters)}'
                 parameters[key_parameter] = json_key

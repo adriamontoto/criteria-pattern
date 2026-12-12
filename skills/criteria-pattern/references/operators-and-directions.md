@@ -39,7 +39,7 @@ PostgreSQL and SQLite use `ESCAPE '\'` as shown. MySQL and MariaDB use `ESCAPE '
 
 The base `Filter` model stores the value as supplied. Request converters normalize value shapes for range, list, null, boolean, numeric, and null-like strings.
 
-`OVERLAPS` and `NOT_OVERLAPS` accept strings, integers, finite floats or booleans of one type; null and nested values are rejected. PostgreSQL uses native arrays, while MySQL 8.0.17+, MariaDB 10.9+ and SQLite with JSON1 use JSON arrays. SQL NULL produces an unknown result. The existing `max_in_values` bound applies to overlap lists.
+`OVERLAPS` and `NOT_OVERLAPS` accept strings, integers, finite floats or booleans of one type; null and nested values are rejected. PostgreSQL uses native arrays, while MySQL 8.0.17+, MariaDB 10.9+ and SQLite with JSON1 use JSON arrays. Overlap filters need an ordinary array column; a `JsonField` target raises `IntegrityError`. SQL NULL produces an unknown result. The existing `max_in_values` bound applies to overlap lists.
 
 Set `ignore_case=True` for `EQUAL`, `CONTAINS`, `STARTS_WITH`, `ENDS_WITH`, `IN`, and `OVERLAPS`, plus their negations. Use literal strings, or non-empty lists or tuples of strings for membership and overlap. Enabling the option with other operators or with a `FieldReference` raises `IntegrityError`.
 
