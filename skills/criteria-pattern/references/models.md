@@ -109,7 +109,7 @@ Use `FieldReference` to compare a field with another field on the same row. For 
 Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
 ```
 
-References can also be operands in ranges or membership lists. SQL converters require both fields to resolve to ordinary SQL columns; JSON mappings are not supported in these comparisons. In request bodies, enable `allow_field_references` on `BodyToCriteriaConverter` to accept a reference such as `{'field': 'due_datetime'}`. In bracketed URLs, enable it on `UrlToCriteriaConverter` and send `filters[n][value_field]=due_datetime`.
+References can also be operands in ranges or membership lists. SQL converters require both fields to resolve to ordinary SQL columns; JSON mappings are not supported in these comparisons. In request bodies, enable `allow_field_references` on `BodyToCriteriaConverter` to accept a reference such as `{'field': 'due_datetime'}`. In bracketed URLs, enable it on `UrlToCriteriaConverter` and send `filters[n][value_field]=due_datetime`. In simple URLs, enable it on `SimpleUrlToCriteriaConverter` and send `completed_datetime_gt_field=due_datetime`.
 
 ## JsonField
 

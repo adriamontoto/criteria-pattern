@@ -106,13 +106,13 @@ Each SQL converter resolves reference operands to quoted columns in its regular 
 
 For a decoded body, opt in with `allow_field_references=True` and use an exact `{'field': 'deadline'}` operand in `filters` or a `where` leaf. A range can use `{'value': [{'field': 'minimum'}, 100]}`. The default treats the reference shape as a literal dictionary. Plain strings are always literals.
 
-For bracketed URLs, set `allow_field_references=True` in `UrlToCriteriaConverter.convert` and send `filters[n][value_field]` instead of `filters[n][value]`, for example `filters[0][field]=completed&filters[0][operator]=GREATER&filters[0][value_field]=deadline`. Range and membership operators take comma-separated field names, such as `value_field=minimum,maximum`. A filter cannot send both `value` and `value_field`, and URL filters cannot mix literals with references.
+For bracketed URLs, set `allow_field_references=True` in `UrlToCriteriaConverter.convert` and send `filters[n][value_field]` instead of `filters[n][value]`, for example `filters[0][field]=completed&filters[0][operator]=GREATER&filters[0][value_field]=deadline`. Range and membership operators take comma-separated field names, such as `value_field=minimum,maximum`. To mix literals and references in a range or list, number each operand position instead: `filters[0][value][0]=5&filters[0][value_field][1]=maximum` means `BETWEEN 5 AND maximum`, the same as `[5, {"field": "maximum"}]` in a body. Each position is set once, in either `value[i]` or `value_field[i]`, and positions run from 0 without gaps. Numbered positions also work in `where` leaves and with literals only; they cannot be combined with the comma-separated `value` or `value_field` form in the same filter.
 
 An invalid reference name raises `IntegrityError` with the request path and field-name rules. For list and range operands, the path includes the operand index.
 
 ### Case-insensitive text matching
 
-Set `ignore_case=True` on the Python filter. For JSON leaves, enable `allow_ignore_case=True` on the body converter and send `"ignore_case": true` in a `filters` entry or `where` leaf. Pass `ignore_case_fields` to restrict the flag to mapped text fields on either the body or the bracketed URL converter. Continue allowlisting the field and the operator. Use regular text columns or `JsonField` mappings to JSON strings for scalar comparisons, and ordinary array columns for overlap. ASCII case matching is portable. PostgreSQL uses the `C` collation, SQLite uses its built-in lowercase function, and MySQL and MariaDB lowercase with `utf8mb4_bin` before binary comparison.
+Set `ignore_case=True` on the Python filter. For JSON leaves, enable `allow_ignore_case=True` on the body converter and send `"ignore_case": true` in a `filters` entry or `where` leaf. Pass `ignore_case_fields` to restrict the flag to mapped text fields on the body, bracketed URL, or simple URL converter. The simple URL converter uses a reserved `ignore_case=name,email` parameter instead of a per-filter flag. Continue allowlisting the field and the operator. Use regular text columns or `JsonField` mappings to JSON strings for scalar comparisons, and ordinary array columns for overlap. ASCII case matching is portable. PostgreSQL uses the `C` collation, SQLite uses its built-in lowercase function, and MySQL and MariaDB lowercase with `utf8mb4_bin` before binary comparison.
 
 ### Filtering and sorting JSON text
 
@@ -159,6 +159,7 @@ criteria = BodyToCriteriaConverter.convert(
     allow_field_references=False,
     allow_ignore_case=False,
     ignore_case_fields=None,
+    field_rules=None,
     check_field_injection=True,
     check_operator_injection=True,
     check_direction_injection=True,
@@ -240,6 +241,7 @@ criteria = UrlToCriteriaConverter.convert(
     allow_field_references=False,
     allow_ignore_case=False,
     ignore_case_fields=None,
+    field_rules=None,
     check_field_injection=True,
     check_operator_injection=True,
     check_direction_injection=True,
@@ -261,11 +263,13 @@ For nested expressions use bracketed `where` parameters instead of `filters`, wi
 
 Set `allow_ignore_case=True` to accept `filters[0][ignore_case]=true`; use `ignore_case_fields` to restrict the flag to mapped text fields. Case-insensitive operands remain strings.
 
+Unknown keys in a `filters[index]` or `orders[index]` entry, and malformed `filters[...]` or `orders[...]` parameter names, raise `IntegrityError` instead of being ignored. Parameters with other names are still ignored.
+
 Values are parsed into Python primitives where possible: booleans, `null`/`none`, integers, and floats. `BETWEEN` and `NOT_BETWEEN` expect exactly two comma-separated values. `IN`, `NOT_IN`, `OVERLAPS` and `NOT_OVERLAPS` expect at least one value.
 
 ## SimpleUrlToCriteriaConverter
 
-Use `SimpleUrlToCriteriaConverter` for compact public query formats where each non-pagination parameter becomes a filter. It accepts a full URL or bare query string.
+Use `SimpleUrlToCriteriaConverter` for compact public query formats where each parameter other than the reserved `page_size`, `page_number`, `ignore_case`, and `order_by` becomes a filter. It accepts a full URL or bare query string.
 
 ```python
 criteria = SimpleUrlToCriteriaConverter.convert(
@@ -282,20 +286,31 @@ criteria = SimpleUrlToCriteriaConverter.convert(
     url=url,
     fields_mapping=None,
     suffix_operator_mapping=None,
+    allow_field_references=False,
+    allow_ignore_case=False,
+    ignore_case_fields=None,
+    field_rules=None,
     check_field_injection=True,
     check_operator_injection=True,
+    check_direction_injection=True,
     check_pagination_bounds=True,
     valid_fields=None,
     valid_operators=None,
+    valid_directions=None,
     max_page_size=1000,
     max_page_number=10000,
     max_filters=100,
+    max_orders=100,
     max_in_values=100,
     max_operator_allowlist=len(Operator),
 )
 ```
 
-This converter does not parse orders. Use `UrlToCriteriaConverter` or `BodyToCriteriaConverter` when clients must choose ordering.
+With `allow_ignore_case=True`, the reserved `ignore_case` parameter lists fields whose filters compare text without regard to case, for example `name_contains=macbook&ignore_case=name`. Use a comma-separated list or repeat the parameter. Values of those filters stay literal text. `ignore_case_fields` limits which mapped fields may be listed, and every listed field must have a filter in the URL. Because `ignore_case` is reserved, it cannot be used as a field name.
+
+With `allow_field_references=True`, a parameter ending in `_field` compares with another field on the same row: `updated_at_gt_field=created_at` means `updated_at > created_at`. Range and list operators take comma-separated field names, such as `price_between_field=min_price,max_price`. To mix literals and references, number each operand position: `price_between[0]=5&price_between_field[1]=max_price` means `price BETWEEN 5 AND max_price`. Each position is set once and positions run from 0 without gaps; numbered positions cannot be combined with the comma-separated form of the same filter. Field mappings and `valid_fields` apply to every referenced field. While the option is enabled, the `_field` suffix is reserved; without it, `name_field` stays an ordinary field name.
+
+The reserved `order_by` parameter chooses sorting: list fields in priority order and prefix a field with `-` for descending order, for example `order_by=-created_at,name`. Use a comma-separated list or repeat the parameter. Fields are mapped with `fields_mapping` and checked against `valid_fields`; directions are checked against `valid_directions` when `check_direction_injection` is enabled, and `max_orders` limits the number of sort fields. Because `order_by` is reserved, it cannot be used as a field name.
 
 Repeated parameters and comma-separated values can both produce list/range values:
 

@@ -513,7 +513,7 @@ print(parameters)
 
 ### 🔎 Simple URL Query Examples
 
-Use `SimpleUrlToCriteriaConverter` when you want a compact public query format where each parameter becomes one `AND` filter. Plain parameters use equality, and suffixes map to operators.
+Use `SimpleUrlToCriteriaConverter` when you want a compact public query format where each parameter becomes one `AND` filter. Plain parameters use equality, and suffixes map to operators. The reserved `order_by` parameter sorts results (`order_by=-created_at,name`, where `-` means descending), and `ignore_case=name` makes the listed fields case-insensitive when `allow_ignore_case=True`.
 
 ```python
 from criteria_pattern import Operator

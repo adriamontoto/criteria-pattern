@@ -25,6 +25,8 @@ SQL converters return a `(query, parameters)` tuple.
 | `CriteriaToMariadbConverter` | `%s` | `list[object]` | inherits MySQL behavior |
 | `CriteriaToSqliteConverter` | `:parameter_0` | `dict[str, object]` | quotes table and column identifiers |
 
+`OVERLAPS` and `NOT_OVERLAPS` render with `JSON_OVERLAPS` on MySQL and MariaDB, and the case-insensitive variant also uses `JSON_TABLE`. They require MySQL 8.0.17 or later and MariaDB 10.9 or later. PostgreSQL uses native arrays and SQLite needs the JSON1 functions, which are built in since SQLite 3.38.
+
 ```python
 from criteria_pattern import Criteria, Filter, Operator
 from criteria_pattern.converters import CriteriaToPostgresqlConverter
@@ -203,6 +205,8 @@ Supported parameter groups:
 - `page_number`
 - `where[...]` for nested expressions
 
+Unknown keys in a `filters[index]` or `orders[index]` entry, and malformed `filters[...]` or `orders[...]` parameter names, raise `IntegrityError` instead of being ignored. Parameters with other names are still ignored.
+
 Values are converted to Python primitives where possible: booleans, `null` / `none`, integers and floats.
 
 For nested `and`, `or`, and `not` conditions, use bracketed `where` parameters instead of `filters`. The tree has the same shape as the body converter's `where`: each `[...]` goes one level deeper, `and` and `or` hold at least two numbered expressions, and `not` holds one. Each group acts as a pair of parentheses, so no operator precedence rules apply. This URL means `role = ADMIN OR NOT (status = disabled)`:
@@ -218,7 +222,7 @@ For bracketed URL filters, set `allow_ignore_case=True` and send `filters[0][ign
 
 ## SimpleUrlToCriteriaConverter
 
-Use `SimpleUrlToCriteriaConverter` for compact public query formats where each non-pagination parameter becomes one filter. It accepts a full URL or a bare query string.
+Use `SimpleUrlToCriteriaConverter` for compact public query formats where each parameter other than the reserved `page_size`, `page_number`, `ignore_case`, and `order_by` becomes one filter. It accepts a full URL or a bare query string.
 
 ```python
 from criteria_pattern import Operator
@@ -260,7 +264,11 @@ criteria = SimpleUrlToCriteriaConverter.convert(
 )
 ```
 
-`SimpleUrlToCriteriaConverter` does not parse orders. Use `UrlToCriteriaConverter` or `BodyToCriteriaConverter` when the client needs to choose ordering.
+With `allow_ignore_case=True`, the reserved `ignore_case` parameter lists fields whose filters compare text without regard to case, for example `name_contains=macbook&ignore_case=name`. Use a comma-separated list or repeat the parameter. Values of those filters stay literal text. `ignore_case_fields` limits which mapped fields may be listed, and every listed field must have a filter in the URL. Because `ignore_case` is reserved, it cannot be used as a field name.
+
+With `allow_field_references=True`, a parameter ending in `_field` compares with another field on the same row: `updated_at_gt_field=created_at` means `updated_at > created_at`. Range and list operators take comma-separated field names, such as `price_between_field=min_price,max_price`. To mix literals and references, number each operand position: `price_between[0]=5&price_between_field[1]=max_price` means `price BETWEEN 5 AND max_price`. Each position is set once and positions run from 0 without gaps; numbered positions cannot be combined with the comma-separated form of the same filter. Field mappings and `valid_fields` apply to every referenced field. While the option is enabled, the `_field` suffix is reserved; without it, `name_field` stays an ordinary field name.
+
+The reserved `order_by` parameter chooses sorting: list fields in priority order and prefix a field with `-` for descending order, for example `order_by=-created_at,name`. Use a comma-separated list or repeat the parameter. Fields are mapped with `fields_mapping` and checked against `valid_fields`; directions are checked against `valid_directions` when `check_direction_injection` is enabled, and `max_orders` limits the number of sort fields. Because `order_by` is reserved, it cannot be used as a field name.
 
 ## Field Mapping
 
@@ -437,7 +445,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 For decoded JSON bodies, set `allow_field_references=True` in `BodyToCriteriaConverter.convert` to accept an exact single-key object such as `{"field": "deadlineDatetime"}` as an operand in `filters` or a `where` leaf. For example, a range can have `"value": [{"field": "minimum"}, 100]`. The option defaults to `False`. The request mapping and allowlist apply to each referenced field. Literal values are bound as parameters.
 
-For bracketed URLs, set `allow_field_references=True` in `UrlToCriteriaConverter.convert` and send `filters[n][value_field]` instead of `filters[n][value]`, for example `filters[0][field]=completed&filters[0][operator]=GREATER&filters[0][value_field]=deadline`. Range and membership operators take comma-separated field names, such as `value_field=minimum,maximum`. A filter cannot send both `value` and `value_field`, and URL filters cannot mix literals with references. The URL field mapping and `valid_fields` apply to each referenced field.
+For bracketed URLs, set `allow_field_references=True` in `UrlToCriteriaConverter.convert` and send `filters[n][value_field]` instead of `filters[n][value]`, for example `filters[0][field]=completed&filters[0][operator]=GREATER&filters[0][value_field]=deadline`. Range and membership operators take comma-separated field names, such as `value_field=minimum,maximum`. To mix literals and references in a range or list, number each operand position instead: `filters[0][value][0]=5&filters[0][value_field][1]=maximum` means `BETWEEN 5 AND maximum`, the same as `[5, {"field": "maximum"}]` in a body. Each position is set once, in either `value[i]` or `value_field[i]`, and positions run from 0 without gaps. Numbered positions also work in `where` leaves and with literals only; they cannot be combined with the comma-separated `value` or `value_field` form in the same filter. The URL field mapping and `valid_fields` apply to each referenced field.
 
 If the referenced field name is invalid, the error gives the request path and field-name rules. For a reference in a list or range, the path includes its operand index.
 
