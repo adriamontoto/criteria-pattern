@@ -129,7 +129,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 )
 print(query)
 print(parameters)
-# >>> SELECT * FROM "user" WHERE ("age" >= %(parameter_0)s AND ("email" LIKE '%%' || %(parameter_1)s OR "email" LIKE '%%' || %(parameter_2)s));
+# >>> SELECT * FROM "user" WHERE ("age" >= %(parameter_0)s AND ("email" LIKE '%%' || %(parameter_1)s ESCAPE '\' OR "email" LIKE '%%' || %(parameter_2)s ESCAPE '\'));
 # >>> {'parameter_0': 18, 'parameter_1': '@gmail.com', 'parameter_2': '@yahoo.com'}
 ```
 
@@ -362,7 +362,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 print(query)
 print(parameters)
-# >>> SELECT "id", "name", "email" FROM "users" WHERE "name" LIKE '%%' || %(parameter_0)s || '%%' ORDER BY "created_datetime" DESC LIMIT %(limit_1)s OFFSET %(offset_2)s;
+# >>> SELECT "id", "name", "email" FROM "users" WHERE "name" LIKE '%%' || %(parameter_0)s || '%%' ESCAPE '\' ORDER BY "created_datetime" DESC LIMIT %(limit_1)s OFFSET %(offset_2)s;
 # >>> {'parameter_0': 'Doe', 'limit_1': 20, 'offset_2': 20}
 ```
 

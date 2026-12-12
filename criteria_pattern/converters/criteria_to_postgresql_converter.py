@@ -14,7 +14,7 @@ from .filter_field_rule import FilterFieldRule
 
 
 class CriteriaToPostgresqlConverter(BaseSqlConverter):
-    """
+    r"""
     Convert `Criteria` objects into PostgreSQL `SELECT` statements.
 
     The converter preserves `AND`, `OR`, and `NOT` criteria composition, quotes selected columns and table identifiers,
@@ -38,7 +38,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
     )
     print(query)
     print(parameters)
-    # >>> SELECT * FROM "user" WHERE ("age" >= %(parameter_0)s AND ("email" LIKE '%%' || %(parameter_1)s OR "email" LIKE '%%' || %(parameter_2)s));
+    # >>> SELECT * FROM "user" WHERE ("age" >= %(parameter_0)s AND ("email" LIKE '%%' || %(parameter_1)s ESCAPE '\' OR "email" LIKE '%%' || %(parameter_2)s ESCAPE '\'));
     # >>> {'parameter_0': 18, 'parameter_1': '@gmail.com', 'parameter_2': '@yahoo.com'}
     ```
     """  # noqa: E501  # fmt: skip
@@ -73,7 +73,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
         max_operator_allowlist: int = DEFAULT_MAX_OPERATOR_ALLOWLIST,
         field_rules: Mapping[str, FilterFieldRule] | None = None,
     ) -> tuple[str, dict[str, Any]]:
-        """
+        r"""
         Convert criteria into a PostgreSQL query and parameter mapping.
 
         The query binds comparison values and JSON keys or paths as parameters. Validation is enabled by default.
@@ -144,7 +144,7 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
         )
         print(query)
         print(parameters)
-        # >>> SELECT * FROM "user" WHERE ("age" >= %(parameter_0)s AND ("email" LIKE '%%' || %(parameter_1)s OR "email" LIKE '%%' || %(parameter_2)s));
+        # >>> SELECT * FROM "user" WHERE ("age" >= %(parameter_0)s AND ("email" LIKE '%%' || %(parameter_1)s ESCAPE '\' OR "email" LIKE '%%' || %(parameter_2)s ESCAPE '\'));
         # >>> {'parameter_0': 18, 'parameter_1': '@gmail.com', 'parameter_2': '@yahoo.com'}
         ```
         """  # noqa: E501  # fmt: skip
