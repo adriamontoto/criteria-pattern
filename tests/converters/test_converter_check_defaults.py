@@ -100,6 +100,7 @@ _REQUEST_CHECK_PARAMETERS: tuple[str, ...] = (
 _SIMPLE_URL_CHECK_PARAMETERS: tuple[str, ...] = (
     'check_field_injection',
     'check_operator_injection',
+    'check_direction_injection',
     'check_pagination_bounds',
 )
 
@@ -391,6 +392,36 @@ def test_simple_url_to_criteria_converter_skips_operator_validation_when_disable
 
     assert criteria.filters is not None
     assert criteria.filters[0].operator == Operator.EQUAL
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_validates_directions_by_default() -> None:
+    """
+    Direction allowlist validation runs when check_direction_injection is omitted.
+    """
+    url = 'https://api.example.com/users?order_by=-name'
+
+    with assert_raises(
+        expected_exception=InvalidDirectionError,
+        match='Invalid direction specified <<<DESC>>>. Valid directions are <<<ASC>>>.',
+    ):
+        SimpleUrlToCriteriaConverter.convert(url=url, valid_fields=['name'], valid_directions=[Direction.ASC])
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_skips_direction_validation_when_disabled() -> None:
+    """
+    Direction allowlist validation is skipped when check_direction_injection is False.
+    """
+    url = 'https://api.example.com/users?order_by=-name'
+
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url=url,
+        check_direction_injection=False,
+        valid_fields=['name'],
+    )
+
+    assert criteria.orders == [Order(field='name', direction=Direction.DESC)]
 
 
 @mark.unit_testing

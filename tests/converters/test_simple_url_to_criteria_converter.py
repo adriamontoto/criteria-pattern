@@ -8,9 +8,15 @@ from pytest import mark, raises as assert_raises
 from value_object_pattern import process, validation
 from value_object_pattern.usables import StringValueObject
 
-from criteria_pattern import Criteria, Filter, Operator
-from criteria_pattern.converters import FilterFieldRule, SimpleUrlToCriteriaConverter
-from criteria_pattern.errors import IntegrityError, InvalidColumnError, InvalidOperatorError, PaginationBoundsError
+from criteria_pattern import Criteria, Direction, FieldReference, Filter, Operator, Order
+from criteria_pattern.converters import CriteriaToPostgresqlConverter, FilterFieldRule, SimpleUrlToCriteriaConverter
+from criteria_pattern.errors import (
+    IntegrityError,
+    InvalidColumnError,
+    InvalidDirectionError,
+    InvalidOperatorError,
+    PaginationBoundsError,
+)
 
 
 @mark.unit_testing
@@ -1175,3 +1181,677 @@ def test_simple_url_to_criteria_converter_field_rule_without_value_parsing_keeps
     )
 
     assert criteria.filters == [Filter(field='age', operator=Operator.EQUAL, value=18)]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_applies_ignore_case_to_listed_field() -> None:
+    """
+    Test that the ignore_case parameter makes only the listed field case-insensitive.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?name_contains=MacBook&sku=AB-1&ignore_case=name',
+        allow_ignore_case=True,
+        valid_fields=['name', 'sku'],
+        valid_operators=[Operator.CONTAINS, Operator.EQUAL],
+    )
+
+    assert criteria.filters == [
+        Filter(field='name', operator=Operator.CONTAINS, value='MacBook', ignore_case=True),
+        Filter(field='sku', operator=Operator.EQUAL, value='AB-1'),
+    ]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_ignore_case_generates_lowercase_sql() -> None:
+    """
+    Test that a case-insensitive SimpleURL filter renders lowercase comparison SQL.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?name=MacBook&ignore_case=name',
+        allow_ignore_case=True,
+        valid_fields=['name'],
+        valid_operators=[Operator.EQUAL],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='product',
+        valid_columns=['name'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "product" WHERE LOWER(CAST("name" AS text) COLLATE "C") = LOWER(CAST(%(parameter_0)s AS text) COLLATE "C");'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': 'MacBook'}
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_keeps_ignore_case_list_values_as_text() -> None:
+    """
+    Test that case-insensitive membership keeps numeric-looking values as strings.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?code_in=AbC,007&ignore_case=code',
+        allow_ignore_case=True,
+        valid_fields=['code'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert criteria.filters == [Filter(field='code', operator=Operator.IN, value=['AbC', '007'], ignore_case=True)]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_matches_ignore_case_against_mapped_field() -> None:
+    """
+    Test that ignore_case uses public names and ignore_case_fields uses mapped names.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?q_contains=MacBook&ignore_case=q',
+        fields_mapping={'q': 'name'},
+        allow_ignore_case=True,
+        ignore_case_fields=['name'],
+        valid_fields=['name'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert criteria.filters == [Filter(field='name', operator=Operator.CONTAINS, value='MacBook', ignore_case=True)]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_ignore_case_without_opt_in() -> None:
+    """
+    Test that an endpoint must explicitly enable the ignore_case parameter.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter parameter <<<ignore_case>>> cannot be used unless allow_ignore_case is enabled\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?name_contains=MacBook&ignore_case=name',
+            valid_fields=['name'],
+            valid_operators=[Operator.CONTAINS],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_empty_ignore_case_parameter() -> None:
+    """
+    Test that the ignore_case parameter must list at least one field.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter parameter <<<ignore_case>>> must list at least one field\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?name_contains=MacBook&ignore_case=',
+            allow_ignore_case=True,
+            valid_fields=['name'],
+            valid_operators=[Operator.CONTAINS],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field() -> None:
+    """
+    Test that ignore_case is limited to the configured fields.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter field <<<sku>>> does not allow ignore_case\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?sku=AB-1&ignore_case=sku',
+            allow_ignore_case=True,
+            ignore_case_fields=['name'],
+            valid_fields=['sku'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_ignore_case_field_without_filter() -> None:
+    """
+    Test that every ignore_case field must have a filter in the URL.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter ignore_case field <<<sku>>> has no matching filter\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?name_contains=MacBook&ignore_case=name,sku',
+            allow_ignore_case=True,
+            valid_fields=['name', 'sku'],
+            valid_operators=[Operator.CONTAINS],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_ignore_case_for_unsupported_operator() -> None:
+    """
+    Test that ignore_case on an operator without case-insensitive support reports the parameter.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<code_gt>>>: Operator <<<GREATER>>> does not support ignore_case\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?code_gt=5&ignore_case=code',
+            allow_ignore_case=True,
+            valid_fields=['code'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_propagates_filter_error_without_ignore_case() -> None:
+    """
+    Test that a filter construction error is raised unchanged when ignore_case is not requested.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'field <<<>>> is an empty string\. Only non-empty strings are allowed\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(url='?_gt=5', check_field_injection=False, check_operator_injection=False)
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_parses_order_by_with_descending_prefix() -> None:
+    """
+    Test that order_by lists sort fields in priority order and a leading minus sorts descending.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?status=active&order_by=-created_at,name',
+        valid_fields=['status', 'created_at', 'name'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC, Direction.DESC],
+    )
+
+    assert criteria.filters == [Filter(field='status', operator=Operator.EQUAL, value='active')]
+    assert criteria.orders == [
+        Order(field='created_at', direction=Direction.DESC),
+        Order(field='name', direction=Direction.ASC),
+    ]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_order_by_generates_order_by_sql() -> None:
+    """
+    Test that SimpleURL orders render as an SQL ORDER BY clause after the filters.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?status=active&order_by=-created_at,name',
+        valid_fields=['status', 'created_at', 'name'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC, Direction.DESC],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='task',
+        valid_columns=['status', 'created_at', 'name'],
+        valid_operators=[Operator.EQUAL],
+        valid_directions=[Direction.ASC, Direction.DESC],
+    )
+
+    assert query == 'SELECT * FROM "task" WHERE "status" = %(parameter_0)s ORDER BY "created_at" DESC, "name" ASC;'
+    assert parameters == {'parameter_0': 'active'}
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_order_by_accepts_repeated_parameters_and_mapping() -> None:
+    """
+    Test that repeated order_by parameters keep their order and public names are mapped.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?order_by=-created&order_by=name',
+        fields_mapping={'created': 'created_at'},
+        valid_fields=['created_at', 'name'],
+        valid_directions=[Direction.ASC, Direction.DESC],
+    )
+
+    assert criteria.orders == [
+        Order(field='created_at', direction=Direction.DESC),
+        Order(field='name', direction=Direction.ASC),
+    ]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_order_by_with_empty_field() -> None:
+    """
+    Test that an empty item in order_by is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter parameter <<<order_by>>> contains an empty field\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?order_by=name,,status',
+            valid_fields=['name', 'status'],
+            valid_directions=[Direction.ASC],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_order_by_with_only_minus() -> None:
+    """
+    Test that a descending marker without a field name is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter parameter <<<order_by>>> contains an empty field\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?order_by=-', valid_fields=['name'], valid_directions=[Direction.DESC]
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_order_by_above_max_orders() -> None:
+    """
+    Test that the number of order_by fields is limited by max_orders.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter order_by fields exceeds maximum limit of <<<1>>>\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?order_by=name,status',
+            max_orders=1,
+            valid_fields=['name', 'status'],
+            valid_directions=[Direction.ASC],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_order_by_direction_outside_valid_directions() -> None:
+    """
+    Test that order_by directions are validated against valid_directions.
+    """
+    with assert_raises(
+        expected_exception=InvalidDirectionError,
+        match=r'^Invalid direction specified <<<DESC>>>\. Valid directions are <<<ASC>>>\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?order_by=-name', valid_fields=['name'], valid_directions=[Direction.ASC]
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_order_by_field_outside_valid_fields() -> None:
+    """
+    Test that order_by fields are validated against valid_fields.
+    """
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<password_hash>>>\. Valid columns are <<<name>>>\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?order_by=password_hash',
+            valid_fields=['name'],
+            valid_directions=[Direction.ASC],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_parses_field_suffix_as_reference() -> None:
+    """
+    Test that a parameter ending in _field compares with another mapped field.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?updated_gt_field=created',
+        fields_mapping={'updated': 'updated_at', 'created': 'created_at'},
+        allow_field_references=True,
+        valid_fields=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+    )
+
+    assert criteria.filters == [
+        Filter(field='updated_at', operator=Operator.GREATER, value=FieldReference(field='created_at')),
+    ]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_field_reference_generates_column_comparison_sql() -> None:
+    """
+    Test that a SimpleURL field reference renders as a column comparison without bound parameters.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?updated_at_gt_field=created_at',
+        allow_field_references=True,
+        valid_fields=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='task',
+        valid_columns=['updated_at', 'created_at'],
+        valid_operators=[Operator.GREATER],
+    )
+
+    assert query == 'SELECT * FROM "task" WHERE "updated_at" > "created_at";'
+    assert parameters == {}
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_parses_between_field_suffix_as_two_references() -> None:
+    """
+    Test that a range _field parameter reads two comma-separated referenced fields.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?price_between_field=min_price,max_price',
+        allow_field_references=True,
+        valid_fields=['price', 'min_price', 'max_price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    assert criteria.filters == [
+        Filter(
+            field='price',
+            operator=Operator.BETWEEN,
+            value=[FieldReference(field='min_price'), FieldReference(field='max_price')],
+        ),
+    ]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_mixes_numbered_value_and_field_reference() -> None:
+    """
+    Test that numbered positions combine a literal lower bound with a referenced upper bound.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?price_between[0]=5&price_between_field[1]=max_price',
+        allow_field_references=True,
+        valid_fields=['price', 'max_price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    assert criteria.filters == [
+        Filter(field='price', operator=Operator.BETWEEN, value=[5, FieldReference(field='max_price')]),
+    ]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_mixed_membership_generates_parameters_and_column_sql() -> None:
+    """
+    Test that a mixed membership list binds literals and renders the reference as a column in position order.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?email_in[0]=a@example.com&email_in_field[1]=alt_email&email_in[2]=c@example.com',
+        allow_field_references=True,
+        valid_fields=['email', 'alt_email'],
+        valid_operators=[Operator.IN],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='user',
+        valid_columns=['email', 'alt_email'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert query == 'SELECT * FROM "user" WHERE "email" IN (%(parameter_0)s, "alt_email", %(parameter_1)s);'
+    assert parameters == {'parameter_0': 'a@example.com', 'parameter_1': 'c@example.com'}
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_accepts_numbered_literal_positions() -> None:
+    """
+    Test that numbered literal positions are read in position order.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?price_between[1]=10&price_between[0]=5',
+        valid_fields=['price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    assert criteria.filters == [Filter(field='price', operator=Operator.BETWEEN, value=[5, 10])]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_treats_field_suffix_as_field_name_without_opt_in() -> None:
+    """
+    Test that without allow_field_references a _field parameter is an ordinary field name.
+    """
+    criteria = SimpleUrlToCriteriaConverter.convert(
+        url='?name_field=x',
+        valid_fields=['name_field'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert criteria.filters == [Filter(field='name_field', operator=Operator.EQUAL, value='x')]
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_field_suffix_without_opt_in_by_allowlist() -> None:
+    """
+    Test that a _field reference sent to an endpoint without opt-in fails the field allowlist.
+    """
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<updated_at_gt_field>>>\. Valid columns are <<<updated_at, created_at>>>\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?updated_at_gt_field=created_at',
+            valid_fields=['updated_at', 'created_at'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_field_reference_outside_valid_fields() -> None:
+    """
+    Test that a referenced field is validated against valid_fields.
+    """
+    with assert_raises(
+        expected_exception=InvalidColumnError,
+        match=r'^Invalid column specified <<<password_hash>>>\. Valid columns are <<<updated_at>>>\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?updated_at_eq_field=password_hash',
+            allow_field_references=True,
+            valid_fields=['updated_at'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_value_and_field_reference_together() -> None:
+    """
+    Test that a filter cannot send both a comma-separated value and a comma-separated field reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<price_between>>> cannot specify both a value and a field reference\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?price_between=5,10&price_between_field=min_price,max_price',
+            allow_field_references=True,
+            valid_fields=['price', 'min_price', 'max_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_numbered_value_with_comma_field_reference() -> None:
+    """
+    Test that numbered value positions cannot be combined with a comma-separated field reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<price_between>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?price_between[0]=5&price_between_field=max_price',
+            allow_field_references=True,
+            valid_fields=['price', 'max_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_comma_value_followed_by_numbered_value() -> None:
+    """
+    Test that a comma-separated value cannot be followed by numbered positions of the same filter.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<price_between>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?price_between=5,10&price_between[0]=5',
+            valid_fields=['price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_numbered_value_followed_by_comma_value() -> None:
+    """
+    Test that numbered positions cannot be followed by a comma-separated value of the same filter.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<price_between>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?price_between[0]=5&price_between=5,10',
+            valid_fields=['price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_non_numeric_position() -> None:
+    """
+    Test that a bracketed position must be a non-negative integer.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter parameter <<<price_between\[x\]>>> is malformed\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(url='?price_between[x]=5', valid_fields=['price'])
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_unbalanced_brackets() -> None:
+    """
+    Test that a parameter name with unbalanced brackets is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter parameter <<<price_between\[0>>> is malformed\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(url='?price_between[0=5', valid_fields=['price'])
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_numbered_positions_with_gaps() -> None:
+    """
+    Test that numbered positions must run from 0 without gaps.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<price_between>>> value positions must be numbered from 0 without gaps\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?price_between[0]=5&price_between_field[2]=max_price',
+            allow_field_references=True,
+            valid_fields=['price', 'max_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_numbered_positions_for_scalar_operator() -> None:
+    """
+    Test that numbered positions require a range or list operator.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<price_gt>>> numbered value positions require a range or list operator\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?price_gt[0]=5', valid_fields=['price'], valid_operators=[Operator.GREATER]
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_value_position_above_max_in_values() -> None:
+    """
+    Test that a numbered position is limited by max_in_values.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter value position <<<email_in\[2\]>>> exceeds maximum limit of <<<2>>>\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?email_in[2]=a@example.com',
+            max_in_values=2,
+            valid_fields=['email'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_empty_field_reference() -> None:
+    """
+    Test that an empty referenced field name is rejected with the filter name.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<updated_at_gt>>> reference field must be a string that is non-empty, trimmed, and printable\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?updated_at_gt_field=',
+            allow_field_references=True,
+            valid_fields=['updated_at'],
+            valid_operators=[Operator.GREATER],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_in_field_references_above_max_in_values() -> None:
+    """
+    Test that a membership reference list is limited by max_in_values.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter IN values for filter <<<email_in>>> exceeds maximum limit of <<<1>>>\.$',
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?email_in_field=work_email,home_email',
+            allow_field_references=True,
+            max_in_values=1,
+            valid_fields=['email', 'work_email', 'home_email'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_field_reference_for_null_check() -> None:
+    """
+    Test that null check operators reject a field reference and report the filter name.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<deleted_at_is_null>>>: Operator <<<IS_NULL>>> does not support a FieldReference value\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?deleted_at_is_null_field=created_at',
+            allow_field_references=True,
+            valid_fields=['deleted_at', 'created_at'],
+            valid_operators=[Operator.IS_NULL],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_between_field_reference_with_one_field() -> None:
+    """
+    Test that a range field reference requires exactly two referenced fields.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^SimpleUrlToCriteriaConverter filter <<<price_between>>>: Operator <<<BETWEEN>>> requires exactly two operands\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url='?price_between_field=min_price',
+            allow_field_references=True,
+            valid_fields=['price', 'min_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
