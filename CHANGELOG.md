@@ -2,6 +2,71 @@
 
 <!-- version list -->
 
+## v5.0.0 (2026-12-12)
+
+### 🐛 Bug Fixes
+
+- Make MySQL and MariaDB LIKE escaping valid for drivers and servers
+  ([`33408a6`](https://github.com/adriamontoto/criteria-pattern/commit/33408a669c1cb65adaf7f581e982c0b0d1261cb6))
+
+- Reject array overlap filters on JSON fields
+  ([`f7c6108`](https://github.com/adriamontoto/criteria-pattern/commit/f7c610855002545453bbc398ccbfc4e8531a6e30))
+
+- Restrict SQLite case-insensitive substring rendering and document overlap list limits
+  ([`2b04ea3`](https://github.com/adriamontoto/criteria-pattern/commit/2b04ea3bd4b17461870849bafb2343a547976dd8))
+
+### 📚 Documentation
+
+- Document mixed operands, strict URL keys and SimpleURL ordering, ignore_case and references
+  ([`26bf77b`](https://github.com/adriamontoto/criteria-pattern/commit/26bf77b15a42d76fba9e3286317d39f91e267db1))
+
+- Sync SQL converter examples with generated output
+  ([`76aba77`](https://github.com/adriamontoto/criteria-pattern/commit/76aba77e6c5b81276fe284422d122b40447daa2a))
+
+### ✨ Features
+
+- Implement per-field filter rules to request and SQL converters
+  ([`a35a3e5`](https://github.com/adriamontoto/criteria-pattern/commit/a35a3e5b5c097fa3211e8305f799da009d9a988e))
+
+- Mix literals and field references in UrlToCriteriaConverter and reject unknown filter keys
+  ([`839b0b6`](https://github.com/adriamontoto/criteria-pattern/commit/839b0b6de20605fa612b36bfb441731da0743038))
+
+- Support field references via value_field in UrlToCriteriaConverter
+  ([`37da895`](https://github.com/adriamontoto/criteria-pattern/commit/37da8957d58eba19a89010d01e37151767096f7f))
+
+- Support ignore_case_fields in BodyToCriteriaConverter
+  ([`373e2be`](https://github.com/adriamontoto/criteria-pattern/commit/373e2be4a8e8f78ab3cbaee7f0bc96ef54208fe6))
+
+- Support nested where expressions in UrlToCriteriaConverter
+  ([`bbedf1e`](https://github.com/adriamontoto/criteria-pattern/commit/bbedf1ea61636e309eab4beeb2cd1090c06acecf))
+
+- Support operator aliases and operator_mapping in UrlToCriteriaConverter
+  ([`282ea65`](https://github.com/adriamontoto/criteria-pattern/commit/282ea65ca60c6c6dad2dadcd07bc6811145e25b1))
+
+- Support ordering, ignore_case and field references in SimpleUrlToCriteriaConverter
+  ([`749c078`](https://github.com/adriamontoto/criteria-pattern/commit/749c07812138162c4396c7d4001eb57e311fe38c))
+
+### 🔨 Refactoring
+
+- Share binary criteria logic between AndCriteria and OrCriteria
+  ([`d685e9d`](https://github.com/adriamontoto/criteria-pattern/commit/d685e9dc6ad76079176d0fc90820f42beff03eea))
+
+- Share converter validation helpers through internal base classes
+  ([`9e8a587`](https://github.com/adriamontoto/criteria-pattern/commit/9e8a58730ca754163345d8e706e9a571be49f0c6))
+
+### 🧪 Testing
+
+- Align SQL converter test suites across dialects
+  ([`806188b`](https://github.com/adriamontoto/criteria-pattern/commit/806188bfa5bdb14a361c0e8926d809ca918c2757))
+
+- Implement unit test for filter error propagation in UrlToCriteriaConverter
+  ([`49452da`](https://github.com/adriamontoto/criteria-pattern/commit/49452da6f5997b0e5187e1fa9278dfdaca8405af))
+
+### Breaking Changes
+
+- Order_by and ignore_case are now reserved parameter names instead of filter fields, and parameter
+  names with malformed or non-numeric brackets raise IntegrityError.
+
 ## v4.6.0 (2026-12-07)
 
 ### ✨ Features
