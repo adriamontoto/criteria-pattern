@@ -35,6 +35,8 @@ from criteria_pattern import Direction, Operator
 | `Operator.OVERLAPS` | non-empty homogeneous scalar list | arrays share at least one element |
 | `Operator.NOT_OVERLAPS` | non-empty homogeneous scalar list | arrays share no elements |
 
+PostgreSQL and SQLite use `ESCAPE '\'` as shown. MySQL and MariaDB use `ESCAPE '!'` and build wildcards with `CHAR(37 USING ascii)`, so the SQL is valid with or without `NO_BACKSLASH_ESCAPES` and safe for drivers that interpolate `%s`.
+
 The base `Filter` model stores the value as supplied. Request converters normalize value shapes for range, list, null, boolean, numeric, and null-like strings.
 
 `OVERLAPS` and `NOT_OVERLAPS` accept strings, integers, finite floats or booleans of one type; null and nested values are rejected. PostgreSQL uses native arrays, while MySQL 8.0.17+, MariaDB 10.9+ and SQLite with JSON1 use JSON arrays. SQL NULL produces an unknown result. The existing `max_in_values` bound applies to overlap lists.

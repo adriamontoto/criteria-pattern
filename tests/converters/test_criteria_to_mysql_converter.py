@@ -305,7 +305,7 @@ def test_criteria_to_mysql_converter_with_like_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` LIKE %s ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['John']
 
 
@@ -327,7 +327,7 @@ def test_criteria_to_mysql_converter_with_not_like_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` NOT LIKE %s ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['John']
 
 
@@ -349,7 +349,7 @@ def test_criteria_to_mysql_converter_with_contains_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` LIKE CONCAT(CHAR(37 USING ascii), %s, CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['John']
 
 
@@ -371,7 +371,7 @@ def test_criteria_to_mysql_converter_with_not_contains_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` NOT LIKE CONCAT(CHAR(37 USING ascii), %s, CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['John']
 
 
@@ -393,7 +393,7 @@ def test_criteria_to_mysql_converter_with_starts_with_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` LIKE CONCAT(%s, CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['John']
 
 
@@ -415,7 +415,7 @@ def test_criteria_to_mysql_converter_with_not_starts_with_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` NOT LIKE CONCAT(%s, CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['John']
 
 
@@ -437,7 +437,7 @@ def test_criteria_to_mysql_converter_with_ends_with_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['Doe']
 
 
@@ -459,7 +459,7 @@ def test_criteria_to_mysql_converter_with_not_ends_with_filter() -> None:
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT `id`, `name`, `email` FROM `user` WHERE `name` NOT LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == ['Doe']
 
 
@@ -2145,7 +2145,7 @@ def test_criteria_to_mysql_converter_with_multiple_filters_in_same_criteria() ->
 
     expected_parameters = [18, '@gmail.com']
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
+    assert query == "SELECT * FROM `user` WHERE `age` >= %s AND `email` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!';"  # noqa: E501  # fmt: skip
     assert parameters == expected_parameters
 
 
@@ -2483,7 +2483,7 @@ def test_criteria_to_mysql_converter_escape_like_pattern_value_escapes_wildcards
     """
     Test MySQL converter escapes SQL wildcard characters in LIKE pattern values.
     """
-    assert CriteriaToMysqlConverter._escape_like_pattern_value(value='100%_off') == '100\\%\\_off'
+    assert CriteriaToMysqlConverter._escape_like_pattern_value(value='100%_off') == '100!%!_off'
 
 
 @mark.unit_testing
@@ -2500,7 +2500,7 @@ def test_criteria_to_mysql_converter_binds_a_non_string_like_value() -> None:
         valid_operators=[Operator.LIKE],
     )
 
-    assert query == r"SELECT * FROM `users` WHERE `id` LIKE %s ESCAPE '\';"
+    assert query == "SELECT * FROM `users` WHERE `id` LIKE %s ESCAPE '!';"
     assert parameters == [42]
 
 
@@ -2522,8 +2522,8 @@ def test_criteria_to_mysql_converter_escapes_like_wildcards_in_contains_query() 
         check_pagination_bounds=False,
     )
 
-    assert CriteriaToMysqlConverter.SQL_LIKE_ESCAPE_CLAUSE in query
-    assert parameters == ['100\\%']
+    assert query == "SELECT * FROM `users` WHERE `name` LIKE CONCAT(CHAR(37 USING ascii), %s, CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501  # fmt: skip
+    assert parameters == ['100!%']
 
 
 @mark.unit_testing

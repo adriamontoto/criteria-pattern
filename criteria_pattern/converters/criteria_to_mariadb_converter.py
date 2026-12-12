@@ -29,7 +29,7 @@ class CriteriaToMariadbConverter(CriteriaToMysqlConverter):
     )
     print(query)
     print(parameters)
-    # >>> SELECT * FROM `user` WHERE (`age` >= %s AND (`email` LIKE CONCAT('%%', %s) OR `email` LIKE CONCAT('%%', %s)));
+    # >>> SELECT * FROM `user` WHERE (`age` >= %s AND (`email` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!' OR `email` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!'));
     # >>> [18, '@gmail.com', '@yahoo.com']
     ```
     """  # noqa: E501  # fmt: skip

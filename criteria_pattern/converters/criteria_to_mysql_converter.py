@@ -38,11 +38,13 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
     )
     print(query)
     print(parameters)
-    # >>> SELECT * FROM `user` WHERE (`age` >= %s AND (`email` LIKE CONCAT('%%', %s) OR `email` LIKE CONCAT('%%', %s)));
+    # >>> SELECT * FROM `user` WHERE (`age` >= %s AND (`email` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!' OR `email` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!'));
     # >>> [18, '@gmail.com', '@yahoo.com']
     ```
     """  # noqa: E501  # fmt: skip
 
+    SQL_LIKE_ESCAPE_CLAUSE = " ESCAPE '!'"
+    SQL_LIKE_WILDCARD = 'CHAR(37 USING ascii)'
     DEFAULT_MAX_CRITERIA_COMPOSITION_DEPTH = 32
     DEFAULT_MAX_IN_VALUES = 100
     DEFAULT_MAX_PAGE_SIZE = 1000
@@ -143,7 +145,7 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
         )
         print(query)
         print(parameters)
-        # >>> SELECT * FROM `user` WHERE (`age` >= %s AND (`email` LIKE CONCAT('%%', %s) OR `email` LIKE CONCAT('%%', %s)));
+        # >>> SELECT * FROM `user` WHERE (`age` >= %s AND (`email` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!' OR `email` LIKE CONCAT(CHAR(37 USING ascii), %s) ESCAPE '!'));
         # >>> [18, '@gmail.com', '@yahoo.com']
         ```
         """  # noqa: E501  # fmt: skip
@@ -365,26 +367,21 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
             sql_operands = cls._render_filter_operands(
                 operator=operator,
                 value=value,
-                ignore_case=filter.ignore_case,
                 columns_mapping=columns_mapping,
                 parameters=parameters,
             )
 
-            wildcard = "'%'"
+            wildcard = cls.SQL_LIKE_WILDCARD
             escape_clause = cls.SQL_LIKE_ESCAPE_CLAUSE
             if filter.ignore_case and not operator.is_overlap():
                 quoted_filter_field = lowercase_text.format(quoted_filter_field)
                 sql_operands = [lowercase_text.format(operand) for operand in sql_operands]
-                escape_clause = " ESCAPE '!'"
-                wildcard = 'CHAR(37 USING ascii)'
 
             if operator in cls.LIKE_VALUE_OPERATORS and isinstance(value, FieldReference):
-                wildcard = 'CHAR(37 USING ascii)'
                 escaped_wildcard = f"CONCAT('!', {wildcard})"
                 escaped_pattern = f"REPLACE({sql_operands[0]}, '!', '!!')"
                 escaped_pattern = f'REPLACE({escaped_pattern}, {wildcard}, {escaped_wildcard})'
                 sql_operands[0] = f"REPLACE({escaped_pattern}, '_', '!_')"
-                escape_clause = " ESCAPE '!'"
 
             match operator:
                 case Operator.EQUAL:
@@ -485,7 +482,6 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
         *,
         operator: Operator,
         value: object,
-        ignore_case: bool,
         columns_mapping: Mapping[str, str | JsonField],
         parameters: list[Any],
     ) -> list[str]:
@@ -495,7 +491,6 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
         Args:
             operator (Operator): Operator that determines the shape of the filter value.
             value (object): Filter comparison value.
-            ignore_case (bool): Use a fixed escape character for case-insensitive patterns.
             columns_mapping (Mapping[str, str | JsonField]): SQL columns or JSON targets by field.
             parameters (list[Any]): Bindings to update with each literal operand.
 
@@ -531,7 +526,7 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
                 continue
 
             if operator in cls.LIKE_VALUE_OPERATORS:
-                operand = cls._escape_like_pattern_value(value=operand, escape='!' if ignore_case else '\\')
+                operand = cls._escape_like_pattern_value(value=operand)
 
             elif operator.is_overlap():
                 operand = dumps(cls._validate_overlap_values(value=operand), allow_nan=False)
@@ -623,7 +618,7 @@ class CriteriaToMysqlConverter(BaseSqlConverter):
         return '.'.join(cls._quote_backtick_identifier(identifier=part) for part in name.split('.'))
 
     @classmethod
-    def _escape_like_pattern_value(cls, *, value: object, escape: str = '\\') -> object:
+    def _escape_like_pattern_value(cls, *, value: object, escape: str = '!') -> object:
         """
         Escape SQL LIKE wildcard characters in a bound parameter value.
 
