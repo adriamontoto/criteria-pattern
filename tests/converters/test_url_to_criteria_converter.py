@@ -1346,57 +1346,54 @@ def test_url_to_criteria_converter_with_sql_injection_in_values() -> None:
 
 
 @mark.unit_testing
-def test_url_to_criteria_converter_with_malformed_brackets() -> None:
+def test_url_to_criteria_converter_rejects_malformed_filter_brackets() -> None:
     """
-    Test UrlToCriteriaConverter class with malformed bracket syntax in query parameters.
+    Test that a filters parameter with malformed brackets is rejected instead of ignored.
     """
-    url = 'https://api.example.com/users?filters[0[field]=name&filters0][operator]=EQUAL&filters[field]=ignored&orders][0][field]=name'
-    criteria = UrlToCriteriaConverter.convert(
-        url=url,
-        check_field_injection=False,
-        check_operator_injection=False,
-        check_direction_injection=False,
-    )
-
-    expected = Criteria(filters=None, orders=None, page_size=None, page_number=None)
-
-    assert criteria == expected
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\[field\]>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='https://api.example.com/users?filters[0[field]=name',
+            check_field_injection=False,
+            check_operator_injection=False,
+            check_direction_injection=False,
+        )
 
 
 @mark.unit_testing
-def test_url_to_criteria_converter_with_empty_bracket_values() -> None:
+def test_url_to_criteria_converter_rejects_empty_filter_index() -> None:
     """
-    Test UrlToCriteriaConverter class with empty bracket values.
+    Test that a filters parameter with an empty index is rejected instead of ignored.
     """
-    url = 'https://api.example.com/users?filters[][field]=name&filters[][operator]=EQUAL&random=ignored'
-    criteria = UrlToCriteriaConverter.convert(
-        url=url,
-        check_field_injection=False,
-        check_operator_injection=False,
-        check_direction_injection=False,
-    )
-
-    expected = Criteria(filters=None, orders=None, page_size=None, page_number=None)
-
-    assert criteria == expected
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter parameter <<<filters\[\]\[field\]>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='https://api.example.com/users?filters[][field]=name&filters[][operator]=EQUAL',
+            check_field_injection=False,
+            check_operator_injection=False,
+            check_direction_injection=False,
+        )
 
 
 @mark.unit_testing
-def test_url_to_criteria_converter_with_nested_brackets() -> None:
+def test_url_to_criteria_converter_rejects_nested_filter_brackets() -> None:
     """
-    Test UrlToCriteriaConverter class with nested brackets in query parameters.
+    Test that a filters parameter with nested brackets is rejected instead of ignored.
     """
-    url = 'https://api.example.com/users?filters[0][nested[field]]=name&random=ignored'
-    criteria = UrlToCriteriaConverter.convert(
-        url=url,
-        check_field_injection=False,
-        check_operator_injection=False,
-        check_direction_injection=False,
-    )
-
-    expected = Criteria(filters=None, orders=None, page_size=None, page_number=None)
-
-    assert criteria == expected
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\]\[nested\[field\]\]>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='https://api.example.com/users?filters[0][nested[field]]=name',
+            check_field_injection=False,
+            check_operator_injection=False,
+            check_direction_injection=False,
+        )
 
 
 @mark.unit_testing
@@ -3887,3 +3884,363 @@ def test_url_to_criteria_converter_rejects_where_child_without_keys() -> None:
             valid_fields=['role'],
             valid_operators=[Operator.EQUAL],
         )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_ignores_unrelated_parameters() -> None:
+    """
+    Test that parameters outside filters, orders, where, and pagination are still ignored.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters0][operator]=EQUAL&orders][0][field]=name&random=ignored&filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=Doe',  # noqa: E501
+        valid_fields=['name'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert criteria.filters == [Filter(field='name', operator=Operator.EQUAL, value='Doe')]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_malformed_order_parameter() -> None:
+    """
+    Test that an orders parameter with malformed brackets is rejected instead of ignored.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter order parameter <<<orders\[0\]>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(url='?orders[0]=name', valid_fields=['name'], valid_directions=[Direction.ASC])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_unsupported_filter_key() -> None:
+    """
+    Test that an unknown key in a flat filter is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> has unsupported keys <<<foo>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=Doe&filters[0][foo]=x',
+            valid_fields=['name'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_unsupported_order_key() -> None:
+    """
+    Test that an unknown key in an order is rejected.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter order <<<orders\[0\]>>> has unsupported keys <<<nulls>>>\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?orders[0][field]=name&orders[0][direction]=ASC&orders[0][nulls]=last',
+            valid_fields=['name'],
+            valid_directions=[Direction.ASC],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_mixes_value_and_value_field_in_between() -> None:
+    """
+    Test that numbered positions combine a literal lower bound with a referenced upper bound.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field][1]=max_price',  # noqa: E501
+        allow_field_references=True,
+        valid_fields=['price', 'max_price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    assert criteria.filters == [
+        Filter(field='price', operator=Operator.BETWEEN, value=[5, FieldReference(field='max_price')]),
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_mixed_between_generates_parameter_and_column_sql() -> None:
+    """
+    Test that a mixed range binds the literal bound and renders the referenced bound as a column.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field][1]=max_price',  # noqa: E501
+        allow_field_references=True,
+        valid_fields=['price', 'max_price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='product',
+        valid_columns=['price', 'max_price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    assert query == 'SELECT * FROM "product" WHERE "price" BETWEEN %(parameter_0)s AND "max_price";'
+    assert parameters == {'parameter_0': 5}
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_mixes_value_and_value_field_in_membership_list() -> None:
+    """
+    Test that numbered positions keep literal and referenced list items in position order.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=email&filters[0][operator]=IN&filters[0][value][0]=a@example.com&filters[0][value_field][1]=alt_email&filters[0][value][2]=c@example.com',  # noqa: E501
+        allow_field_references=True,
+        valid_fields=['email', 'alt_email'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert criteria.filters == [
+        Filter(
+            field='email',
+            operator=Operator.IN,
+            value=['a@example.com', FieldReference(field='alt_email'), 'c@example.com'],
+        ),
+    ]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_mixes_value_and_value_field_in_where_leaf() -> None:
+    """
+    Test that numbered positions also work inside a where leaf.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[not][field]=price&where[not][operator]=BETWEEN&where[not][value_field][0]=min_price&where[not][value][1]=100',  # noqa: E501
+        allow_field_references=True,
+        valid_fields=['price', 'min_price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+    expected = Criteria(
+        filters=[Filter(field='price', operator=Operator.BETWEEN, value=[FieldReference(field='min_price'), 100])],
+    )
+
+    assert criteria == ~expected
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_accepts_numbered_literal_positions() -> None:
+    """
+    Test that numbered positions without references are equivalent to a comma-separated value.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][1]=10&filters[0][value][0]=5',
+        valid_fields=['price'],
+        valid_operators=[Operator.BETWEEN],
+    )
+
+    assert criteria.filters == [Filter(field='price', operator=Operator.BETWEEN, value=[5, 10])]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_keeps_numbered_literals_as_text_with_ignore_case() -> None:
+    """
+    Test that case-insensitive numbered list items keep numeric-looking text as strings.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?filters[0][field]=code&filters[0][operator]=IN&filters[0][value][0]=AbC&filters[0][value][1]=007&filters[0][ignore_case]=true',  # noqa: E501
+        allow_ignore_case=True,
+        valid_fields=['code'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert criteria.filters == [Filter(field='code', operator=Operator.IN, value=['AbC', '007'], ignore_case=True)]
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_numbered_positions_for_scalar_operator() -> None:
+    """
+    Test that numbered positions require a range or list operator.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> numbered value positions require a range or list operator\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=EQUAL&filters[0][value][0]=5',
+            valid_fields=['price'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_position_set_in_value_and_value_field() -> None:
+    """
+    Test that one position cannot be both a literal and a reference.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> position <<<0>>> is set in both value and value_field\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field][0]=max_price&filters[0][value][1]=10',  # noqa: E501
+            allow_field_references=True,
+            valid_fields=['price', 'max_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_numbered_positions_with_gaps() -> None:
+    """
+    Test that numbered positions must run from 0 without gaps.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> value positions must be numbered from 0 without gaps\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field][2]=max_price',  # noqa: E501
+            allow_field_references=True,
+            valid_fields=['price', 'max_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_comma_value_followed_by_numbered_value() -> None:
+    """
+    Test that a comma-separated value cannot be followed by numbered positions of the same key.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value]=5,10&filters[0][value][0]=5',
+            valid_fields=['price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_numbered_value_followed_by_comma_value() -> None:
+    """
+    Test that numbered positions cannot be followed by a comma-separated value of the same key.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value]=5,10',
+            valid_fields=['price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_numbered_value_with_comma_value_field() -> None:
+    """
+    Test that numbered value positions cannot be combined with a comma-separated value_field.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field]=max_price',  # noqa: E501
+            allow_field_references=True,
+            valid_fields=['price', 'max_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_numbered_position_on_non_value_key() -> None:
+    """
+    Test that only value and value_field accept numbered positions.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\]\[field\]\[0\]>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(url='?filters[0][field][0]=price', valid_fields=['price'])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_non_numeric_value_position() -> None:
+    """
+    Test that a value position must be a non-negative integer.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\]\[value\]\[x\]>>> is malformed\.$',
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][x]=5',
+            valid_fields=['price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_value_position_above_max_in_values() -> None:
+    """
+    Test that a numbered value position is limited by max_in_values.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter value position <<<filters\[0\]\[value\]\[5\]>>> exceeds maximum limit of <<<5>>>\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=IN&filters[0][value][5]=5',
+            max_in_values=5,
+            valid_fields=['price'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_mixed_between_with_three_positions() -> None:
+    """
+    Test that a mixed range still requires exactly two operands.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<BETWEEN>>> requires exactly two operands\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field][1]=max_price&filters[0][value_field][2]=min_price',  # noqa: E501
+            allow_field_references=True,
+            valid_fields=['price', 'max_price', 'min_price'],
+            valid_operators=[Operator.BETWEEN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_named_value_positions_in_where_leaf() -> None:
+    """
+    Test that a where leaf value must be a single value or numbered positions.
+    """
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=r'^UrlToCriteriaConverter filter <<<where\[not\]>>> key <<<value>>> must be a single value or numbered positions\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url='?where[not][field]=price&where[not][operator]=IN&where[not][value][a]=5',
+            valid_fields=['price'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_accepts_numbered_positions_in_where_leaf_at_max_criteria_depth() -> None:
+    """
+    Test that numbered value positions in a where leaf at max_criteria_depth fit within the decoder segment limit.
+    """
+    criteria = UrlToCriteriaConverter.convert(
+        url='?where[or][0][field]=price&where[or][0][operator]=IN&where[or][0][value][0]=1&where[or][0][value][1]=2&where[or][1][field]=price&where[or][1][operator]=EQUAL&where[or][1][value]=3',  # noqa: E501
+        max_criteria_depth=1,
+        valid_fields=['price'],
+        valid_operators=[Operator.IN, Operator.EQUAL],
+    )
+    expected = Criteria(filters=[Filter(field='price', operator=Operator.IN, value=[1, 2])]) | Criteria(
+        filters=[Filter(field='price', operator=Operator.EQUAL, value=3)]
+    )
+
+    assert criteria == expected

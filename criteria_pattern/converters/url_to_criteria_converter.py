@@ -60,11 +60,13 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         'DESC': Direction.DESC,
     }
 
-    _FILTERS_REGEX: ClassVar[Pattern[str]] = re_compile(pattern=r'^filters\[(\w+)]\[(\w+)]$')
+    _FILTERS_REGEX: ClassVar[Pattern[str]] = re_compile(pattern=r'^filters\[(\w+)]\[(\w+)](?:\[(\w+)])?$')
     _ORDERS_REGEX: ClassVar[Pattern[str]] = re_compile(pattern=r'^orders\[(\w+)]\[(\w+)]$')
     _WHERE_REGEX: ClassVar[Pattern[str]] = re_compile(pattern=r'^where((?:\[[^\[\]]+])+)$')
     _WHERE_SEGMENT_REGEX: ClassVar[Pattern[str]] = re_compile(pattern=r'\[([^\[\]]+)]')
-    _WHERE_LEAF_KEYS: ClassVar[frozenset[str]] = frozenset({'field', 'operator', 'value', 'value_field', 'ignore_case'})
+    _FILTER_KEYS: ClassVar[frozenset[str]] = frozenset({'field', 'operator', 'value', 'value_field', 'ignore_case'})
+    _NUMBERED_KEYS: ClassVar[frozenset[str]] = frozenset({'value', 'value_field'})
+    _ORDER_KEYS: ClassVar[frozenset[str]] = frozenset({'field', 'direction'})
 
     @classmethod
     def convert(
@@ -103,7 +105,9 @@ class UrlToCriteriaConverter(BaseUrlConverter):
 
         With `allow_field_references=True`, a filter can send `filters[n][value_field]` instead of `filters[n][value]`
         to compare against another field on the same row. Range and membership operators take comma-separated field
-        names. Field mappings and `valid_fields` apply to every referenced field.
+        names. To mix literals and references, number each operand position instead, for example
+        `filters[n][value][0]=5&filters[n][value_field][1]=max_price`. Field mappings and `valid_fields` apply to every
+        referenced field.
 
         Nested boolean expressions use bracketed `where` parameters instead of `filters`, for example
         `where[or][0][field]=role` or `where[or][1][not][field]=status`. An `and` or `or` group holds at least two
@@ -135,7 +139,8 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             max_filters (int, optional): Max filters, including all `where` leaves; also caps each `where` index.
             Default `100`.
             max_orders (int, optional): Max `orders[n]` entries. Default `100`.
-            max_in_values (int, optional): Max values per `IN` / `NOT_IN` list. Default `100`.
+            max_in_values (int, optional): Max values per `IN`, `NOT_IN`, `OVERLAPS`, or `NOT_OVERLAPS` list. Default
+            `100`.
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
             max_criteria_depth (int, optional): Max request nesting and generated criteria depth for `where`. The
             generated depth includes the node used to attach orders or pagination when present. Default `32`.
@@ -209,8 +214,8 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         if where_tree is not None:
 
             def parse_leaf(node: Mapping[str, Any], path: str) -> Filter[Any]:
-                return cls._parse_where_leaf(
-                    node=node,
+                return cls._parse_filter(
+                    entry=node,
                     path=path,
                     fields_mapping=fields_mapping,
                     operator_mapping=operator_mapping,
@@ -298,6 +303,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
 
         Raises:
+            IntegrityError: If a filter parameter name is malformed or mixes numbered and comma-separated values.
             IntegrityError: If the filter index is not an integer.
             IntegrityError: If the filter index is at least its limit.
             IntegrityError: If the filter has a missing field.
@@ -305,6 +311,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             IntegrityError: If the filter has an unsupported operator.
             IntegrityError: If the filter has a missing value.
             IntegrityError: If value_field is disabled, combined with value, or names an invalid field.
+            IntegrityError: If numbered value positions are invalid or mixed with comma-separated values.
             IntegrityError: If ignore_case is disabled, invalid, or unsupported for the field or operator.
             IntegrityError: If the filter value is invalid.
             IntegrityError: If a list value exceeds its size limit.
@@ -313,14 +320,17 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         Returns:
             list[Filter]: The parsed list of filter criteria.
         """
-        bucket: dict[int, dict[str, str]] = {}
+        bucket: dict[int, dict[str, Any]] = {}
 
         for name, values in query_parameters.items():
-            match = cls._FILTERS_REGEX.match(string=name)
-            if not match or not values:
+            if name != 'filters' and not name.startswith('filters['):
                 continue
 
-            index_string, key = match.groups()
+            match = cls._FILTERS_REGEX.match(string=name)
+            if not match:
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter parameter <<<{name}>>> is malformed.')
+
+            index_string, key, position_string = match.groups()
             try:
                 index = int(index_string)
 
@@ -333,7 +343,15 @@ class UrlToCriteriaConverter(BaseUrlConverter):
                 resource=f'filter <<<filters[{index}]>>>',
             )
 
-            bucket.setdefault(index, {})[key] = values[0]
+            cls._store_filter_parameter(
+                entry=bucket.setdefault(index, {}),
+                name=name,
+                key=key,
+                position_string=position_string,
+                value=values[0],
+                max_in_values=max_in_values,
+                path=f'filters[{index}]',
+            )
 
         return [
             cls._parse_filter(
@@ -351,10 +369,58 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         ]
 
     @classmethod
+    def _store_filter_parameter(
+        cls,
+        *,
+        entry: dict[str, Any],
+        name: str,
+        key: str,
+        position_string: str | None,
+        value: str,
+        max_in_values: int,
+        path: str,
+    ) -> None:
+        """
+        Store one `filters[n][key]` or numbered `filters[n][key][i]` parameter in its filter entry.
+
+        Args:
+            entry (dict[str, Any]): The filter entry being collected.
+            name (str): The full parameter name, used in error messages.
+            key (str): The filter key, such as `field` or `value`.
+            position_string (str | None): The numbered position, or `None` for a plain key.
+            value (str): The raw query value.
+            max_in_values (int): Upper bound for a numbered position.
+            path (str): The filter location in the URL, used in error messages.
+
+        Raises:
+            IntegrityError: If a numbered position is used on a key other than `value` or `value_field`, or is not a
+            non-negative integer.
+            IntegrityError: If a numbered position exceeds its limit.
+            IntegrityError: If a key is used both with and without numbered positions.
+        """
+        if position_string is None:
+            if isinstance(entry.get(key), dict):
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> cannot mix numbered value positions with comma-separated values.')  # noqa: E501  # fmt: skip
+
+            entry[key] = value
+            return
+
+        if key not in cls._NUMBERED_KEYS or not (position_string.isascii() and position_string.isdigit()):
+            raise IntegrityError(message=f'UrlToCriteriaConverter filter parameter <<<{name}>>> is malformed.')
+
+        position = int(position_string)
+        cls._ensure_index_below_limit(index=position, limit=max_in_values, resource=f'value position <<<{name}>>>')
+        positions = entry.setdefault(key, {})
+        if not isinstance(positions, dict):
+            raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> cannot mix numbered value positions with comma-separated values.')  # noqa: E501  # fmt: skip
+
+        positions[position] = value
+
+    @classmethod
     def _parse_filter(  # noqa: C901
         cls,
         *,
-        entry: Mapping[str, str],
+        entry: Mapping[str, Any],
         path: str,
         fields_mapping: Mapping[str, str],
         operator_mapping: Mapping[str, Operator],
@@ -368,7 +434,8 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         Parse one filter's raw query values using its request path for error messages.
 
         Args:
-            entry (Mapping[str, str]): The filter keys (`field`, `operator`, `value`, ...) and raw query values.
+            entry (Mapping[str, Any]): The filter keys (`field`, `operator`, `value`, ...) and raw query values.
+            `value` and `value_field` may instead hold numbered positions mapped to raw values.
             path (str): The filter location in the URL, such as `filters[0]` or `where[or][1]`.
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
             operator_mapping (Mapping[str, Operator]): Normalized operator aliases mapped to operators.
@@ -379,9 +446,11 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             max_in_values (int): Maximum number of values in a membership or overlap filter.
 
         Raises:
+            IntegrityError: If the filter has unsupported keys.
             IntegrityError: If the filter has a missing field, operator, or value.
             IntegrityError: If the filter has an unsupported operator.
             IntegrityError: If value_field is disabled, combined with value, or names an invalid field.
+            IntegrityError: If numbered value positions are invalid or mixed with comma-separated values.
             IntegrityError: If ignore_case is disabled, invalid, or unsupported for the field or operator.
             IntegrityError: If the filter value is invalid or a list value exceeds its size limit.
             IntegrityError: If a field rule is missing, rejects the operator, or cannot parse the value.
@@ -389,6 +458,11 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         Returns:
             Filter[Any]: The parsed filter.
         """
+        unsupported_keys = sorted(set(entry) - cls._FILTER_KEYS)
+        if unsupported_keys:
+            raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> has unsupported keys <<<{", ".join(unsupported_keys)}>>>.')  # noqa: E501  # fmt: skip
+
+        cls._validate_filter_entry_shape(entry=entry, path=path)
         field_name = entry.get('field')
         if field_name is None:
             raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> has missing field.')
@@ -402,7 +476,11 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         if value_field_raw is not None and not allow_field_references:
             raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> cannot specify value_field unless allow_field_references is enabled.')  # noqa: E501  # fmt: skip
 
-        if value_raw is not None and value_field_raw is not None:
+        numbered = isinstance(value_raw, Mapping) or isinstance(value_field_raw, Mapping)
+        if numbered and (isinstance(value_raw, str) or isinstance(value_field_raw, str)):
+            raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> cannot mix numbered value positions with comma-separated values.')  # noqa: E501  # fmt: skip
+
+        if not numbered and value_raw is not None and value_field_raw is not None:
             raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> cannot specify both value and value_field.')  # noqa: E501  # fmt: skip
 
         if value_raw is None and value_field_raw is None:
@@ -426,7 +504,18 @@ class UrlToCriteriaConverter(BaseUrlConverter):
 
         rule = cls._resolve_field_rule(field=actual_field, operator=operator, field_rules=field_rules)
         parsed_value: object
-        if value_field_raw is not None:
+        if numbered:
+            parsed_value = cls._combine_numbered_operands(
+                values=value_raw or {},
+                value_fields=value_field_raw or {},
+                operator=operator,
+                fields_mapping=fields_mapping,
+                max_in_values=max_in_values,
+                infer_types=not ignore_case and (rule is None or not rule.has_value_parsing()),
+                path=path,
+            )
+
+        elif value_field_raw is not None:
             parsed_value = cls._parse_field_references(
                 raw_value=value_field_raw,
                 operator=operator,
@@ -463,7 +552,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             return Filter(field=actual_field, operator=operator, value=parsed_value, ignore_case=ignore_case)
 
         except IntegrityError as error:
-            if not ignore_case and value_field_raw is None:
+            if not ignore_case and value_field_raw is None and not numbered:
                 raise
             raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>>: {error}') from error
 
@@ -557,61 +646,6 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         return index
 
     @classmethod
-    def _parse_where_leaf(
-        cls,
-        *,
-        node: Mapping[str, Any],
-        path: str,
-        fields_mapping: Mapping[str, str],
-        operator_mapping: Mapping[str, Operator],
-        allow_field_references: bool,
-        allow_ignore_case: bool,
-        ignore_case_fields: Sequence[str] | None,
-        field_rules: Mapping[str, FilterFieldRule] | None,
-        max_in_values: int,
-    ) -> Filter[Any]:
-        """
-        Validate the keys of a `where` leaf and parse it like a `filters[n]` entry.
-
-        Args:
-            node (Mapping[str, Any]): The decoded leaf.
-            path (str): The leaf location in the URL, such as `where[or][1][not]`.
-            fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
-            operator_mapping (Mapping[str, Operator]): Normalized operator aliases mapped to operators.
-            allow_field_references (bool): Whether the leaf may specify value_field.
-            allow_ignore_case (bool): Whether the leaf may specify ignore_case.
-            ignore_case_fields (Sequence[str] | None): Allowed mapped fields for case-insensitive filters.
-            field_rules (Mapping[str, FilterFieldRule] | None): Per-field rules keyed by mapped field name.
-            max_in_values (int): Maximum number of values in a membership or overlap filter.
-
-        Raises:
-            IntegrityError: If the leaf has unsupported keys or a nested value.
-            IntegrityError: If the leaf is not a valid filter.
-
-        Returns:
-            Filter[Any]: The parsed filter.
-        """
-        unsupported_keys = sorted(set(node) - cls._WHERE_LEAF_KEYS)
-        if unsupported_keys:
-            raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> has unsupported keys <<<{", ".join(unsupported_keys)}>>>.')  # noqa: E501  # fmt: skip
-
-        for key, value in node.items():
-            if not isinstance(value, str):
-                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> key <<<{key}>>> must be a single value.')  # noqa: E501  # fmt: skip
-
-        return cls._parse_filter(
-            entry=cast('Mapping[str, str]', node),
-            path=path,
-            fields_mapping=fields_mapping,
-            operator_mapping=operator_mapping,
-            allow_field_references=allow_field_references,
-            allow_ignore_case=allow_ignore_case,
-            ignore_case_fields=ignore_case_fields,
-            field_rules=field_rules,
-            max_in_values=max_in_values,
-        )
-
-    @classmethod
     @override
     def _where_group_children(cls, *, children: object, path: str, group: str) -> list[tuple[int, object]]:
         """
@@ -676,6 +710,32 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         return f'{path}[{group}]' if index is None else f'{path}[{group}][{index}]'
 
     @classmethod
+    def _validate_filter_entry_shape(cls, *, entry: Mapping[str, Any], path: str) -> None:
+        """
+        Ensure each filter key holds one raw value, or numbered positions for `value` and `value_field`.
+
+        Args:
+            entry (Mapping[str, Any]): The filter keys and raw query values.
+            path (str): The filter location in the URL, used in error messages.
+
+        Raises:
+            IntegrityError: If a key holds a nested value it does not support.
+        """
+        for key, value in entry.items():
+            if isinstance(value, str):
+                continue
+
+            if key not in cls._NUMBERED_KEYS:
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> key <<<{key}>>> must be a single value.')  # noqa: E501  # fmt: skip
+
+            if not (
+                isinstance(value, Mapping)
+                and all(isinstance(position, int) for position in value)
+                and all(isinstance(item, str) for item in value.values())
+            ):
+                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> key <<<{key}>>> must be a single value or numbered positions.')  # noqa: E501  # fmt: skip
+
+    @classmethod
     def _parse_field_references(
         cls,
         *,
@@ -712,13 +772,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
                 resource=f'IN values for filter <<<{path}>>>',
             )
 
-        references: list[FieldReference] = []
-        for name in names:
-            try:
-                references.append(FieldReference(field=fields_mapping.get(name, name)))
-
-            except IntegrityError as error:
-                raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> reference field must be a string that is non-empty, trimmed, and printable.') from error  # noqa: E501  # fmt: skip
+        references = [cls._build_field_reference(name=name, fields_mapping=fields_mapping, path=path) for name in names]
 
         return references if operator.accepts_reference_list() else references[0]
 
@@ -819,8 +873,10 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             fields_mapping (Mapping[str, str]): The mapping of external to internal field names.
 
         Raises:
+            IntegrityError: If an order parameter name is malformed.
             IntegrityError: If the order index is not an integer.
             IntegrityError: If the order index is at least its limit.
+            IntegrityError: If the order has unsupported keys.
             IntegrityError: If the order has a missing field.
             IntegrityError: If the order has a missing direction.
             IntegrityError: If the order has an unsupported direction.
@@ -832,9 +888,12 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         bucket: dict[int, dict[str, str]] = {}
 
         for name, values in query_parameters.items():
-            match = cls._ORDERS_REGEX.match(string=name)
-            if not match or not values:
+            if name != 'orders' and not name.startswith('orders['):
                 continue
+
+            match = cls._ORDERS_REGEX.match(string=name)
+            if not match:
+                raise IntegrityError(message=f'UrlToCriteriaConverter order parameter <<<{name}>>> is malformed.')
 
             index_string, key = match.groups()
             try:
@@ -852,6 +911,10 @@ class UrlToCriteriaConverter(BaseUrlConverter):
             bucket.setdefault(index, {})[key] = values[0]
 
         for idx in sorted(bucket):
+            unsupported_keys = sorted(set(bucket[idx]) - cls._ORDER_KEYS)
+            if unsupported_keys:
+                raise IntegrityError(message=f'UrlToCriteriaConverter order <<<orders[{idx}]>>> has unsupported keys <<<{", ".join(unsupported_keys)}>>>.')  # noqa: E501  # fmt: skip
+
             field_name = bucket[idx].get('field')
             if field_name is None:
                 raise IntegrityError(message=f'UrlToCriteriaConverter order <<<orders[{idx}]>>> has missing field.')
