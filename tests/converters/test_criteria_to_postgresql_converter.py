@@ -4212,3 +4212,229 @@ def test_criteria_to_postgresql_converter_field_rule_checks_filters_inside_compo
             valid_operators=[Operator.EQUAL, Operator.CONTAINS],
             field_rules={'status': FilterFieldRule(operators={Operator.EQUAL})},
         )
+
+
+@mark.unit_testing
+def test_criteria_to_postgresql_converter_with_case_insensitive_contains_on_a_json_field() -> None:
+    """
+    Test that case-insensitive CONTAINS extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.CONTAINS, value='PENA', ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE LOWER(CAST(CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END AS text) COLLATE "C") LIKE \'%%\' || LOWER(CAST(%(parameter_1)s AS text) COLLATE "C") || \'%%\' ESCAPE \'!\';'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_key_0': 'provider', 'parameter_1': 'PENA'}
+    assert_valid_postgresql_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_postgresql_converter_with_case_insensitive_equal_on_a_json_field() -> None:
+    """
+    Test that case-insensitive EQUAL extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='123', ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE LOWER(CAST(CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END AS text) COLLATE "C") = LOWER(CAST(%(parameter_1)s AS text) COLLATE "C");'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_key_0': 'provider', 'parameter_1': '123'}
+    assert_valid_postgresql_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_postgresql_converter_with_case_insensitive_in_on_a_json_field() -> None:
+    """
+    Test that case-insensitive IN extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.IN, value=['OPENAI'], ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE LOWER(CAST(CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END AS text) COLLATE "C") IN (LOWER(CAST(%(parameter_1)s AS text) COLLATE "C"));'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_key_0': 'provider', 'parameter_1': 'OPENAI'}
+    assert_valid_postgresql_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_postgresql_converter_with_case_insensitive_not_in_on_a_json_field() -> None:
+    """
+    Test that case-insensitive NOT_IN extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.NOT_IN, value=['OPENAI'], ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert query == 'SELECT * FROM "samples" WHERE LOWER(CAST(CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END AS text) COLLATE "C") NOT IN (LOWER(CAST(%(parameter_1)s AS text) COLLATE "C"));'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_key_0': 'provider', 'parameter_1': 'OPENAI'}
+    assert_valid_postgresql_syntax(query=query)
+
+
+@mark.unit_testing
+def test_postgresql_json_filter_treats_dotted_keys_as_literal() -> None:
+    """
+    Bind the key with punctuation as one quoted JSON path segment.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns=['id'],
+        columns_mapping={'provider': JsonField(column='metadata', key="provider.name's")},
+        valid_columns=['id', 'metadata'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == 'SELECT "id" FROM "events" WHERE CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END = %(parameter_1)s;'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_key_0': "provider.name's", 'parameter_1': 'openai'}
+
+
+@mark.unit_testing
+def test_postgresql_json_filter_renders_inequality_for_text() -> None:
+    """
+    Render inequality against the text-only JSON expression.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.NOT_EQUAL, value='openai')])
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_EQUAL],
+    )
+
+    assert query == 'SELECT * FROM "events" WHERE CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END != %(parameter_1)s;'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_key_0': 'provider', 'parameter_1': 'openai'}
+
+
+@mark.unit_testing
+def test_postgresql_json_filter_binds_each_not_in_value() -> None:
+    """
+    Bind the JSON key or path and each value in the exclusion list.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.NOT_IN, value=('chrome', 'true'))])
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert query == 'SELECT * FROM "events" WHERE CASE WHEN json_typeof(CAST("metadata" -> CAST(%(json_key_0)s AS text) AS json)) = \'string\' THEN "metadata" ->> CAST(%(json_key_0)s AS text) END NOT IN (%(parameter_1)s, %(parameter_2)s);'  # noqa: E501  # fmt: skip
+    assert parameters == {'json_key_0': 'provider', 'parameter_1': 'chrome', 'parameter_2': 'true'}
+
+
+@mark.unit_testing
+def test_postgresql_overlap_with_pagination() -> None:
+    """
+    Test overlap generates a filter before ordering and pagination.
+    """
+    criteria = Criteria(
+        filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])]
+    ) & Criteria(orders=[Order(field='name', direction=Direction.ASC)], page_size=2, page_number=1)
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='catalog',
+        columns=['name'],
+        valid_columns=['name', 'regions'],
+        valid_operators=[Operator.OVERLAPS],
+        valid_directions=[Direction.ASC],
+    )
+
+    assert query == 'SELECT "name" FROM "catalog" WHERE "regions" && %(parameter_0)s ORDER BY "name" ASC LIMIT %(limit_1)s OFFSET %(offset_2)s;'  # noqa: E501  # fmt: skip
+    assert parameters == {'parameter_0': ['spain', 'andorra'], 'limit_1': 2, 'offset_2': 0}
+    assert_valid_postgresql_syntax(query=query)
+
+
+@mark.unit_testing
+def test_postgresql_negated_overlap() -> None:
+    """
+    Test negated criteria wraps the overlap condition in NOT.
+    """
+    criteria = ~Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='catalog',
+        columns=['name'],
+        valid_columns=['name', 'regions'],
+        valid_operators=[Operator.OVERLAPS],
+        valid_directions=[],
+    )
+
+    assert query == 'SELECT "name" FROM "catalog" WHERE NOT ("regions" && %(parameter_0)s);'
+    assert parameters == {'parameter_0': ['spain', 'andorra']}
+    assert_valid_postgresql_syntax(query=query)
+
+
+@mark.unit_testing
+def test_criteria_to_postgresql_converter_binds_a_non_string_like_value() -> None:
+    """
+    Test that a numeric LIKE value is bound as a literal.
+    """
+    criteria = CriteriaMother.with_filters(filters=[Filter(field='id', operator=Operator.LIKE, value=42)])
+
+    query, parameters = CriteriaToPostgresqlConverter.convert(
+        criteria=criteria,
+        table='users',
+        valid_columns=['id'],
+        valid_operators=[Operator.LIKE],
+    )
+
+    assert query == 'SELECT * FROM "users" WHERE "id" LIKE %(parameter_0)s ESCAPE \'\\\';'
+    assert parameters == {'parameter_0': 42}
+    assert_valid_postgresql_syntax(query=query)
+
+
+@mark.unit_testing
+def test_postgresql_json_filter_uses_the_operator_allowlist() -> None:
+    """
+    Apply the same operator allowlist to JSON-backed filters.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.GREATER, value='a')])
+
+    with assert_raises(expected_exception=InvalidOperatorError, match='Invalid operator specified <<<GREATER>>>'):
+        CriteriaToPostgresqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.EQUAL],
+        )

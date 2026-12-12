@@ -4269,3 +4269,234 @@ def test_criteria_to_mysql_converter_field_rule_checks_filters_inside_composed_c
             valid_operators=[Operator.EQUAL, Operator.CONTAINS],
             field_rules={'status': FilterFieldRule(operators={Operator.EQUAL})},
         )
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_with_case_insensitive_contains_on_a_json_field() -> None:
+    """
+    Test that case-insensitive CONTAINS extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.CONTAINS, value='PENA', ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.CONTAINS],
+    )
+
+    assert query == "SELECT * FROM `samples` WHERE CAST(LOWER(CONVERT(CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY) LIKE CONCAT(CHAR(37 USING ascii), CAST(LOWER(CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY), CHAR(37 USING ascii)) ESCAPE '!';"  # noqa: E501  # fmt: skip
+    assert parameters == ['$."provider"', '$."provider"', 'PENA']
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_with_case_insensitive_equal_on_a_json_field() -> None:
+    """
+    Test that case-insensitive EQUAL extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.EQUAL, value='123', ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == "SELECT * FROM `samples` WHERE CAST(LOWER(CONVERT(CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY) = CAST(LOWER(CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY);"  # noqa: E501  # fmt: skip
+    assert parameters == ['$."provider"', '$."provider"', '123']
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_with_case_insensitive_in_on_a_json_field() -> None:
+    """
+    Test that case-insensitive IN extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.IN, value=['OPENAI'], ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert query == "SELECT * FROM `samples` WHERE CAST(LOWER(CONVERT(CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY) IN (CAST(LOWER(CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY));"  # noqa: E501  # fmt: skip
+    assert parameters == ['$."provider"', '$."provider"', 'OPENAI']
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_with_case_insensitive_not_in_on_a_json_field() -> None:
+    """
+    Test that case-insensitive NOT_IN extracts JSON strings and binds the path and search value.
+    """
+    criteria = CriteriaMother.with_filters(
+        filters=[Filter(field='provider', operator=Operator.NOT_IN, value=['OPENAI'], ignore_case=True)]
+    )
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='samples',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert query == "SELECT * FROM `samples` WHERE CAST(LOWER(CONVERT(CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY) NOT IN (CAST(LOWER(CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin) AS BINARY));"  # noqa: E501  # fmt: skip
+    assert parameters == ['$."provider"', '$."provider"', 'OPENAI']
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_mysql_json_filter_treats_dotted_keys_as_literal() -> None:
+    """
+    Bind the key with punctuation as one quoted JSON path segment.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns=['id'],
+        columns_mapping={'provider': JsonField(column='metadata', key="provider.name's")},
+        valid_columns=['id', 'metadata'],
+        valid_operators=[Operator.EQUAL],
+    )
+
+    assert query == "SELECT `id` FROM `events` WHERE CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END = %s;"  # noqa: E501  # fmt: skip
+    assert parameters == ['$."provider.name\'s"', '$."provider.name\'s"', 'openai']
+
+
+@mark.unit_testing
+def test_mysql_json_filter_renders_inequality_for_text() -> None:
+    """
+    Render inequality against the text-only JSON expression.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.NOT_EQUAL, value='openai')])
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_EQUAL],
+    )
+
+    assert query == "SELECT * FROM `events` WHERE CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END != %s;"  # noqa: E501  # fmt: skip
+    assert parameters == ['$."provider"', '$."provider"', 'openai']
+
+
+@mark.unit_testing
+def test_mysql_json_filter_binds_each_not_in_value() -> None:
+    """
+    Bind the JSON key or path and each value in the exclusion list.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.NOT_IN, value=('chrome', 'true'))])
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='events',
+        columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+        valid_columns=['metadata'],
+        valid_operators=[Operator.NOT_IN],
+    )
+
+    assert query == "SELECT * FROM `events` WHERE CASE WHEN JSON_TYPE(JSON_EXTRACT(`metadata`, %s)) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(`metadata`, %s)) END NOT IN (%s, %s);"  # noqa: E501  # fmt: skip
+    assert parameters == ['$."provider"', '$."provider"', 'chrome', 'true']
+
+
+@mark.unit_testing
+def test_mysql_overlap_with_pagination() -> None:
+    """
+    Test overlap generates a filter before ordering and pagination.
+    """
+    criteria = Criteria(
+        filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])]
+    ) & Criteria(orders=[Order(field='name', direction=Direction.ASC)], page_size=2, page_number=1)
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='catalog',
+        columns=['name'],
+        valid_columns=['name', 'regions'],
+        valid_operators=[Operator.OVERLAPS],
+        valid_directions=[Direction.ASC],
+    )
+
+    assert query == 'SELECT `name` FROM `catalog` WHERE JSON_OVERLAPS(`regions`, %s) ORDER BY `name` ASC LIMIT %s OFFSET %s;'  # noqa: E501  # fmt: skip
+    assert parameters == ['["spain", "andorra"]', 2, 0]
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_mysql_negated_overlap() -> None:
+    """
+    Test negated criteria wraps the overlap condition in NOT.
+    """
+    criteria = ~Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='catalog',
+        columns=['name'],
+        valid_columns=['name', 'regions'],
+        valid_operators=[Operator.OVERLAPS],
+        valid_directions=[],
+    )
+
+    assert query == 'SELECT `name` FROM `catalog` WHERE NOT (JSON_OVERLAPS(`regions`, %s));'
+    assert parameters == ['["spain", "andorra"]']
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_criteria_to_mysql_converter_with_empty_criteria_and_schemas() -> None:
+    """
+    Test CriteriaToMysqlConverter class with an empty Criteria object and table schemas.
+    """
+    criteria = CriteriaMother.empty()
+
+    query, parameters = CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='identity.user',
+        columns=['id', 'name'],
+        check_table_injection=False,
+        check_column_injection=False,
+        check_criteria_injection=False,
+        check_operator_injection=False,
+        check_direction_injection=False,
+        check_pagination_bounds=False,
+    )
+
+    assert query == 'SELECT `id`, `name` FROM `identity`.`user`;'
+    assert parameters == []
+    assert_valid_mysql_syntax(query=query, parameters=parameters)
+
+
+@mark.unit_testing
+def test_mysql_json_filter_uses_the_operator_allowlist() -> None:
+    """
+    Apply the same operator allowlist to JSON-backed filters.
+    """
+    criteria = Criteria(filters=[Filter(field='provider', operator=Operator.GREATER, value='a')])
+
+    with assert_raises(expected_exception=InvalidOperatorError, match='Invalid operator specified <<<GREATER>>>'):
+        CriteriaToMysqlConverter.convert(
+            criteria=criteria,
+            table='events',
+            columns_mapping={'provider': JsonField(column='metadata', key='provider')},
+            valid_columns=['metadata'],
+            valid_operators=[Operator.EQUAL],
+        )

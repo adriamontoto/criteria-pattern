@@ -4440,3 +4440,27 @@ def test_criteria_to_sqlite_converter_field_rule_checks_filters_inside_composed_
             valid_operators=[Operator.EQUAL, Operator.CONTAINS],
             field_rules={'status': FilterFieldRule(operators={Operator.EQUAL})},
         )
+
+
+@mark.unit_testing
+def test_criteria_to_sqlite_converter_with_empty_criteria_and_schemas() -> None:
+    """
+    Test CriteriaToSqliteConverter class with an empty Criteria object and table schemas.
+    """
+    criteria = CriteriaMother.empty()
+
+    query, parameters = CriteriaToSqliteConverter.convert(
+        criteria=criteria,
+        table='identity.user',
+        columns=['id', 'name'],
+        check_table_injection=False,
+        check_column_injection=False,
+        check_criteria_injection=False,
+        check_operator_injection=False,
+        check_direction_injection=False,
+        check_pagination_bounds=False,
+    )
+
+    assert query == 'SELECT "id", "name" FROM "identity"."user";'
+    assert parameters == {}
+    assert_valid_sqlite_syntax(query=query)
