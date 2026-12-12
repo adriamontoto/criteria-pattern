@@ -49,6 +49,16 @@ class CriteriaToSqliteConverter(BaseSqlConverter):
     DEFAULT_MAX_PAGE_SIZE = 1000
     DEFAULT_MAX_PAGE_NUMBER = 10000
     DEFAULT_MAX_OPERATOR_ALLOWLIST = len(Operator)
+    IGNORE_CASE_SUBSTRING_OPERATORS = frozenset(
+        {
+            Operator.CONTAINS,
+            Operator.NOT_CONTAINS,
+            Operator.STARTS_WITH,
+            Operator.NOT_STARTS_WITH,
+            Operator.ENDS_WITH,
+            Operator.NOT_ENDS_WITH,
+        }
+    )
 
     @classmethod
     def convert(
@@ -101,7 +111,8 @@ class CriteriaToSqliteConverter(BaseSqlConverter):
             max_page_size (int, optional): Max `criteria.page_size`. Default `1000`.
             max_page_number (int, optional): Max `criteria.page_number`. Default `10000`.
             max_criteria_depth (int, optional): Max `AND` / `OR` / `NOT` nesting depth. Default `32`.
-            max_in_values (int, optional): Max values per `IN` / `NOT_IN` list. Default `100`.
+            max_in_values (int, optional): Max values per `IN`, `NOT_IN`, `OVERLAPS`, or `NOT_OVERLAPS` list. Default
+            `100`.
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
             field_rules (Mapping[str, FilterFieldRule], optional): Allowed operators per criteria field, keyed by
             field name before `columns_mapping`. When set, every filter field needs a rule. Only `operators` is
@@ -365,7 +376,7 @@ class CriteriaToSqliteConverter(BaseSqlConverter):
             if filter.ignore_case and not operator.is_overlap():
                 quoted_filter_field = lowercase_text.format(quoted_filter_field)
                 sql_operands = [lowercase_text.format(operand) for operand in sql_operands]
-                if operator in cls.LIKE_VALUE_OPERATORS:
+                if operator in cls.IGNORE_CASE_SUBSTRING_OPERATORS:
                     operand = sql_operands[0]
                     if operator in (Operator.CONTAINS, Operator.NOT_CONTAINS):
                         comparison = '>' if operator is Operator.CONTAINS else '='
@@ -375,7 +386,7 @@ class CriteriaToSqliteConverter(BaseSqlConverter):
                         comparison = '=' if operator is Operator.STARTS_WITH else '!='
                         condition = f'INSTR({quoted_filter_field}, {operand}) {comparison} 1'
 
-                    else:
+                    else:  # ENDS_WITH or NOT_ENDS_WITH
                         left = f'CAST({quoted_filter_field} AS BLOB)'
                         right = f'CAST({operand} AS BLOB)'
                         comparison = '=' if operator is Operator.ENDS_WITH else '!='

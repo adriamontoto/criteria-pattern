@@ -101,7 +101,8 @@ class CriteriaToPostgresqlConverter(BaseSqlConverter):
             max_page_size (int, optional): Max `criteria.page_size`. Default `1000`.
             max_page_number (int, optional): Max `criteria.page_number`. Default `10000`.
             max_criteria_depth (int, optional): Max `AND` / `OR` / `NOT` nesting depth. Default `32`.
-            max_in_values (int, optional): Max values per `IN` / `NOT_IN` list. Default `100`.
+            max_in_values (int, optional): Max values per `IN`, `NOT_IN`, `OVERLAPS`, or `NOT_OVERLAPS` list. Default
+            `100`.
             max_operator_allowlist (int, optional): Max size of `valid_operators` when set. Default `len(Operator)`.
             field_rules (Mapping[str, FilterFieldRule], optional): Allowed operators per criteria field, keyed by
             field name before `columns_mapping`. When set, every filter field needs a rule. Only `operators` is
