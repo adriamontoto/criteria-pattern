@@ -1,7 +1,3 @@
-"""
-Test BodyToCriteriaConverter class.
-"""
-
 from re import escape
 from typing import Any, cast
 from uuid import UUID
@@ -28,9 +24,6 @@ from criteria_pattern.errors import (
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_ignore_case_in_filters_without_opt_in() -> None:
-    """
-    Test that a filter in the filters list requires endpoint opt-in to set ignore_case.
-    """
     body = {'filters': [{'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}]}
 
     with assert_raises(
@@ -42,9 +35,6 @@ def test_body_to_criteria_converter_rejects_ignore_case_in_filters_without_opt_i
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_ignore_case_in_where_without_opt_in() -> None:
-    """
-    Test that a nested where filter requires endpoint opt-in to set ignore_case.
-    """
     body = {'where': {'not': {'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}}}
 
     with assert_raises(
@@ -56,9 +46,6 @@ def test_body_to_criteria_converter_rejects_ignore_case_in_where_without_opt_in(
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_ignore_case_in_filters_with_opt_in() -> None:
-    """
-    Test that an opted-in filters list preserves the literal search string and maps the field.
-    """
     body = {'filters': [{'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}]}
     criteria = BodyToCriteriaConverter.convert(
         body=body,
@@ -76,9 +63,6 @@ def test_body_to_criteria_converter_accepts_ignore_case_in_filters_with_opt_in()
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_ignore_case_in_where_with_opt_in() -> None:
-    """
-    Test that an opted-in where filter preserves the literal search string, field mapping, and negation.
-    """
     body = {'where': {'not': {'field': 'q', 'operator': 'contains', 'value': '00123', 'ignore_case': True}}}
     criteria = BodyToCriteriaConverter.convert(
         body=body,
@@ -96,9 +80,6 @@ def test_body_to_criteria_converter_accepts_ignore_case_in_where_with_opt_in() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_preserves_operator_allowlist_with_ignore_case() -> None:
-    """
-    Test that an opted-in ignore_case filter still requires an allowlisted operator.
-    """
     with assert_raises(
         expected_exception=InvalidOperatorError,
         match=r'^Invalid operator specified <<<CONTAINS>>>\. Valid operators are <<<EQUAL>>>\.$',
@@ -113,9 +94,6 @@ def test_body_to_criteria_converter_preserves_operator_allowlist_with_ignore_cas
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_non_boolean_ignore_case_in_where() -> None:
-    """
-    Test that a string ignore_case value is rejected and the error identifies the where leaf.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter filter <<<where\.not>>>: Filter ignore_case must be a boolean\. Got <<<str>>> type\.$',  # noqa: E501
@@ -130,9 +108,6 @@ def test_body_to_criteria_converter_rejects_non_boolean_ignore_case_in_where() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_ignore_case_for_allowlisted_field() -> None:
-    """
-    Test that ignore_case is accepted for a mapped field listed in ignore_case_fields.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'q', 'operator': 'contains', 'value': 'AbC', 'ignore_case': True}]},
         allow_ignore_case=True,
@@ -148,9 +123,6 @@ def test_body_to_criteria_converter_accepts_ignore_case_for_allowlisted_field() 
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field_in_filters() -> None:
-    """
-    Test that ignore_case in the filters list is limited to the configured fields.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter filter <<<filters\[1\]>>> field <<<status>>> does not allow ignore_case\.$',
@@ -171,9 +143,6 @@ def test_body_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field_
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field_in_where() -> None:
-    """
-    Test that ignore_case in a nested where leaf is limited to the configured fields.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter filter <<<where\.or\[1\]\.not>>> field <<<status>>> does not allow ignore_case\.$',  # noqa: E501
@@ -196,9 +165,6 @@ def test_body_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field_
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_false_ignore_case_for_unallowlisted_field() -> None:
-    """
-    Test that an explicit false ignore_case flag is accepted for a field outside ignore_case_fields.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'status', 'operator': 'equal', 'value': 'enabled', 'ignore_case': False}]},
         allow_ignore_case=True,
@@ -213,9 +179,6 @@ def test_body_to_criteria_converter_accepts_false_ignore_case_for_unallowlisted_
 
 @mark.unit_testing
 def test_body_to_criteria_converter_matches_ignore_case_fields_against_mapped_name() -> None:
-    """
-    Test that ignore_case_fields is keyed by the mapped field name, not the public alias.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter filter <<<filters\[0\]>>> field <<<name>>> does not allow ignore_case\.$',
@@ -232,9 +195,6 @@ def test_body_to_criteria_converter_matches_ignore_case_fields_against_mapped_na
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_empty_body() -> None:
-    """
-    Test BodyToCriteriaConverter class with an empty body.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={},
         check_field_injection=False,
@@ -249,9 +209,6 @@ def test_body_to_criteria_converter_with_empty_body() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_filters() -> None:
-    """
-    Test BodyToCriteriaConverter class with filters.
-    """
     body = {
         'filters': [
             {'field': 'test', 'operator': 'EQUAL', 'value': 'a'},
@@ -282,9 +239,6 @@ def test_body_to_criteria_converter_with_filters() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_full_body() -> None:
-    """
-    Test BodyToCriteriaConverter class with filters, orders and pagination.
-    """
     body = {
         'filters': [{'field': 'full_name', 'operator': 'contains', 'value': 'Doe'}],
         'orders': [
@@ -317,9 +271,6 @@ def test_body_to_criteria_converter_with_full_body() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_null_filters() -> None:
-    """
-    Test BodyToCriteriaConverter class with null filters.
-    """
     body = {
         'filters': [
             {'field': 'deleted_datetime', 'operator': 'IS_NULL'},
@@ -348,9 +299,6 @@ def test_body_to_criteria_converter_with_null_filters() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_list_filters() -> None:
-    """
-    Test BodyToCriteriaConverter class with list-valued filters.
-    """
     body = {
         'filters': [
             {'field': 'status', 'operator': 'IN', 'value': ['ACTIVE', 'PENDING']},
@@ -383,9 +331,6 @@ def test_body_to_criteria_converter_with_list_filters() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_custom_operator_mapping() -> None:
-    """
-    Test BodyToCriteriaConverter class with custom operator mapping.
-    """
     body = {'filters': [{'field': 'created_datetime', 'operator': 'after', 'value': '2026-05-18'}]}
     criteria = BodyToCriteriaConverter.convert(
         body=body,
@@ -407,9 +352,6 @@ def test_body_to_criteria_converter_with_custom_operator_mapping() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_custom_operator_override() -> None:
-    """
-    Test BodyToCriteriaConverter class with a custom operator override.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'equal', 'value': 'Doe'}]}
     criteria = BodyToCriteriaConverter.convert(
         body=body,
@@ -431,9 +373,6 @@ def test_body_to_criteria_converter_with_custom_operator_override() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_valid_field_operator_direction_and_pagination_checks() -> None:
-    """
-    Test BodyToCriteriaConverter class with all validation checks enabled.
-    """
     body = {
         'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'Doe'}],
         'orders': [{'field': 'name', 'direction': 'ASC'}],
@@ -465,9 +404,6 @@ def test_body_to_criteria_converter_with_valid_field_operator_direction_and_pagi
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_body_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with an invalid body type.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter body <<<\\[\\]>>> must be a mapping. Got <<<list>>> type.',
@@ -482,9 +418,6 @@ def test_body_to_criteria_converter_with_invalid_body_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_non_string_body_key() -> None:
-    """
-    Test BodyToCriteriaConverter class with a non-string body key.
-    """
     body: dict[Any, Any] = {1: []}
 
     with assert_raises(
@@ -501,9 +434,6 @@ def test_body_to_criteria_converter_with_non_string_body_key() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_unknown_body_key() -> None:
-    """
-    Test BodyToCriteriaConverter class with an unknown body key.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter body has unsupported keys <<<limit>>>.',
@@ -518,9 +448,6 @@ def test_body_to_criteria_converter_with_unknown_body_key() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_filters_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid filters type.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filters <<<invalid>>> must be a list. Got <<<str>>> type.',
@@ -535,9 +462,6 @@ def test_body_to_criteria_converter_with_invalid_filters_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_filter_item_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with an invalid filter item type.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filters\\[0\\] <<<invalid>>> must be a mapping. Got <<<str>>> type.',
@@ -552,9 +476,6 @@ def test_body_to_criteria_converter_with_invalid_filter_item_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_non_string_filter_key() -> None:
-    """
-    Test BodyToCriteriaConverter class with a non-string filter key.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filters\\[0\\] keys <<<1>>> must be strings.',
@@ -569,9 +490,6 @@ def test_body_to_criteria_converter_with_non_string_filter_key() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_missing_filter_field() -> None:
-    """
-    Test BodyToCriteriaConverter class with missing filter field.
-    """
     body = {'filters': [{'operator': 'EQUAL', 'value': 'Doe'}]}
 
     with assert_raises(
@@ -588,9 +506,6 @@ def test_body_to_criteria_converter_with_missing_filter_field() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_extra_filter_key() -> None:
-    """
-    Test BodyToCriteriaConverter class with an extra filter key.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'Doe', 'extra': True}]}
 
     with assert_raises(
@@ -607,9 +522,6 @@ def test_body_to_criteria_converter_with_extra_filter_key() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_unsupported_filter_operator() -> None:
-    """
-    Test BodyToCriteriaConverter class with unsupported filter operator.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'UNKNOWN', 'value': 'Doe'}]}
 
     with assert_raises(
@@ -626,9 +538,6 @@ def test_body_to_criteria_converter_with_unsupported_filter_operator() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_filter_operator_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid filter operator type.
-    """
     body = {'filters': [{'field': 'name', 'operator': 1, 'value': 'Doe'}]}
 
     with assert_raises(
@@ -645,9 +554,6 @@ def test_body_to_criteria_converter_with_invalid_filter_operator_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_missing_filter_value() -> None:
-    """
-    Test BodyToCriteriaConverter class with missing filter value.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'EQUAL'}]}
 
     with assert_raises(
@@ -664,9 +570,6 @@ def test_body_to_criteria_converter_with_missing_filter_value() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_between_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid BETWEEN value type.
-    """
     body = {'filters': [{'field': 'price', 'operator': 'BETWEEN', 'value': '10,100'}]}
 
     with assert_raises(
@@ -683,9 +586,6 @@ def test_body_to_criteria_converter_with_invalid_between_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_between_length() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid BETWEEN value length.
-    """
     body = {'filters': [{'field': 'price', 'operator': 'BETWEEN', 'value': [10]}]}
 
     with assert_raises(
@@ -702,9 +602,6 @@ def test_body_to_criteria_converter_with_invalid_between_length() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_in_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid IN value type.
-    """
     body = {'filters': [{'field': 'status', 'operator': 'IN', 'value': 'ACTIVE'}]}
 
     with assert_raises(
@@ -721,9 +618,6 @@ def test_body_to_criteria_converter_with_invalid_in_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_empty_in_value() -> None:
-    """
-    Test BodyToCriteriaConverter class with empty IN value.
-    """
     body = {'filters': [{'field': 'status', 'operator': 'IN', 'value': []}]}
 
     with assert_raises(
@@ -740,9 +634,6 @@ def test_body_to_criteria_converter_with_empty_in_value() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_orders_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid orders type.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter orders <<<invalid>>> must be a list. Got <<<str>>> type.',
@@ -757,9 +648,6 @@ def test_body_to_criteria_converter_with_invalid_orders_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_order_item_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with an invalid order item type.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter orders\\[0\\] <<<invalid>>> must be a mapping. Got <<<str>>> type.',
@@ -774,9 +662,6 @@ def test_body_to_criteria_converter_with_invalid_order_item_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_missing_order_field() -> None:
-    """
-    Test BodyToCriteriaConverter class with missing order field.
-    """
     body = {'orders': [{'direction': 'ASC'}]}
 
     with assert_raises(
@@ -793,9 +678,6 @@ def test_body_to_criteria_converter_with_missing_order_field() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_extra_order_key() -> None:
-    """
-    Test BodyToCriteriaConverter class with extra order key.
-    """
     body = {'orders': [{'field': 'name', 'direction': 'ASC', 'extra': True}]}
 
     with assert_raises(
@@ -812,9 +694,6 @@ def test_body_to_criteria_converter_with_extra_order_key() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_unsupported_order_direction() -> None:
-    """
-    Test BodyToCriteriaConverter class with unsupported order direction.
-    """
     body = {'orders': [{'field': 'name', 'direction': 'UNKNOWN'}]}
 
     with assert_raises(
@@ -831,9 +710,6 @@ def test_body_to_criteria_converter_with_unsupported_order_direction() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_order_direction_type() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid order direction type.
-    """
     body = {'orders': [{'field': 'name', 'direction': 1}]}
 
     with assert_raises(
@@ -850,9 +726,6 @@ def test_body_to_criteria_converter_with_invalid_order_direction_type() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_field() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid field validation.
-    """
     body = {'filters': [{'field': 'invalid', 'operator': 'EQUAL', 'value': 'Doe'}]}
 
     with assert_raises(
@@ -870,9 +743,6 @@ def test_body_to_criteria_converter_with_invalid_field() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_order_field() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid order field validation.
-    """
     body = {'orders': [{'field': 'invalid', 'direction': 'ASC'}]}
 
     with assert_raises(
@@ -890,9 +760,6 @@ def test_body_to_criteria_converter_with_invalid_order_field() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_operator_validation() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid operator validation.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'Doe'}]}
 
     with assert_raises(
@@ -910,9 +777,6 @@ def test_body_to_criteria_converter_with_invalid_operator_validation() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_invalid_direction_validation() -> None:
-    """
-    Test BodyToCriteriaConverter class with invalid direction validation.
-    """
     body = {'orders': [{'field': 'name', 'direction': 'DESC'}]}
 
     with assert_raises(
@@ -930,9 +794,6 @@ def test_body_to_criteria_converter_with_invalid_direction_validation() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_page_size_bounds_exceeded() -> None:
-    """
-    Test BodyToCriteriaConverter class with page_size bounds exceeded.
-    """
     body = {'page_size': 50000, 'page_number': 1}
 
     with assert_raises(
@@ -951,9 +812,6 @@ def test_body_to_criteria_converter_with_page_size_bounds_exceeded() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_page_number_bounds_exceeded() -> None:
-    """
-    Test BodyToCriteriaConverter class with page_number bounds exceeded.
-    """
     body = {'page_size': 10, 'page_number': 2000000}
 
     with assert_raises(
@@ -972,9 +830,6 @@ def test_body_to_criteria_converter_with_page_number_bounds_exceeded() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_page_number_without_page_size() -> None:
-    """
-    Test BodyToCriteriaConverter class with page_number but no page_size.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='Criteria page_number <<<2>>> cannot be provided without page_size.',
@@ -989,9 +844,6 @@ def test_body_to_criteria_converter_with_page_number_without_page_size() -> None
 
 @mark.unit_testing
 def test_body_to_criteria_converter_with_non_integer_page_size() -> None:
-    """
-    Test BodyToCriteriaConverter class with a non-integer page_size.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='Criteria page_size <<<20>>> must be an integer.',
@@ -1006,9 +858,6 @@ def test_body_to_criteria_converter_with_non_integer_page_size() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_too_many_filters() -> None:
-    """
-    Test body converter rejects filter lists above the configured maximum.
-    """
     body = {
         'filters': [
             {'field': f'field_{index}', 'operator': 'EQUAL', 'value': index}
@@ -1031,9 +880,6 @@ def test_body_to_criteria_converter_rejects_too_many_filters() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_large_in_list() -> None:
-    """
-    Test body converter rejects IN lists above the configured maximum.
-    """
     body = {
         'filters': [
             {
@@ -1057,9 +903,6 @@ def test_body_to_criteria_converter_rejects_large_in_list() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_large_operator_allowlist() -> None:
-    """
-    Test body converter rejects explicit operator allowlists above the configured maximum.
-    """
     operators = [Operator.EQUAL] * (BodyToCriteriaConverter.DEFAULT_MAX_OPERATOR_ALLOWLIST + 1)
 
     with assert_raises(
@@ -1075,9 +918,6 @@ def test_body_to_criteria_converter_rejects_large_operator_allowlist() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_export() -> None:
-    """
-    Test BodyToCriteriaConverter class export.
-    """
     from criteria_pattern.converters import BodyToCriteriaConverter as ExportedBodyToCriteriaConverter
 
     assert ExportedBodyToCriteriaConverter is BodyToCriteriaConverter
@@ -1085,9 +925,6 @@ def test_body_to_criteria_converter_export() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_array_overlap_filters_with_overlaps() -> None:
-    """
-    Test body to criteria array overlap filters with overlaps.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'regions', 'operator': Operator.OVERLAPS.value, 'value': ['spain', 'andorra']}]},
         valid_fields=['regions'],
@@ -1101,9 +938,6 @@ def test_body_to_criteria_array_overlap_filters_with_overlaps() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_array_overlap_filters_with_not_overlaps() -> None:
-    """
-    Test body to criteria array overlap filters with not overlaps.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={
             'filters': [{'field': 'regions', 'operator': Operator.NOT_OVERLAPS.value, 'value': ['spain', 'andorra']}]
@@ -1119,9 +953,6 @@ def test_body_to_criteria_array_overlap_filters_with_not_overlaps() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_overlaps() -> None:
-    """
-    Test body to criteria array overlap rejects mixed values and limits with overlaps.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
@@ -1148,9 +979,6 @@ def test_body_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_ove
 
 @mark.unit_testing
 def test_body_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_not_overlaps() -> None:
-    """
-    Test body to criteria array overlap rejects mixed values and limits with not overlaps.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^OVERLAPS and NOT_OVERLAPS require values of one supported scalar type\.$',
@@ -1179,9 +1007,6 @@ def test_body_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_not
 
 @mark.unit_testing
 def test_body_overlap_validation_rejects_empty_list() -> None:
-    """
-    Test BodyToCriteriaConverter overlap validation rejects a empty list.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
@@ -1191,9 +1016,6 @@ def test_body_overlap_validation_rejects_empty_list() -> None:
 
 @mark.unit_testing
 def test_body_overlap_validation_rejects_non_list() -> None:
-    """
-    Test BodyToCriteriaConverter overlap validation rejects a non list.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
@@ -1203,9 +1025,6 @@ def test_body_overlap_validation_rejects_non_list() -> None:
 
 @mark.unit_testing
 def test_body_overlap_rejects_non_finite_values() -> None:
-    """
-    Test BodyToCriteriaConverter rejects non-finite overlap values.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^OVERLAPS and NOT_OVERLAPS require finite numeric values\.$',
@@ -1219,9 +1038,6 @@ def test_body_overlap_rejects_non_finite_values() -> None:
 
 @mark.unit_testing
 def test_nested_where_filters_and_pagination_in_sqlite() -> None:
-    """
-    Test nested AND, OR, and NOT filters with ordering and pagination in SQLite SQL.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={
             'where': {
@@ -1264,9 +1080,6 @@ def test_nested_where_filters_and_pagination_in_sqlite() -> None:
 
 @mark.unit_testing
 def test_nested_single_filter_and_custom_operator_mapping() -> None:
-    """
-    Test a single nested filter with mapped field and operator aliases.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'where': {'field': 'external', 'operator': 'after', 'value': 12}},
         fields_mapping={'external': 'age'},
@@ -1282,9 +1095,6 @@ def test_nested_single_filter_and_custom_operator_mapping() -> None:
 
 @mark.unit_testing
 def test_nested_where_postgresql_conversion_preserves_parameters() -> None:
-    """
-    Test that nested filter values remain bound parameters in PostgreSQL SQL.
-    """
     value = "ADMIN' OR TRUE --"
     criteria = BodyToCriteriaConverter.convert(
         body={
@@ -1311,9 +1121,6 @@ def test_nested_where_postgresql_conversion_preserves_parameters() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_null_expression() -> None:
-    """
-    Test that a null where expression is rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where must be a mapping\. Got <<<NoneType>>> type\.$',
@@ -1323,9 +1130,6 @@ def test_nested_where_rejects_null_expression() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_list_expression() -> None:
-    """
-    Test that a list is not accepted as a where expression.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where must be a mapping\. Got <<<list>>> type\.$',
@@ -1335,9 +1139,6 @@ def test_nested_where_rejects_list_expression() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_empty_expression() -> None:
-    """
-    Test that an empty where expression is rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where has missing keys <<<field, operator>>>\.$',
@@ -1347,9 +1148,6 @@ def test_nested_where_rejects_empty_expression() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_empty_and_group() -> None:
-    """
-    Test that an AND group cannot be empty.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where\.and must contain a list of at least two expressions\.$',
@@ -1359,9 +1157,6 @@ def test_nested_where_rejects_empty_and_group() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_single_or_child() -> None:
-    """
-    Test that an OR group requires at least two expressions.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where\.or must contain a list of at least two expressions\.$',
@@ -1371,9 +1166,6 @@ def test_nested_where_rejects_single_or_child() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_non_list_or_group() -> None:
-    """
-    Test that an OR group must contain a list.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where\.or must contain a list of at least two expressions\.$',
@@ -1383,9 +1175,6 @@ def test_nested_where_rejects_non_list_or_group() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_null_not_child() -> None:
-    """
-    Test that a NOT group cannot contain a null expression.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where\.not must be a mapping\. Got <<<NoneType>>> type\.$',
@@ -1395,9 +1184,6 @@ def test_nested_where_rejects_null_not_child() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_multiple_group_keys() -> None:
-    """
-    Test that a group cannot contain both AND and OR keys.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where groups must contain exactly one group key\.$',
@@ -1407,9 +1193,6 @@ def test_nested_where_rejects_multiple_group_keys() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_group_with_filter_key() -> None:
-    """
-    Test that a group cannot also contain a filter key.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where groups must contain exactly one group key\.$',
@@ -1419,9 +1202,6 @@ def test_nested_where_rejects_group_with_filter_key() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_missing_filter_value() -> None:
-    """
-    Test that a filter leaf requires a value for equality.
-    """
     with assert_raises(
         expected_exception=IntegrityError, match=r'^BodyToCriteriaConverter filter <<<where>>> has missing value\.$'
     ):
@@ -1429,9 +1209,6 @@ def test_nested_where_rejects_missing_filter_value() -> None:
 
 
 def _assert_nested_where_error_path(*, leaf: object, message: str, max_in_values: int = 2) -> None:
-    """
-    Assert that a nested expression error identifies the failing request path.
-    """
     with assert_raises(expected_exception=IntegrityError, match=rf'where\.and\[1\]\.not.*{escape(message)}'):
         BodyToCriteriaConverter.convert(
             body={
@@ -1448,17 +1225,11 @@ def _assert_nested_where_error_path(*, leaf: object, message: str, max_in_values
 
 @mark.unit_testing
 def test_nested_where_missing_operator_error_identifies_path() -> None:
-    """
-    Test that a missing operator error identifies the nested filter.
-    """
     _assert_nested_where_error_path(leaf={'field': 'status'}, message='missing keys')
 
 
 @mark.unit_testing
 def test_nested_where_invalid_operator_error_identifies_path() -> None:
-    """
-    Test that an unsupported operator error identifies the nested filter.
-    """
     _assert_nested_where_error_path(
         leaf={'field': 'status', 'operator': 'INVALID', 'value': 1}, message='unsupported operator'
     )
@@ -1466,17 +1237,11 @@ def test_nested_where_invalid_operator_error_identifies_path() -> None:
 
 @mark.unit_testing
 def test_nested_where_missing_value_error_identifies_path() -> None:
-    """
-    Test that a missing value error identifies the nested filter.
-    """
     _assert_nested_where_error_path(leaf={'field': 'status', 'operator': 'EQUAL'}, message='missing value')
 
 
 @mark.unit_testing
 def test_nested_where_invalid_between_error_identifies_path() -> None:
-    """
-    Test that an invalid BETWEEN value error identifies the nested filter.
-    """
     _assert_nested_where_error_path(
         leaf={'field': 'status', 'operator': 'BETWEEN', 'value': [1]}, message='exactly two values'
     )
@@ -1484,9 +1249,6 @@ def test_nested_where_invalid_between_error_identifies_path() -> None:
 
 @mark.unit_testing
 def test_nested_where_empty_in_error_identifies_path() -> None:
-    """
-    Test that an empty IN value error identifies the nested filter.
-    """
     _assert_nested_where_error_path(
         leaf={'field': 'status', 'operator': 'IN', 'value': []}, message='at least one value'
     )
@@ -1494,9 +1256,6 @@ def test_nested_where_empty_in_error_identifies_path() -> None:
 
 @mark.unit_testing
 def test_nested_where_large_in_error_identifies_path() -> None:
-    """
-    Test that an oversized IN value error identifies the nested filter.
-    """
     _assert_nested_where_error_path(
         leaf={'field': 'status', 'operator': 'IN', 'value': [1, 2]},
         message='exceeds maximum limit',
@@ -1506,17 +1265,11 @@ def test_nested_where_large_in_error_identifies_path() -> None:
 
 @mark.unit_testing
 def test_nested_where_empty_field_error_identifies_path() -> None:
-    """
-    Test that an empty field error identifies the nested filter.
-    """
     _assert_nested_where_error_path(leaf={'field': '', 'operator': 'EQUAL', 'value': 1}, message='empty string')
 
 
 @mark.unit_testing
 def test_nested_where_invalid_overlap_error_identifies_path() -> None:
-    """
-    Test that an invalid OVERLAPS value error identifies the nested filter.
-    """
     _assert_nested_where_error_path(
         leaf={'field': 'status', 'operator': 'OVERLAPS', 'value': [1, 'x']}, message='one supported scalar type'
     )
@@ -1524,34 +1277,22 @@ def test_nested_where_invalid_overlap_error_identifies_path() -> None:
 
 @mark.unit_testing
 def test_nested_where_invalid_node_error_identifies_path() -> None:
-    """
-    Test that an invalid node error identifies the nested expression.
-    """
     _assert_nested_where_error_path(leaf=None, message='must be a mapping')
 
 
 @mark.unit_testing
 def test_nested_where_empty_group_error_identifies_path() -> None:
-    """
-    Test that an empty OR group error identifies the nested expression.
-    """
     _assert_nested_where_error_path(leaf={'or': []}, message='at least two expressions')
 
 
 @mark.unit_testing
 def test_flat_filter_error_retains_request_path() -> None:
-    """
-    Test that flat filter errors retain their existing filters[index] path.
-    """
     with assert_raises(expected_exception=IntegrityError, match=r'filters\[0\].*missing value'):
         BodyToCriteriaConverter.convert(body={'filters': [{'field': 'status', 'operator': 'EQUAL'}]})
 
 
 @mark.unit_testing
 def test_nested_where_invalid_node_does_not_echo_its_contents() -> None:
-    """
-    Test that invalid nested node errors report the type without echoing submitted values.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^BodyToCriteriaConverter where\.not must be a mapping\. Got <<<list>>> type\.$',
@@ -1565,9 +1306,6 @@ def test_nested_where_invalid_node_does_not_echo_its_contents() -> None:
 
 @mark.unit_testing
 def test_flat_filter_model_error_is_unchanged() -> None:
-    """
-    Test that flat filters preserve the existing value object validation error.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'Filter field <<<>>> is an empty string\. Only non-empty strings are allowed\.$',
@@ -1579,18 +1317,12 @@ def test_flat_filter_model_error_is_unchanged() -> None:
 
 @mark.unit_testing
 def test_nested_where_rejects_flat_filters_together() -> None:
-    """
-    Test that a body cannot contain both flat filters and a nested expression.
-    """
     with assert_raises(expected_exception=IntegrityError, match='cannot contain both filters and where'):
         BodyToCriteriaConverter.convert(body={'filters': [], 'where': {'field': 'a', 'operator': 'eq', 'value': 1}})
 
 
 @mark.unit_testing
 def test_nested_where_validates_all_leaves_and_orders() -> None:
-    """
-    Test that nested leaves and orders respect the field, operator, and direction allowlists.
-    """
     where = {
         'or': [
             {'field': 'status', 'operator': 'EQUAL', 'value': 'ACTIVE'},
@@ -1622,9 +1354,6 @@ def test_nested_where_validates_all_leaves_and_orders() -> None:
 
 @mark.unit_testing
 def test_nested_where_respects_filter_and_list_limits() -> None:
-    """
-    Test filter-count and list-value limits across nested expressions.
-    """
     with assert_raises(expected_exception=IntegrityError, match='filters exceeds maximum limit'):
         BodyToCriteriaConverter.convert(
             body={
@@ -1646,9 +1375,6 @@ def test_nested_where_respects_filter_and_list_limits() -> None:
 
 @mark.unit_testing
 def test_nested_where_depth_limits_input_and_generated_tree() -> None:
-    """
-    Test depth limits on request nesting and the generated criteria tree.
-    """
     leaf = {'field': 'a', 'operator': 'EQUAL', 'value': 1}
 
     with assert_raises(expected_exception=IntegrityError, match='maximum criteria depth'):
@@ -1663,9 +1389,6 @@ def test_nested_where_depth_limits_input_and_generated_tree() -> None:
 
 @mark.unit_testing
 def test_nested_where_balances_large_groups() -> None:
-    """
-    Test that large nested groups fit within the SQL converter's default depth limit.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'where': {'or': [{'field': 'a', 'operator': 'EQUAL', 'value': i} for i in range(100)]}},
         valid_fields=['a'],
@@ -1684,9 +1407,6 @@ def test_nested_where_balances_large_groups() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_maps_field_references_in_flat_filters() -> None:
-    """
-    Test BodyToCriteriaConverter class with mapped field references in flat filters.
-    """
     body = {'filters': [{'field': 'completedDatetime', 'operator': 'GREATER', 'value': {'field': 'deadlineDatetime'}}]}
     criteria = BodyToCriteriaConverter.convert(
         body=body,
@@ -1709,9 +1429,6 @@ def test_body_to_criteria_converter_maps_field_references_in_flat_filters() -> N
 
 @mark.unit_testing
 def test_body_to_criteria_converter_maps_field_references_in_nested_filters() -> None:
-    """
-    Test BodyToCriteriaConverter class with mapped field references in nested filters.
-    """
     expression = {'field': 'completedDatetime', 'operator': 'GREATER', 'value': {'field': 'deadlineDatetime'}}
     criteria = BodyToCriteriaConverter.convert(
         body={'where': {'not': {'not': expression}}},
@@ -1734,9 +1451,6 @@ def test_body_to_criteria_converter_maps_field_references_in_nested_filters() ->
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_a_forbidden_reference_in_a_nested_filter() -> None:
-    """
-    Test BodyToCriteriaConverter class with a nested reference outside the mapped field allowlist.
-    """
     body = {
         'where': {
             'and': [
@@ -1761,9 +1475,6 @@ def test_body_to_criteria_converter_rejects_a_forbidden_reference_in_a_nested_fi
 
 @mark.unit_testing
 def test_body_to_criteria_converter_preserves_a_reference_shaped_dictionary_by_default() -> None:
-    """
-    Test BodyToCriteriaConverter class with a literal dictionary when field references are disabled.
-    """
     value = {'field': 'deadlineDatetime'}
 
     criteria = BodyToCriteriaConverter.convert(
@@ -1779,9 +1490,6 @@ def test_body_to_criteria_converter_preserves_a_reference_shaped_dictionary_by_d
 
 @mark.unit_testing
 def test_body_to_criteria_converter_preserves_a_string_when_field_references_are_enabled() -> None:
-    """
-    Test BodyToCriteriaConverter class with a literal string when field references are enabled.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'value', 'operator': 'EQUAL', 'value': 'deadlineDatetime'}]},
         allow_field_references=True,
@@ -1796,9 +1504,6 @@ def test_body_to_criteria_converter_preserves_a_string_when_field_references_are
 
 @mark.unit_testing
 def test_body_to_criteria_converter_preserves_a_dictionary_with_additional_keys() -> None:
-    """
-    Test BodyToCriteriaConverter class with a dictionary containing keys other than field.
-    """
     value = {'field': 'deadlineDatetime', 'format': 'iso'}
 
     criteria = BodyToCriteriaConverter.convert(
@@ -1815,9 +1520,6 @@ def test_body_to_criteria_converter_preserves_a_dictionary_with_additional_keys(
 
 @mark.unit_testing
 def test_body_to_criteria_converter_preserves_a_list_literal_for_equality() -> None:
-    """
-    Test BodyToCriteriaConverter class with a list of literal dictionaries for EQUAL.
-    """
     value = [{'field': 'deadlineDatetime'}]
 
     criteria = BodyToCriteriaConverter.convert(
@@ -1834,9 +1536,6 @@ def test_body_to_criteria_converter_preserves_a_list_literal_for_equality() -> N
 
 @mark.unit_testing
 def test_body_to_criteria_converter_preserves_literal_membership_values() -> None:
-    """
-    Test BodyToCriteriaConverter class with literal membership values when field references are enabled.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'status', 'operator': 'IN', 'value': ['open', 'pending']}]},
         allow_field_references=True,
@@ -1851,9 +1550,6 @@ def test_body_to_criteria_converter_preserves_literal_membership_values() -> Non
 
 @mark.unit_testing
 def test_body_to_criteria_converter_preserves_literal_range_bounds() -> None:
-    """
-    Test BodyToCriteriaConverter class with literal range bounds when field references are enabled.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'points', 'operator': 'BETWEEN', 'value': [10, 20]}]},
         allow_field_references=True,
@@ -1868,9 +1564,6 @@ def test_body_to_criteria_converter_preserves_literal_range_bounds() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_a_reference_for_a_null_check() -> None:
-    """
-    Test BodyToCriteriaConverter class raises IntegrityError for a field reference in a null check.
-    """
     body = {
         'where': {'not': {'field': 'completed_datetime', 'operator': 'IS_NULL', 'value': {'field': 'due_datetime'}}}
     }
@@ -1884,9 +1577,6 @@ def test_body_to_criteria_converter_rejects_a_reference_for_a_null_check() -> No
 
 @mark.unit_testing
 def test_body_to_criteria_converter_checks_the_operator_allowlist_for_field_references() -> None:
-    """
-    Test BodyToCriteriaConverter class raises InvalidOperatorError for a disallowed field comparison operator.
-    """
     body = {'filters': [{'field': 'completed_datetime', 'operator': 'GREATER', 'value': {'field': 'due_datetime'}}]}
 
     with assert_raises(
@@ -1903,9 +1593,6 @@ def test_body_to_criteria_converter_checks_the_operator_allowlist_for_field_refe
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_a_reference_in_a_between_range() -> None:
-    """
-    Test BodyToCriteriaConverter class with a mapped field reference as a BETWEEN bound.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'points', 'operator': 'BETWEEN', 'value': [10, {'field': 'maxPoints'}]}]},
         allow_field_references=True,
@@ -1923,9 +1610,6 @@ def test_body_to_criteria_converter_accepts_a_reference_in_a_between_range() -> 
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_a_reference_in_a_not_between_range() -> None:
-    """
-    Test BodyToCriteriaConverter class with a mapped field reference as a NOT_BETWEEN bound.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'points', 'operator': 'NOT_BETWEEN', 'value': [10, {'field': 'maxPoints'}]}]},
         allow_field_references=True,
@@ -1943,9 +1627,6 @@ def test_body_to_criteria_converter_accepts_a_reference_in_a_not_between_range()
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_a_reference_in_an_in_list() -> None:
-    """
-    Test BodyToCriteriaConverter class with a mapped field reference in an IN list.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'points', 'operator': 'IN', 'value': [10, {'field': 'targetPoints'}]}]},
         allow_field_references=True,
@@ -1963,9 +1644,6 @@ def test_body_to_criteria_converter_accepts_a_reference_in_an_in_list() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_a_reference_in_a_not_in_list() -> None:
-    """
-    Test BodyToCriteriaConverter class with a mapped field reference in a NOT_IN list.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'points', 'operator': 'NOT_IN', 'value': [10, {'field': 'targetPoints'}]}]},
         allow_field_references=True,
@@ -1983,9 +1661,6 @@ def test_body_to_criteria_converter_accepts_a_reference_in_a_not_in_list() -> No
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_a_forbidden_reference_in_a_nested_list() -> None:
-    """
-    Test BodyToCriteriaConverter class raises InvalidColumnError for a disallowed reference in an IN list.
-    """
     body = {'where': {'not': {'field': 'points', 'operator': 'IN', 'value': [10, {'field': 'maxPoints'}]}}}
 
     with assert_raises(
@@ -2003,9 +1678,6 @@ def test_body_to_criteria_converter_rejects_a_forbidden_reference_in_a_nested_li
 
 @mark.unit_testing
 def test_body_to_criteria_converter_accepts_a_single_reference_for_membership() -> None:
-    """
-    Test BodyToCriteriaConverter class with a field reference as the sole IN operand.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'points', 'operator': 'IN', 'value': {'field': 'target'}}]},
         allow_field_references=True,
@@ -2020,9 +1692,6 @@ def test_body_to_criteria_converter_accepts_a_single_reference_for_membership() 
 
 @mark.unit_testing
 def test_body_to_criteria_converter_counts_a_single_reference_toward_the_membership_limit() -> None:
-    """
-    Test BodyToCriteriaConverter class raises IntegrityError when a single reference exceeds the IN limit.
-    """
     body = {'filters': [{'field': 'points', 'operator': 'IN', 'value': {'field': 'target'}}]}
 
     with assert_raises(
@@ -2033,77 +1702,29 @@ def test_body_to_criteria_converter_counts_a_single_reference_toward_the_members
 
 
 class _UppercaseCountryValueObject(StringValueObject):
-    """
-    String value object that uppercases its value, used to test field rule value objects.
-    """
-
     @process(order=0)
     def _uppercase(self, value: str) -> str:
-        """
-        Uppercase the value.
-
-        Args:
-            value (str): The value to normalize.
-
-        Returns:
-            str: The uppercased value.
-        """
         return value.upper()
 
 
 class _CountryCodeValueObject(StringValueObject):
-    """
-    String value object that only accepts two letters, used to test field rule value object error messages.
-    """
-
     @validation(order=0)
     def _ensure_two_letters(self, value: str) -> None:
-        """
-        Ensure the value has exactly two letters.
-
-        Args:
-            value (str): The value to validate.
-
-        Raises:
-            ValueError: If the value is not two letters.
-        """
         if len(value) != 2 or not value.isalpha():
             raise ValueError(f'_CountryCodeValueObject value <<<{value}>>> must be two letters.')
 
 
 class _ValueOnlyCountryCodeValueObject(_CountryCodeValueObject):
-    """
-    Two letter value object whose constructor only accepts value, used to test the title and parameter fallback.
-    """
-
     def __init__(self, *, value: str) -> None:
-        """
-        Build the value object without title or parameter.
-
-        Args:
-            value (str): The value.
-        """
         super().__init__(value=value)
 
 
 def _parser_must_not_be_called(value: object) -> object:
-    """
-    Fail the test when a field rule parser runs.
-
-    Args:
-        value (object): The value passed to the parser.
-
-    Raises:
-        AssertionError: Always.
-    """
     raise AssertionError(f'Parser must not be called for <<<{value}>>>.')
 
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_value() -> None:
-    """
-    Test a field rule converts a scalar value with parse_value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={
             'filters': [{'field': 'identifier', 'operator': 'EQUAL', 'value': '3fa85f64-5717-4562-b3fc-2c963f66afa6'}]
@@ -2120,9 +1741,6 @@ def test_body_to_criteria_converter_field_rule_parses_value() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_each_in_value() -> None:
-    """
-    Test a field rule parses every element of an IN value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={
             'filters': [
@@ -2149,9 +1767,6 @@ def test_body_to_criteria_converter_field_rule_parses_each_in_value() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_each_between_value() -> None:
-    """
-    Test a field rule parses both bounds of a BETWEEN value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'age', 'operator': 'BETWEEN', 'value': ['18', '65']}]},
         valid_fields=['age'],
@@ -2164,9 +1779,6 @@ def test_body_to_criteria_converter_field_rule_parses_each_between_value() -> No
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_each_overlap_value() -> None:
-    """
-    Test a field rule parses every element of an OVERLAPS value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'tags', 'operator': 'OVERLAPS', 'value': ['red', 'blue']}]},
         valid_fields=['tags'],
@@ -2179,9 +1791,6 @@ def test_body_to_criteria_converter_field_rule_parses_each_overlap_value() -> No
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_skips_parser_for_null_check() -> None:
-    """
-    Test a field rule does not call its parser for IS_NULL.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'deleted_at', 'operator': 'IS_NULL'}]},
         valid_fields=['deleted_at'],
@@ -2196,9 +1805,6 @@ def test_body_to_criteria_converter_field_rule_skips_parser_for_null_check() -> 
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_each_not_in_value() -> None:
-    """
-    Test a field rule parses every element of a NOT_IN value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'age', 'operator': 'NOT_IN', 'value': ['18', '65']}]},
         valid_fields=['age'],
@@ -2211,9 +1817,6 @@ def test_body_to_criteria_converter_field_rule_parses_each_not_in_value() -> Non
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_each_not_between_value() -> None:
-    """
-    Test a field rule parses both bounds of a NOT_BETWEEN value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'age', 'operator': 'NOT_BETWEEN', 'value': ['18', '65']}]},
         valid_fields=['age'],
@@ -2226,9 +1829,6 @@ def test_body_to_criteria_converter_field_rule_parses_each_not_between_value() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_each_not_overlap_value() -> None:
-    """
-    Test a field rule parses every element of a NOT_OVERLAPS value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'tags', 'operator': 'NOT_OVERLAPS', 'value': ['red', 'blue']}]},
         valid_fields=['tags'],
@@ -2241,9 +1841,6 @@ def test_body_to_criteria_converter_field_rule_parses_each_not_overlap_value() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_skips_parser_for_not_null_check() -> None:
-    """
-    Test a field rule does not call its parser for IS_NOT_NULL.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'deleted_at', 'operator': 'IS_NOT_NULL'}]},
         valid_fields=['deleted_at'],
@@ -2258,9 +1855,6 @@ def test_body_to_criteria_converter_field_rule_skips_parser_for_not_null_check()
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_parses_value_with_ignore_case() -> None:
-    """
-    Test a field rule parses the value of a case-insensitive filter and keeps ignore_case.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'abc', 'ignore_case': True}]},
         allow_ignore_case=True,
@@ -2274,9 +1868,6 @@ def test_body_to_criteria_converter_field_rule_parses_value_with_ignore_case() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_skips_parser_for_field_reference() -> None:
-    """
-    Test a field rule does not parse a field reference value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'updated_at', 'operator': 'GREATER', 'value': {'field': 'created_at'}}]},
         allow_field_references=True,
@@ -2294,9 +1885,6 @@ def test_body_to_criteria_converter_field_rule_skips_parser_for_field_reference(
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_skips_parser_for_field_reference_list_items() -> None:
-    """
-    Test a field rule parses literal list items and leaves field reference items unchanged.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'score', 'operator': 'IN', 'value': ['10', {'field': 'target_score'}]}]},
         allow_field_references=True,
@@ -2312,9 +1900,6 @@ def test_body_to_criteria_converter_field_rule_skips_parser_for_field_reference_
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_applies_to_where_leaves() -> None:
-    """
-    Test field rules apply to every leaf of a nested where expression.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={
             'where': {
@@ -2340,9 +1925,6 @@ def test_body_to_criteria_converter_field_rule_applies_to_where_leaves() -> None
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_rejects_operator_not_in_rule() -> None:
-    """
-    Test a field rule rejects an operator it does not list, even when the endpoint allows it.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filter field <<<identifier>>> does not allow operator <<<CONTAINS>>>. Allowed operators are <<<EQUAL, IN>>>.',  # noqa: E501
@@ -2357,9 +1939,6 @@ def test_body_to_criteria_converter_field_rule_rejects_operator_not_in_rule() ->
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_requires_rule_for_every_field() -> None:
-    """
-    Test that configured field rules require a rule for every filter field.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filter field <<<hostname>>> has no field rule.',
@@ -2374,9 +1953,6 @@ def test_body_to_criteria_converter_field_rule_requires_rule_for_every_field() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_reports_invalid_value() -> None:
-    """
-    Test a value the field rule cannot parse raises IntegrityError with the field name.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match="BodyToCriteriaConverter filter field <<<age>>> has invalid value <<<x>>>: invalid literal for int\\(\\) with base 10: 'x'",  # noqa: E501
@@ -2391,9 +1967,6 @@ def test_body_to_criteria_converter_field_rule_reports_invalid_value() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_resolves_field_alias_before_lookup() -> None:
-    """
-    Test field rules are looked up by the mapped field name.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'id', 'operator': 'EQUAL', 'value': '3fa85f64-5717-4562-b3fc-2c963f66afa6'}]},
         fields_mapping={'id': 'identifier'},
@@ -2409,9 +1982,6 @@ def test_body_to_criteria_converter_field_rule_resolves_field_alias_before_looku
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_uses_value_object() -> None:
-    """
-    Test a value object class given as parse_value validates and normalizes each value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'country', 'operator': 'IN', 'value': ['es', 'fr']}]},
         valid_fields=['country'],
@@ -2424,9 +1994,6 @@ def test_body_to_criteria_converter_field_rule_uses_value_object() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_reports_value_object_error_with_converter_and_field() -> None:
-    """
-    Test a value object error names the converter and the field instead of the value object class.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: BodyToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
@@ -2441,9 +2008,6 @@ def test_body_to_criteria_converter_field_rule_reports_value_object_error_with_c
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_reports_value_object_error_for_list_element() -> None:
-    """
-    Test a value object error in an IN list names the invalid element.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: BodyToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
@@ -2458,9 +2022,6 @@ def test_body_to_criteria_converter_field_rule_reports_value_object_error_for_li
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_keeps_value_object_name_when_it_does_not_accept_title() -> None:
-    """
-    Test a value object whose constructor does not accept title and parameter keeps its own name in the error.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: _ValueOnlyCountryCodeValueObject value <<<e1>>> must be two letters.',  # noqa: E501
@@ -2477,9 +2038,6 @@ def test_body_to_criteria_converter_field_rule_keeps_value_object_name_when_it_d
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_reports_value_object_error() -> None:
-    """
-    Test a value object validation error raises IntegrityError with the field name.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='BodyToCriteriaConverter filter field <<<country>>> has invalid value <<<34>>>: BodyToCriteriaConverter country <<<34>>> must be a string. Got <<<int>>> type.',  # noqa: E501
@@ -2496,9 +2054,6 @@ def test_body_to_criteria_converter_field_rule_reports_value_object_error() -> N
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_keeps_endpoint_allowlists() -> None:
-    """
-    Test the endpoint operator allowlist still applies when a field rule allows the operator.
-    """
     with assert_raises(
         expected_exception=InvalidOperatorError,
         match='Invalid operator specified <<<IN>>>. Valid operators are <<<EQUAL>>>.',
@@ -2517,9 +2072,6 @@ def test_body_to_criteria_converter_field_rule_keeps_endpoint_allowlists() -> No
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_without_value_parsing_keeps_value() -> None:
-    """
-    Test a field rule without parse_value keeps the decoded value.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'filters': [{'field': 'age', 'operator': 'EQUAL', 'value': 18}]},
         valid_fields=['age'],
@@ -2532,9 +2084,6 @@ def test_body_to_criteria_converter_field_rule_without_value_parsing_keeps_value
 
 @mark.unit_testing
 def test_body_to_criteria_converter_field_rule_leaves_invalid_field_to_filter_validation() -> None:
-    """
-    Test a non-string field is reported by Filter validation instead of the field rule lookup.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='Filter field <<<42>>> must be a string. Got <<<int>>> type.',

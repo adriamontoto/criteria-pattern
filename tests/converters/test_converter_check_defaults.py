@@ -1,7 +1,3 @@
-"""
-Test default security check flags on converters.
-"""
-
 import inspect
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -132,17 +128,11 @@ def test_converter_check_flags_default_to_true(
     convert: Callable[..., Any],
     check_parameters: tuple[str, ...],
 ) -> None:
-    """
-    Security-related check flags must default to enabled on converter entry points.
-    """
     _assert_check_parameter_defaults(convert=convert, check_parameters=check_parameters)
 
 
 @mark.unit_testing
 def test_body_to_criteria_converter_validates_fields_by_default() -> None:
-    """
-    Field allowlist validation runs when check_field_injection is omitted.
-    """
     body = {'filters': [{'field': 'invalid', 'operator': 'EQUAL', 'value': 'Doe'}]}
 
     with assert_raises(
@@ -154,9 +144,6 @@ def test_body_to_criteria_converter_validates_fields_by_default() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_validates_pagination_by_default() -> None:
-    """
-    Pagination bounds validation runs when check_pagination_bounds is omitted.
-    """
     with assert_raises(
         expected_exception=PaginationBoundsError,
         match='Pagination <<<page_size>>> <<<50000>>> exceeds maximum allowed value <<<10000>>>.',
@@ -166,9 +153,6 @@ def test_body_to_criteria_converter_validates_pagination_by_default() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_validates_operators_by_default() -> None:
-    """
-    Operator allowlist validation runs when check_operator_injection is omitted.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'Doe'}]}
 
     with assert_raises(
@@ -180,9 +164,6 @@ def test_body_to_criteria_converter_validates_operators_by_default() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_validates_directions_by_default() -> None:
-    """
-    Direction allowlist validation runs when check_direction_injection is omitted.
-    """
     body = {'orders': [{'field': 'name', 'direction': 'DESC'}]}
 
     with assert_raises(
@@ -194,9 +175,6 @@ def test_body_to_criteria_converter_validates_directions_by_default() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_skips_field_validation_when_disabled() -> None:
-    """
-    Field allowlist validation is skipped when check_field_injection is False.
-    """
     body = {'filters': [{'field': 'invalid', 'operator': 'EQUAL', 'value': 'Doe'}]}
 
     criteria = BodyToCriteriaConverter.convert(
@@ -211,9 +189,6 @@ def test_body_to_criteria_converter_skips_field_validation_when_disabled() -> No
 
 @mark.unit_testing
 def test_body_to_criteria_converter_skips_operator_validation_when_disabled() -> None:
-    """
-    Operator allowlist validation is skipped when check_operator_injection is False.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'Doe'}]}
 
     criteria = BodyToCriteriaConverter.convert(
@@ -228,9 +203,6 @@ def test_body_to_criteria_converter_skips_operator_validation_when_disabled() ->
 
 @mark.unit_testing
 def test_body_to_criteria_converter_skips_direction_validation_when_disabled() -> None:
-    """
-    Direction allowlist validation is skipped when check_direction_injection is False.
-    """
     body = {'orders': [{'field': 'name', 'direction': 'DESC'}]}
 
     criteria = BodyToCriteriaConverter.convert(
@@ -245,9 +217,6 @@ def test_body_to_criteria_converter_skips_direction_validation_when_disabled() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_skips_pagination_validation_when_disabled() -> None:
-    """
-    Pagination bounds validation is skipped when check_pagination_bounds is False.
-    """
     criteria = BodyToCriteriaConverter.convert(
         body={'page_size': 50000},
         check_pagination_bounds=False,
@@ -259,9 +228,6 @@ def test_body_to_criteria_converter_skips_pagination_validation_when_disabled() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_validates_fields_by_default() -> None:
-    """
-    Field allowlist validation runs when check_field_injection is omitted.
-    """
     url = 'https://api.example.com/users?filters[0][field]=id; DROP TABLE user;&filters[0][operator]=EQUAL&filters[0][value]=1'  # noqa: E501  # fmt: skip
     valid_fields = ['id', 'name', 'email']
 
@@ -274,9 +240,6 @@ def test_url_to_criteria_converter_validates_fields_by_default() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_validates_operators_by_default() -> None:
-    """
-    Operator allowlist validation runs when check_operator_injection is omitted.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=EQUAL&filters[0][value]=25'
 
     with assert_raises(
@@ -292,9 +255,6 @@ def test_url_to_criteria_converter_validates_operators_by_default() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_validates_directions_by_default() -> None:
-    """
-    Direction allowlist validation runs when check_direction_injection is omitted.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=DESC'
 
     with assert_raises(
@@ -306,9 +266,6 @@ def test_url_to_criteria_converter_validates_directions_by_default() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_validates_pagination_by_default() -> None:
-    """
-    Pagination bounds validation runs when check_pagination_bounds is omitted.
-    """
     url = 'https://api.example.com/users?page_size=50000&page_number=1'
 
     with assert_raises(
@@ -320,9 +277,6 @@ def test_url_to_criteria_converter_validates_pagination_by_default() -> None:
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_validates_fields_by_default() -> None:
-    """
-    Field allowlist validation runs when check_field_injection is omitted.
-    """
     url = 'https://api.example.com/users?invalid_field=Doe'
 
     with assert_raises(
@@ -334,9 +288,6 @@ def test_simple_url_to_criteria_converter_validates_fields_by_default() -> None:
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_validates_operators_by_default() -> None:
-    """
-    Operator allowlist validation runs when check_operator_injection is omitted.
-    """
     url = 'https://api.example.com/users?name=Doe'
 
     with assert_raises(
@@ -348,9 +299,6 @@ def test_simple_url_to_criteria_converter_validates_operators_by_default() -> No
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_validates_pagination_by_default() -> None:
-    """
-    Pagination bounds validation runs when check_pagination_bounds is omitted.
-    """
     url = 'https://api.example.com/users?page_size=50000&page_number=1'
 
     with assert_raises(
@@ -362,9 +310,6 @@ def test_simple_url_to_criteria_converter_validates_pagination_by_default() -> N
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_skips_field_validation_when_disabled() -> None:
-    """
-    Field allowlist validation is skipped when check_field_injection is False.
-    """
     url = 'https://api.example.com/users?invalid_field=Doe'
 
     criteria = SimpleUrlToCriteriaConverter.convert(
@@ -379,9 +324,6 @@ def test_simple_url_to_criteria_converter_skips_field_validation_when_disabled()
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_skips_operator_validation_when_disabled() -> None:
-    """
-    Operator allowlist validation is skipped when check_operator_injection is False.
-    """
     url = 'https://api.example.com/users?age=18'
 
     criteria = SimpleUrlToCriteriaConverter.convert(
@@ -396,9 +338,6 @@ def test_simple_url_to_criteria_converter_skips_operator_validation_when_disable
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_validates_directions_by_default() -> None:
-    """
-    Direction allowlist validation runs when check_direction_injection is omitted.
-    """
     url = 'https://api.example.com/users?order_by=-name'
 
     with assert_raises(
@@ -410,9 +349,6 @@ def test_simple_url_to_criteria_converter_validates_directions_by_default() -> N
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_skips_direction_validation_when_disabled() -> None:
-    """
-    Direction allowlist validation is skipped when check_direction_injection is False.
-    """
     url = 'https://api.example.com/users?order_by=-name'
 
     criteria = SimpleUrlToCriteriaConverter.convert(
@@ -426,9 +362,6 @@ def test_simple_url_to_criteria_converter_skips_direction_validation_when_disabl
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_skips_pagination_validation_when_disabled() -> None:
-    """
-    Pagination bounds validation is skipped when check_pagination_bounds is False.
-    """
     url = 'https://api.example.com/users?page_size=50000&page_number=1'
 
     criteria = SimpleUrlToCriteriaConverter.convert(
@@ -442,9 +375,6 @@ def test_simple_url_to_criteria_converter_skips_pagination_validation_when_disab
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_validate_criteria_accepts_allowlisted_order_field() -> None:
-    """
-    Criteria validation accepts order fields that are in the allowlist.
-    """
     criteria = Criteria(orders=[Order(field='name', direction=Direction.ASC)])
 
     SimpleUrlToCriteriaConverter._validate_criteria(
@@ -456,9 +386,6 @@ def test_simple_url_to_criteria_converter_validate_criteria_accepts_allowlisted_
 
 @mark.unit_testing
 def test_simple_url_to_criteria_converter_validate_criteria_rejects_invalid_order_field() -> None:
-    """
-    Criteria validation rejects order fields that are not in the allowlist.
-    """
     criteria = Criteria(orders=[Order(field='invalid', direction=Direction.ASC)])
 
     with assert_raises(
@@ -478,9 +405,6 @@ def test_simple_url_to_criteria_converter_validate_criteria_rejects_invalid_orde
     [param(converter, id=converter.__name__) for converter in _SQL_CONVERTERS],
 )
 def test_sql_converter_validates_table_by_default(*, converter: SqlConverterClass) -> None:
-    """
-    Table allowlist validation runs when check_table_injection is omitted.
-    """
     with assert_raises(
         expected_exception=InvalidTableError,
         match='Invalid table specified <<<user; DROP TABLE user;>>>. Valid tables are <<<user>>>.',
@@ -498,9 +422,6 @@ def test_sql_converter_validates_table_by_default(*, converter: SqlConverterClas
     [param(converter, id=converter.__name__) for converter in _SQL_CONVERTERS],
 )
 def test_sql_converter_validates_columns_by_default(*, converter: SqlConverterClass) -> None:
-    """
-    Column allowlist validation runs when check_column_injection is omitted.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match='Invalid column specified <<<id; DROP TABLE user;>>>. Valid columns are <<<id, name>>>.',
@@ -519,9 +440,6 @@ def test_sql_converter_validates_columns_by_default(*, converter: SqlConverterCl
     [param(converter, id=converter.__name__) for converter in _SQL_CONVERTERS],
 )
 def test_sql_converter_validates_criteria_fields_by_default(*, converter: SqlConverterClass) -> None:
-    """
-    Criteria field allowlist validation runs when check_criteria_injection is omitted.
-    """
     criteria_filter: Filter[Any] = FilterMother.create(field='id; DROP TABLE user;')
 
     with assert_raises(
@@ -542,9 +460,6 @@ def test_sql_converter_validates_criteria_fields_by_default(*, converter: SqlCon
     [param(converter, id=converter.__name__) for converter in _SQL_CONVERTERS],
 )
 def test_sql_converter_validates_operators_by_default(*, converter: SqlConverterClass) -> None:
-    """
-    Operator allowlist validation runs when check_operator_injection is omitted.
-    """
     criteria_filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
     with assert_raises(
@@ -568,9 +483,6 @@ def test_sql_converter_validates_operators_by_default(*, converter: SqlConverter
     [param(converter, id=converter.__name__) for converter in _SQL_CONVERTERS],
 )
 def test_sql_converter_validates_directions_by_default(*, converter: SqlConverterClass) -> None:
-    """
-    Direction allowlist validation runs when check_direction_injection is omitted.
-    """
     order = OrderMother.create(direction=Direction.DESC)
 
     with assert_raises(
@@ -594,9 +506,6 @@ def test_sql_converter_validates_directions_by_default(*, converter: SqlConverte
     [param(converter, id=converter.__name__) for converter in _SQL_CONVERTERS],
 )
 def test_sql_converter_validates_pagination_by_default(*, converter: SqlConverterClass) -> None:
-    """
-    Pagination bounds validation runs when check_pagination_bounds is omitted.
-    """
     criteria = Criteria(page_size=50000, page_number=1)
 
     with assert_raises(
@@ -613,9 +522,6 @@ def test_sql_converter_validates_pagination_by_default(*, converter: SqlConverte
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_fields_when_allowlist_omitted() -> None:
-    """
-    Omitted field allowlists are treated as empty complete lists, not derived from the request.
-    """
     body = {'filters': [{'field': 'password_hash', 'operator': 'EQUAL', 'value': 'x'}]}
 
     with assert_raises(
@@ -627,9 +533,6 @@ def test_body_to_criteria_converter_rejects_fields_when_allowlist_omitted() -> N
 
 @mark.unit_testing
 def test_body_to_criteria_converter_rejects_fields_when_allowlist_empty() -> None:
-    """
-    Empty field allowlists reject every filter and order field.
-    """
     body = {'filters': [{'field': 'name', 'operator': 'EQUAL', 'value': 'Doe'}]}
 
     with assert_raises(
@@ -641,9 +544,6 @@ def test_body_to_criteria_converter_rejects_fields_when_allowlist_empty() -> Non
 
 @mark.unit_testing
 def test_body_to_criteria_converter_allows_empty_body_with_empty_field_allowlist() -> None:
-    """
-    Empty allowlists do not reject requests that contain no fields to validate.
-    """
     criteria = BodyToCriteriaConverter.convert(body={}, valid_fields=[])
 
     assert criteria.filters == []
@@ -656,9 +556,6 @@ def test_body_to_criteria_converter_allows_empty_body_with_empty_field_allowlist
     [param(converter, id=converter.__name__) for converter in _SQL_CONVERTERS],
 )
 def test_sql_converter_rejects_criteria_fields_when_column_allowlist_omitted(*, converter: SqlConverterClass) -> None:
-    """
-    Omitted column allowlists are treated as empty complete lists for criteria field validation.
-    """
     criteria = Criteria(filters=[Filter(field='secret', operator=Operator.EQUAL, value='x')])
 
     with assert_raises(

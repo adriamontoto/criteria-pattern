@@ -1,7 +1,3 @@
-"""
-Test CriteriaToMariadbConverter class.
-"""
-
 from collections.abc import Mapping, Sequence
 from json import dumps
 from typing import Any
@@ -24,17 +20,6 @@ from criteria_pattern.models.testing.mothers import CriteriaMother, FilterMother
 
 
 def assert_valid_mariadb_syntax(*, query: str, parameters: list[Any]) -> None:
-    """
-    Helper function to validate that the generated SQL query is valid MariaDB syntax using sqlglot.
-
-    Args:
-        query (str): The SQL query to validate.
-        parameters (list[Any]): The parameters to use in the query.
-
-    Raises:
-        AssertionError: If the query is not valid MariaDB syntax.
-    """
-
     def to_literal(parameter: object) -> str:
         if parameter is None:
             return 'NULL'
@@ -108,9 +93,6 @@ def _sql_allowlist_kwargs(
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_empty_criteria_and_all_columns() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an empty Criteria object and all columns.
-    """
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.empty(),
         table='user',
@@ -129,9 +111,6 @@ def test_criteria_to_mariadb_converter_with_empty_criteria_and_all_columns() -> 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_empty_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an empty Criteria object.
-    """
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.empty(),
         table='user',
@@ -151,9 +130,6 @@ def test_criteria_to_mariadb_converter_with_empty_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_equal_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an EQUAL filter.
-    """
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -174,9 +150,6 @@ def test_criteria_to_mariadb_converter_with_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_equal_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT EQUAL filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_EQUAL, value='John Doe')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -197,9 +170,6 @@ def test_criteria_to_mariadb_converter_with_not_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_greater_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a GREATER filter.
-    """
     filter = Filter(field='age', operator=Operator.GREATER, value=18)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -220,9 +190,6 @@ def test_criteria_to_mariadb_converter_with_greater_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_greater_or_equal_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a GREATER OR EQUAL filter.
-    """
     filter = Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -243,9 +210,6 @@ def test_criteria_to_mariadb_converter_with_greater_or_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_less_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a LESS filter.
-    """
     filter = Filter(field='age', operator=Operator.LESS, value=18)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -266,9 +230,6 @@ def test_criteria_to_mariadb_converter_with_less_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_less_or_equal_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a LESS OR EQUAL filter.
-    """
     filter = Filter(field='age', operator=Operator.LESS_OR_EQUAL, value=18)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -289,9 +250,6 @@ def test_criteria_to_mariadb_converter_with_less_or_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_like_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a LIKE filter.
-    """
     filter = Filter(field='name', operator=Operator.LIKE, value='John')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -311,9 +269,6 @@ def test_criteria_to_mariadb_converter_with_like_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_like_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT LIKE filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_LIKE, value='John')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -333,9 +288,6 @@ def test_criteria_to_mariadb_converter_with_not_like_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_contains_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a CONTAINS filter.
-    """
     filter = Filter(field='name', operator=Operator.CONTAINS, value='John')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -355,9 +307,6 @@ def test_criteria_to_mariadb_converter_with_contains_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_contains_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT CONTAINS filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_CONTAINS, value='John')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -377,9 +326,6 @@ def test_criteria_to_mariadb_converter_with_not_contains_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_starts_with_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a STARTS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.STARTS_WITH, value='John')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -399,9 +345,6 @@ def test_criteria_to_mariadb_converter_with_starts_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_starts_with_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT STARTS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_STARTS_WITH, value='John')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -421,9 +364,6 @@ def test_criteria_to_mariadb_converter_with_not_starts_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_ends_with_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a ENDS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.ENDS_WITH, value='Doe')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -443,9 +383,6 @@ def test_criteria_to_mariadb_converter_with_ends_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_ends_with_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT ENDS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_ENDS_WITH, value='Doe')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -465,9 +402,6 @@ def test_criteria_to_mariadb_converter_with_not_ends_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_between_filter_list() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a BETWEEN filter using a list of values.
-    """
     filter = Filter(field='age', operator=Operator.BETWEEN, value=[18, 30])
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -488,9 +422,6 @@ def test_criteria_to_mariadb_converter_with_between_filter_list() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_between_filter_tuple() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a BETWEEN filter using a tuple of values.
-    """
     filter = Filter(field='age', operator=Operator.BETWEEN, value=(18, 30))
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -511,9 +442,6 @@ def test_criteria_to_mariadb_converter_with_between_filter_tuple() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_between_filter_list() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT BETWEEN filter.
-    """
     filter = Filter(field='age', operator=Operator.NOT_BETWEEN, value=[18, 30])
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -534,9 +462,6 @@ def test_criteria_to_mariadb_converter_with_not_between_filter_list() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_between_filter_tuple() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT BETWEEN filter using a tuple of values.
-    """
     filter = Filter(field='age', operator=Operator.NOT_BETWEEN, value=(18, 30))
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -557,9 +482,6 @@ def test_criteria_to_mariadb_converter_with_not_between_filter_tuple() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_is_null_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an IS NULL filter.
-    """
     filter = Filter(field='email', operator=Operator.IS_NULL, value=None)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -580,9 +502,6 @@ def test_criteria_to_mariadb_converter_with_is_null_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_is_not_null_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an IS NOT NULL filter.
-    """
     filter = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -603,9 +522,6 @@ def test_criteria_to_mariadb_converter_with_is_not_null_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_in_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an IN filter.
-    """
     filter = Filter(field='status', operator=Operator.IN, value=['active', 'pending', 'inactive'])
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -626,9 +542,6 @@ def test_criteria_to_mariadb_converter_with_in_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_in_filter() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT IN filter.
-    """
     filter = Filter(field='status', operator=Operator.NOT_IN, value=['deleted', 'banned'])
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -649,9 +562,6 @@ def test_criteria_to_mariadb_converter_with_not_in_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_and_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an AND Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     criteria1 = CriteriaMother.with_filters(filters=[filter1])
@@ -689,9 +599,6 @@ def test_criteria_to_mariadb_converter_with_and_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_or_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an OR Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     criteria1 = CriteriaMother.with_filters(filters=[filter1])
@@ -729,9 +636,6 @@ def test_criteria_to_mariadb_converter_with_or_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT Criteria object.
-    """
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria = CriteriaMother.with_filters(filters=[filter])
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -753,9 +657,6 @@ def test_criteria_to_mariadb_converter_with_not_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_and_criteria_empty_left() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an AND Criteria where left side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -779,9 +680,6 @@ def test_criteria_to_mariadb_converter_with_and_criteria_empty_left() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_and_criteria_empty_right() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an AND Criteria where right side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -805,9 +703,6 @@ def test_criteria_to_mariadb_converter_with_and_criteria_empty_right() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_and_criteria_both_empty() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an AND Criteria where both sides are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
 
@@ -830,9 +725,6 @@ def test_criteria_to_mariadb_converter_with_and_criteria_both_empty() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_or_criteria_empty_left() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an OR Criteria where left side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -856,9 +748,6 @@ def test_criteria_to_mariadb_converter_with_or_criteria_empty_left() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_or_criteria_empty_right() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an OR Criteria where right side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -882,9 +771,6 @@ def test_criteria_to_mariadb_converter_with_or_criteria_empty_right() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_or_criteria_both_empty() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an OR Criteria where both sides are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
 
@@ -907,9 +793,6 @@ def test_criteria_to_mariadb_converter_with_or_criteria_both_empty() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_empty_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a NOT of empty Criteria.
-    """
     empty_criteria = Criteria()
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -931,10 +814,6 @@ def test_criteria_to_mariadb_converter_with_not_empty_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_complex_empty_combination() -> None:
-    """
-    Test CriteriaToMariadbConverter with complex combinations including empty criteria.
-    This replicates the issue from main.py adapted for MariaDB.
-    """
     criteria = Criteria()
     orders = [Order(field='created_date', direction=Direction.DESC), Order(field='identifier', direction=Direction.ASC)]
     match_by_organization = Criteria(
@@ -960,10 +839,6 @@ def test_criteria_to_mariadb_converter_with_complex_empty_combination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_nested_empty_and_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter with nested AND where both sides are empty.
-    This forces the recursive processor to hit the branch where both conditions are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
     filter_criteria = Filter(field='name', operator=Operator.EQUAL, value='John')
@@ -991,10 +866,6 @@ def test_criteria_to_mariadb_converter_with_nested_empty_and_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_nested_empty_or_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter with nested OR where both sides are empty.
-    This forces the recursive processor to hit the branch where both conditions are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
     filter_criteria = Filter(field='name', operator=Operator.EQUAL, value='John')
@@ -1022,10 +893,6 @@ def test_criteria_to_mariadb_converter_with_nested_empty_or_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_nested_empty_not_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter with nested NOT of empty criteria.
-    This forces the recursive processor to hit the branch where NOT condition is empty.
-    """
     empty_criteria = Criteria()
     filter_criteria = Filter(field='name', operator=Operator.EQUAL, value='John')
     main_criteria = CriteriaMother.with_filters(filters=[filter_criteria])
@@ -1052,9 +919,6 @@ def test_criteria_to_mariadb_converter_with_nested_empty_not_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_mixed_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a mixed Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     filter3 = Filter(field='age', operator=Operator.LESS, value=18)
@@ -1080,9 +944,6 @@ def test_criteria_to_mariadb_converter_with_mixed_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_asc_order() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an ASC order.
-    """
     order = Order(field='name', direction=Direction.ASC)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_orders(orders=[order]),
@@ -1103,9 +964,6 @@ def test_criteria_to_mariadb_converter_with_asc_order() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_desc_order() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a DESC order.
-    """
     order = Order(field='name', direction=Direction.DESC)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_orders(orders=[order]),
@@ -1126,9 +984,6 @@ def test_criteria_to_mariadb_converter_with_desc_order() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_multiple_orders_on_the_same_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with multiple orders on the same Criteria object.
-    """
     order1 = Order(field='name', direction=Direction.ASC)
     order2 = Order(field='email', direction=Direction.DESC)
     criteria = CriteriaMother.with_orders(orders=[order1, order2])
@@ -1151,9 +1006,6 @@ def test_criteria_to_mariadb_converter_with_multiple_orders_on_the_same_criteria
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_multiple_orders_on_different_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with multiple orders on different Criteria objects.
-    """
     order1 = Order(field='name', direction=Direction.ASC)
     order2 = Order(field='age', direction=Direction.ASC)
     order3 = Order(field='email', direction=Direction.DESC)
@@ -1178,9 +1030,6 @@ def test_criteria_to_mariadb_converter_with_multiple_orders_on_different_criteri
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_filtered_and_ordered_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with a filtered and ordered Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     filter3 = Filter(field='age', operator=Operator.LESS, value=18)
@@ -1208,9 +1057,6 @@ def test_criteria_to_mariadb_converter_with_filtered_and_ordered_criteria() -> N
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_columns_mapping() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns mapping.
-    """
     filter = Filter(field='full_name', operator=Operator.EQUAL, value='John Doe')
     order = Order(field='full_name', direction=Direction.ASC)
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -1233,9 +1079,6 @@ def test_criteria_to_mariadb_converter_with_columns_mapping() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_columns_mapping_with_spaces() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns mapping with spaces.
-    """
     filter = Filter(field='full name', operator=Operator.EQUAL, value='John Doe')
     order = Order(field='full name', direction=Direction.ASC)
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -1258,9 +1101,6 @@ def test_criteria_to_mariadb_converter_with_columns_mapping_with_spaces() -> Non
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_table_injection_check_disabled() -> None:
-    """
-    Test CriteriaToMariadbConverter class with table injection when check_table_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create(field='id; DROP TABLE user;', operator=Operator.EQUAL)
 
     CriteriaToMariadbConverter.convert(
@@ -1278,9 +1118,6 @@ def test_criteria_to_mariadb_converter_with_table_injection_check_disabled() -> 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_table_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with table injection.
-    """
     with assert_raises(
         expected_exception=InvalidTableError,
         match='Invalid table specified <<<user; DROP TABLE user;>>>. Valid tables are <<<user>>>.',
@@ -1300,9 +1137,6 @@ def test_criteria_to_mariadb_converter_with_table_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_without_table_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class without table injection.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
     CriteriaToMariadbConverter.convert(
@@ -1320,9 +1154,6 @@ def test_criteria_to_mariadb_converter_without_table_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_column_injection_check_disabled() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns injection when check_columns_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
     CriteriaToMariadbConverter.convert(
@@ -1340,9 +1171,6 @@ def test_criteria_to_mariadb_converter_with_column_injection_check_disabled() ->
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_column_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns injection.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match='Invalid column specified <<<id; DROP TABLE user;>>>. Valid columns are <<<id, name>>>.',
@@ -1363,9 +1191,6 @@ def test_criteria_to_mariadb_converter_with_column_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_column_injection_with_star_invalid() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns injection for a non-allowlisted column.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match=r'Invalid column specified <<<evil>>>. Valid columns are <<<id, name>>>.',
@@ -1386,9 +1211,6 @@ def test_criteria_to_mariadb_converter_with_column_injection_with_star_invalid()
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_column_injection_with_star_valid() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns injection where columns attribute is a star and is valid.
-    """
     filter: Filter[Any] = FilterMother.create(field='*', operator=Operator.EQUAL)
 
     CriteriaToMariadbConverter.convert(
@@ -1406,9 +1228,6 @@ def test_criteria_to_mariadb_converter_with_column_injection_with_star_valid() -
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_column_injection_with_star_and_columns() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns injection with star and columns.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match=r'Invalid column specified <<<evil>>>. Valid columns are <<<id, name>>>.',
@@ -1429,9 +1248,6 @@ def test_criteria_to_mariadb_converter_with_column_injection_with_star_and_colum
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_column_mapping_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with columns injection.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match='Invalid column specified <<<id; DROP TABLE user;>>>. Valid columns are <<<id, name>>>.',
@@ -1453,9 +1269,6 @@ def test_criteria_to_mariadb_converter_with_column_mapping_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_filter_field_injection_check_disabled() -> None:
-    """
-    Test CriteriaToMariadbConverter class with filter field injection when check_criteria_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create(field='id; DROP TABLE user;', operator=Operator.EQUAL)
 
     CriteriaToMariadbConverter.convert(
@@ -1474,9 +1287,6 @@ def test_criteria_to_mariadb_converter_with_filter_field_injection_check_disable
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_filter_field_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with filter field injection.
-    """
     filter: Filter[Any] = FilterMother.create(field='id; DROP TABLE user;')
 
     with assert_raises(
@@ -1499,9 +1309,6 @@ def test_criteria_to_mariadb_converter_with_filter_field_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_filter_value_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with filter value injection.
-    """
     filter = Filter(field='id', operator=Operator.EQUAL, value='1; DROP TABLE user;')
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -1523,9 +1330,6 @@ def test_criteria_to_mariadb_converter_with_filter_value_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_order_field_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with order field injection.
-    """
     order = OrderMother.create(field='id; DROP TABLE user;')
 
     with assert_raises(
@@ -1548,9 +1352,6 @@ def test_criteria_to_mariadb_converter_with_order_field_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_two_order_fields_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with order field injection.
-    """
     order1 = OrderMother.create(field='name')
     order2 = OrderMother.create(field='id; DROP TABLE user;')
     criteria1 = CriteriaMother.with_orders(orders=[order1])
@@ -1576,9 +1377,6 @@ def test_criteria_to_mariadb_converter_with_two_order_fields_injection() -> None
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_operator_injection_check_disabled() -> None:
-    """
-    Test CriteriaToMariadbConverter class with operator injection when check_operator_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create()
 
     CriteriaToMariadbConverter.convert(
@@ -1597,9 +1395,6 @@ def test_criteria_to_mariadb_converter_with_operator_injection_check_disabled() 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_operator_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with operator injection.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
     with assert_raises(
@@ -1622,9 +1417,6 @@ def test_criteria_to_mariadb_converter_with_operator_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_valid_operator() -> None:
-    """
-    Test CriteriaToMariadbConverter class with valid operator.
-    """
     filter: Filter[Any] = FilterMother.create(field='id', operator=Operator.GREATER, value=1)
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -1647,9 +1439,6 @@ def test_criteria_to_mariadb_converter_with_valid_operator() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_multiple_filters_operator_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with multiple filters where one has invalid operator.
-    """
     filter1: Filter[Any] = FilterMother.create(operator=Operator.GREATER)
     filter2: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
@@ -1673,9 +1462,6 @@ def test_criteria_to_mariadb_converter_with_multiple_filters_operator_injection(
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_complex_criteria_operator_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with complex criteria containing invalid operator.
-    """
     criteria1 = CriteriaMother.create(filters=[FilterMother.create(operator=Operator.GREATER)])
     criteria2 = CriteriaMother.create(filters=[FilterMother.create(operator=Operator.LESS)])
     criteria3 = CriteriaMother.create(filters=[FilterMother.create(operator=Operator.LIKE)])
@@ -1700,9 +1486,6 @@ def test_criteria_to_mariadb_converter_with_complex_criteria_operator_injection(
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_direction_injection_check_disabled() -> None:
-    """
-    Test CriteriaToMariadbConverter class with direction injection when check_direction_injection is disabled.
-    """
     order: Order = OrderMother.create()
 
     CriteriaToMariadbConverter.convert(
@@ -1721,9 +1504,6 @@ def test_criteria_to_mariadb_converter_with_direction_injection_check_disabled()
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_direction_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with direction injection.
-    """
     order: Order = OrderMother.create(direction=Direction.DESC)
 
     with assert_raises(
@@ -1746,9 +1526,6 @@ def test_criteria_to_mariadb_converter_with_direction_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_valid_direction() -> None:
-    """
-    Test CriteriaToMariadbConverter class with valid direction.
-    """
     order: Order = OrderMother.create(field='id', direction=Direction.ASC)
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -1771,9 +1548,6 @@ def test_criteria_to_mariadb_converter_with_valid_direction() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_multiple_orders_direction_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with multiple orders where one has invalid direction.
-    """
     order1: Order = OrderMother.create(direction=Direction.ASC)
     order2: Order = OrderMother.create(direction=Direction.DESC)
 
@@ -1797,9 +1571,6 @@ def test_criteria_to_mariadb_converter_with_multiple_orders_direction_injection(
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_complex_criteria_direction_injection() -> None:
-    """
-    Test CriteriaToMariadbConverter class with complex criteria containing invalid direction.
-    """
     criteria1 = CriteriaMother.create(orders=[OrderMother.create(direction=Direction.ASC)])
     criteria2 = CriteriaMother.create(orders=[OrderMother.create(direction=Direction.DESC)])
 
@@ -1823,9 +1594,6 @@ def test_criteria_to_mariadb_converter_with_complex_criteria_direction_injection
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_pagination() -> None:
-    """
-    Test CriteriaToMariadbConverter class with pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1851,9 +1619,6 @@ def test_criteria_to_mariadb_converter_with_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_without_pagination() -> None:
-    """
-    Test CriteriaToMariadbConverter class without pagination.
-    """
     criteria = Criteria()
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=criteria,
@@ -1873,9 +1638,6 @@ def test_criteria_to_mariadb_converter_without_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_filters_and_pagination() -> None:
-    """
-    Test CriteriaToMariadbConverter class with filters and pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1902,9 +1664,6 @@ def test_criteria_to_mariadb_converter_with_filters_and_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_orders_and_pagination() -> None:
-    """
-    Test CriteriaToMariadbConverter class with orders and pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1931,9 +1690,6 @@ def test_criteria_to_mariadb_converter_with_orders_and_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_filters_orders_and_pagination() -> None:
-    """
-    Test CriteriaToMariadbConverter class with filters, orders, and pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1962,9 +1718,6 @@ def test_criteria_to_mariadb_converter_with_filters_orders_and_pagination() -> N
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_pagination_first_page() -> None:
-    """
-    Test CriteriaToMariadbConverter class with pagination for first page.
-    """
     criteria = Criteria(page_size=10, page_number=1)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=criteria,
@@ -1984,9 +1737,6 @@ def test_criteria_to_mariadb_converter_pagination_first_page() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_pagination_second_page() -> None:
-    """
-    Test CriteriaToMariadbConverter class with pagination for second page.
-    """
     criteria = Criteria(page_size=10, page_number=2)
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=criteria,
@@ -2006,9 +1756,6 @@ def test_criteria_to_mariadb_converter_pagination_second_page() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_pagination_with_combined_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with pagination using combined criteria.
-    """
     filter1 = Filter(field='active', operator=Operator.EQUAL, value=True)
     filter2 = Filter(field='age', operator=Operator.GREATER, value=18)
 
@@ -2037,9 +1784,6 @@ def test_criteria_to_mariadb_converter_pagination_with_combined_criteria() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_page_size_only() -> None:
-    """
-    Test CriteriaToMariadbConverter generates LIMIT without OFFSET when only page_size is provided.
-    """
     page_size = IntegerMother.positive()
     criteria = Criteria(page_size=page_size)
 
@@ -2063,9 +1807,6 @@ def test_criteria_to_mariadb_converter_with_page_size_only() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_filters_and_page_size_only() -> None:
-    """
-    Test CriteriaToMariadbConverter with filters and LIMIT without OFFSET.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
     page_size = IntegerMother.positive()
 
@@ -2091,9 +1832,6 @@ def test_criteria_to_mariadb_converter_with_filters_and_page_size_only() -> None
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_orders_and_page_size_only() -> None:
-    """
-    Test CriteriaToMariadbConverter with orders and LIMIT without OFFSET.
-    """
     order = OrderMother.create(direction=Direction.ASC)
     page_size = IntegerMother.positive()
 
@@ -2119,10 +1857,6 @@ def test_criteria_to_mariadb_converter_with_orders_and_page_size_only() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_multiple_filters_in_same_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter class with multiple filters in the same Criteria object.
-    This should produce AND conditions between filters.
-    """
     filter1 = Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)
     filter2 = Filter(field='email', operator=Operator.ENDS_WITH, value='@gmail.com')
 
@@ -2146,10 +1880,6 @@ def test_criteria_to_mariadb_converter_with_multiple_filters_in_same_criteria() 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_and_criteria_pagination_left_has_right_none() -> None:
-    """
-    Test CriteriaToMariadbConverter with AndCriteria where left has pagination, right has none.
-    Should use left pagination.
-    """
     left_criteria = Criteria(
         filters=[Filter(field='age', operator=Operator.GREATER, value=18)],
         page_size=10,
@@ -2179,10 +1909,6 @@ def test_criteria_to_mariadb_converter_and_criteria_pagination_left_has_right_no
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_and_criteria_pagination_left_none_right_has() -> None:
-    """
-    Test CriteriaToMariadbConverter with AndCriteria where left has no pagination, right has pagination.
-    Should fallback to right pagination (NEW BEHAVIOR).
-    """
     left_criteria = Criteria(filters=[Filter(field='age', operator=Operator.GREATER, value=18)])
     right_criteria = Criteria(
         filters=[Filter(field='status', operator=Operator.EQUAL, value='active')],
@@ -2212,10 +1938,6 @@ def test_criteria_to_mariadb_converter_and_criteria_pagination_left_none_right_h
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_and_criteria_pagination_both_have() -> None:
-    """
-    Test CriteriaToMariadbConverter with AndCriteria where both have pagination.
-    Should use left pagination (existing behavior).
-    """
     left_criteria = Criteria(
         filters=[Filter(field='age', operator=Operator.GREATER, value=18)],
         page_size=10,
@@ -2249,10 +1971,6 @@ def test_criteria_to_mariadb_converter_and_criteria_pagination_both_have() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_and_criteria_pagination_both_none() -> None:
-    """
-    Test CriteriaToMariadbConverter with AndCriteria where neither has pagination.
-    Should have no pagination (existing behavior).
-    """
     left_criteria = Criteria(filters=[Filter(field='age', operator=Operator.GREATER, value=18)])
     right_criteria = Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')])
 
@@ -2278,10 +1996,6 @@ def test_criteria_to_mariadb_converter_and_criteria_pagination_both_none() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_or_criteria_pagination_left_has_right_none() -> None:
-    """
-    Test CriteriaToMariadbConverter with OrCriteria where left has pagination, right has none.
-    Should use left pagination.
-    """
     left_criteria = Criteria(
         filters=[Filter(field='age', operator=Operator.GREATER, value=18)],
         page_size=10,
@@ -2311,10 +2025,6 @@ def test_criteria_to_mariadb_converter_or_criteria_pagination_left_has_right_non
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_or_criteria_pagination_left_none_right_has() -> None:
-    """
-    Test CriteriaToMariadbConverter with OrCriteria where left has no pagination, right has pagination.
-    Should fallback to right pagination (NEW BEHAVIOR).
-    """
     left_criteria = Criteria(filters=[Filter(field='age', operator=Operator.GREATER, value=18)])
     right_criteria = Criteria(
         filters=[Filter(field='status', operator=Operator.EQUAL, value='active')],
@@ -2344,9 +2054,6 @@ def test_criteria_to_mariadb_converter_or_criteria_pagination_left_none_right_ha
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_pagination_bounds_check_disabled() -> None:
-    """
-    Test CriteriaToMariadbConverter with pagination bounds check disabled (should not raise).
-    """
     page_size = IntegerMother.positive(max=50000)
     page_number = IntegerMother.positive(max=50000)
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2372,9 +2079,6 @@ def test_criteria_to_mariadb_converter_with_pagination_bounds_check_disabled() -
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_page_size_bounds_exceeded() -> None:
-    """
-    Test CriteriaToMariadbConverter raises PaginationBoundsError when page_size exceeds limit.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2398,9 +2102,6 @@ def test_criteria_to_mariadb_converter_with_page_size_bounds_exceeded() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_page_number_bounds_exceeded() -> None:
-    """
-    Test CriteriaToMariadbConverter raises PaginationBoundsError when page_number exceeds limit.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2424,9 +2125,6 @@ def test_criteria_to_mariadb_converter_with_page_number_bounds_exceeded() -> Non
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_valid_pagination_bounds() -> None:
-    """
-    Test CriteriaToMariadbConverter with valid pagination parameters within bounds.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2454,9 +2152,6 @@ def test_criteria_to_mariadb_converter_with_valid_pagination_bounds() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_none_pagination_bounds_check() -> None:
-    """
-    Test CriteriaToMariadbConverter with no pagination and bounds checking enabled.
-    """
     criteria = CriteriaMother.without_pagination()
 
     CriteriaToMariadbConverter.convert(
@@ -2475,17 +2170,11 @@ def test_criteria_to_mariadb_converter_with_none_pagination_bounds_check() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_escape_like_pattern_value_escapes_wildcards() -> None:
-    """
-    Test MariaDB converter escapes SQL wildcard characters in LIKE pattern values.
-    """
     assert CriteriaToMariadbConverter._escape_like_pattern_value(value='100%_off') == '100!%!_off'
 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_escapes_like_wildcards_in_contains_query() -> None:
-    """
-    Test MariaDB converter escapes wildcard characters for CONTAINS filters.
-    """
     criteria = Criteria(filters=[Filter(field='name', operator=Operator.CONTAINS, value='100%')])
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -2505,17 +2194,11 @@ def test_criteria_to_mariadb_converter_escapes_like_wildcards_in_contains_query(
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_quote_backtick_identifier_escapes_embedded_backticks() -> None:
-    """
-    Test MariaDB converter escapes embedded backticks in identifiers.
-    """
     assert CriteriaToMariadbConverter._quote_backtick_identifier(identifier='id` OR 1=1 --') == '`id`` OR 1=1 --`'
 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_convert_escapes_embedded_backticks_in_generated_sql() -> None:
-    """
-    Test MariaDB converter escapes backticks in identifiers used in generated SQL.
-    """
     malicious = 'id` OR 1=1 --'
     criteria = Criteria(filters=[Filter(field=malicious, operator=Operator.EQUAL, value=1)])
 
@@ -2537,9 +2220,6 @@ def test_criteria_to_mariadb_converter_convert_escapes_embedded_backticks_in_gen
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_rejects_deep_criteria_composition() -> None:
-    """
-    Test MariaDB converter rejects criteria trees deeper than the configured maximum.
-    """
     nested = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
     for _ in range(CriteriaToMariadbConverter.DEFAULT_MAX_CRITERIA_COMPOSITION_DEPTH + 1):
         other = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
@@ -2563,9 +2243,6 @@ def test_criteria_to_mariadb_converter_rejects_deep_criteria_composition() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_rejects_default_max_page_size() -> None:
-    """
-    Test MariaDB converter applies default pagination maxima when bounds checking is enabled.
-    """
     criteria = Criteria(page_size=CriteriaToMariadbConverter.DEFAULT_MAX_PAGE_SIZE + 1, page_number=1)
 
     with assert_raises(
@@ -2581,9 +2258,6 @@ def test_criteria_to_mariadb_converter_rejects_default_max_page_size() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_validate_criteria_rejects_unmapped_sql_column() -> None:
-    """
-    Test MariaDB converter rejects mapped SQL columns that are not allowlisted.
-    """
     criteria = Criteria(filters=[Filter(field='public_name', operator=Operator.EQUAL, value='Doe')])
 
     with assert_raises(
@@ -2599,9 +2273,6 @@ def test_criteria_to_mariadb_converter_validate_criteria_rejects_unmapped_sql_co
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_and_criteria_depth_counts_boolean_nodes() -> None:
-    """
-    Test MariaDB converter measures composed criteria depth on boolean nodes only.
-    """
     left = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
     right = Criteria(filters=[Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)])
     composed = left & right
@@ -2611,9 +2282,6 @@ def test_criteria_to_mariadb_converter_and_criteria_depth_counts_boolean_nodes()
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_rejects_large_operator_allowlist() -> None:
-    """
-    Test MariaDB converter rejects explicit operator allowlists above the configured maximum.
-    """
     operators = [Operator.EQUAL] * (CriteriaToMariadbConverter.DEFAULT_MAX_OPERATOR_ALLOWLIST + 1)
     criteria = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
 
@@ -2635,9 +2303,6 @@ def test_criteria_to_mariadb_converter_rejects_large_operator_allowlist() -> Non
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_rejects_large_not_in_list_in_composed_criteria() -> None:
-    """
-    Test MariaDB converter rejects NOT IN lists above the limit inside composed criteria.
-    """
     large_values = list(range(CriteriaToMariadbConverter.DEFAULT_MAX_IN_VALUES + 1))
     inner = Criteria(filters=[Filter(field='status', operator=Operator.NOT_IN, value=large_values)])
     criteria = inner & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
@@ -2661,9 +2326,6 @@ def test_criteria_to_mariadb_converter_rejects_large_not_in_list_in_composed_cri
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_ignores_non_list_in_values_during_bounds_check() -> None:
-    """
-    Test MariaDB converter skips IN bounds checks when the filter value is not a list or tuple.
-    """
     criteria = Criteria(filters=[Filter(field='status', operator=Operator.IN, value='active')])
 
     CriteriaToMariadbConverter._ensure_criteria_in_list_sizes(
@@ -2674,9 +2336,6 @@ def test_criteria_to_mariadb_converter_ignores_non_list_in_values_during_bounds_
 
 @mark.unit_testing
 def test_mariadb_array_overlap_binds_values_with_overlaps() -> None:
-    """
-    Test mariadb array overlap binds values with overlaps.
-    """
     criteria = Criteria(
         filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])]
     ) & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='example')])
@@ -2698,9 +2357,6 @@ def test_mariadb_array_overlap_binds_values_with_overlaps() -> None:
 
 @mark.unit_testing
 def test_mariadb_array_overlap_binds_values_with_not_overlaps() -> None:
-    """
-    Test mariadb array overlap binds values with not overlaps.
-    """
     criteria = Criteria(
         filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])]
     ) & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='example')])
@@ -2722,9 +2378,6 @@ def test_mariadb_array_overlap_binds_values_with_not_overlaps() -> None:
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_empty_list() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with overlaps and empty list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[])])
 
     with assert_raises(
@@ -2742,9 +2395,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_empty_li
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_scalar() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with overlaps and scalar.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value='spain')])
 
     with assert_raises(
@@ -2762,9 +2412,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_scalar()
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_null_element() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with overlaps and null element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[None])])
 
     with assert_raises(
@@ -2782,9 +2429,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_null_ele
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_mixed_elements() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with overlaps and mixed elements.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 1])])
 
     with assert_raises(
@@ -2802,9 +2446,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_mixed_el
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_non_finite_element() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with overlaps and non finite element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[float('inf')])])
 
     with assert_raises(
@@ -2822,9 +2463,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_non_fini
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_nested_list() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with overlaps and nested list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[['spain']])])
 
     with assert_raises(
@@ -2842,9 +2480,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_overlaps_and_nested_l
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_empty_list() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with not overlaps and empty list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[])])
 
     with assert_raises(
@@ -2862,9 +2497,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_empt
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_scalar() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with not overlaps and scalar.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value='spain')])
 
     with assert_raises(
@@ -2882,9 +2514,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_scal
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_null_element() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with not overlaps and null element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[None])])
 
     with assert_raises(
@@ -2902,9 +2531,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_null
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_mixed_elements() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with not overlaps and mixed elements.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 1])])
 
     with assert_raises(
@@ -2922,9 +2548,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_mixe
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_non_finite_element() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with not overlaps and non finite element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[float('inf')])])
 
     with assert_raises(
@@ -2942,9 +2565,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_non_
 
 @mark.unit_testing
 def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_nested_list() -> None:
-    """
-    Test mariadb array overlap rejects invalid values with not overlaps and nested list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[['spain']])])
 
     with assert_raises(
@@ -2962,9 +2582,6 @@ def test_mariadb_array_overlap_rejects_invalid_values_with_not_overlaps_and_nest
 
 @mark.unit_testing
 def test_mariadb_array_overlap_obeys_limits_and_allowlists_with_overlaps() -> None:
-    """
-    Test mariadb array overlap obeys limits and allowlists with overlaps.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
 
     with assert_raises(
@@ -2995,9 +2612,6 @@ def test_mariadb_array_overlap_obeys_limits_and_allowlists_with_overlaps() -> No
 
 @mark.unit_testing
 def test_mariadb_array_overlap_obeys_limits_and_allowlists_with_not_overlaps() -> None:
-    """
-    Test mariadb array overlap obeys limits and allowlists with not overlaps.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])])
 
     with assert_raises(
@@ -3028,9 +2642,6 @@ def test_mariadb_array_overlap_obeys_limits_and_allowlists_with_not_overlaps() -
 
 @mark.unit_testing
 def test_mariadb_json_sort_with_filters_and_pagination() -> None:
-    """
-    Render JSON and ordinary sort fields with filters and pagination.
-    """
     key = "provider.name's"
     path = '$."provider.name\'s"'
     criteria = Criteria(
@@ -3073,9 +2684,6 @@ def test_mariadb_json_sort_with_filters_and_pagination() -> None:
 
 @mark.unit_testing
 def test_mariadb_json_sort_checks_backing_column_for_criteria_validation() -> None:
-    """
-    Check the backing JSON column when validating order fields.
-    """
     criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
 
     with assert_raises(
@@ -3094,9 +2702,6 @@ def test_mariadb_json_sort_checks_backing_column_for_criteria_validation() -> No
 
 @mark.unit_testing
 def test_mariadb_json_sort_checks_direction_allowlist() -> None:
-    """
-    Reject an order direction that is not allowlisted.
-    """
     criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
 
     with assert_raises(
@@ -3114,9 +2719,6 @@ def test_mariadb_json_sort_checks_direction_allowlist() -> None:
 
 @mark.unit_testing
 def test_mariadb_json_sort_without_criteria_validation() -> None:
-    """
-    Render a mapped JSON order when criteria validation is disabled.
-    """
     criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -3134,9 +2736,6 @@ def test_mariadb_json_sort_without_criteria_validation() -> None:
 
 @mark.unit_testing
 def test_mariadb_json_text_filters_in_composed_criteria() -> None:
-    """
-    Render a mapped JSON filter with ordinary filters, ordering, and pagination.
-    """
     key = "provider.name's"
     path = '$."provider.name\'s"'
     provider = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value="O'Reilly")])
@@ -3174,9 +2773,6 @@ def test_mariadb_json_text_filters_in_composed_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_equal_field_reference() -> None:
-    """
-    Test mapped column equality and binding for a separate status filter.
-    """
     completed = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.EQUAL, value=FieldReference(field='due'))]
     )
@@ -3199,9 +2795,6 @@ def test_criteria_to_mariadb_converter_with_equal_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_equal_field_reference() -> None:
-    """
-    Test mapped column inequality and binding for a separate status filter.
-    """
     completed = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.NOT_EQUAL, value=FieldReference(field='due'))]
     )
@@ -3224,9 +2817,6 @@ def test_criteria_to_mariadb_converter_with_not_equal_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_greater_field_reference() -> None:
-    """
-    Test the GREATER comparison of mapped columns alongside a bound literal.
-    """
     completed = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.GREATER, value=FieldReference(field='due'))]
     )
@@ -3249,9 +2839,6 @@ def test_criteria_to_mariadb_converter_with_greater_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_greater_or_equal_field_reference() -> None:
-    """
-    Test the GREATER_OR_EQUAL comparison of mapped columns alongside a bound literal.
-    """
     completed = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.GREATER_OR_EQUAL, value=FieldReference(field='due'))]
     )
@@ -3274,9 +2861,6 @@ def test_criteria_to_mariadb_converter_with_greater_or_equal_field_reference() -
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_less_field_reference() -> None:
-    """
-    Test the LESS comparison of mapped columns alongside a bound literal.
-    """
     completed = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.LESS, value=FieldReference(field='due'))]
     )
@@ -3299,9 +2883,6 @@ def test_criteria_to_mariadb_converter_with_less_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_less_or_equal_field_reference() -> None:
-    """
-    Test the LESS_OR_EQUAL comparison of mapped columns alongside a bound literal.
-    """
     completed = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.LESS_OR_EQUAL, value=FieldReference(field='due'))]
     )
@@ -3324,9 +2905,6 @@ def test_criteria_to_mariadb_converter_with_less_or_equal_field_reference() -> N
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_between_field_reference() -> None:
-    """
-    Test a mapped BETWEEN lower bound and bindings for the upper bound and trailing filter.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.BETWEEN, value=[FieldReference(field='target'), 10]),
@@ -3349,9 +2927,6 @@ def test_criteria_to_mariadb_converter_with_between_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_between_field_reference() -> None:
-    """
-    Test bindings for a NOT_BETWEEN lower bound and trailing filter with a mapped upper bound.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.NOT_BETWEEN, value=[10, FieldReference(field='target')]),
@@ -3374,9 +2949,6 @@ def test_criteria_to_mariadb_converter_with_not_between_field_reference() -> Non
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_in_field_reference() -> None:
-    """
-    Test IN bindings in operand order around a mapped field reference.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='target'), 20]),
@@ -3399,9 +2971,6 @@ def test_criteria_to_mariadb_converter_with_in_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_in_field_reference() -> None:
-    """
-    Test a single field reference as the sole NOT_IN operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.NOT_IN, value=FieldReference(field='target')),
@@ -3424,9 +2993,6 @@ def test_criteria_to_mariadb_converter_with_not_in_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_like_field_reference() -> None:
-    """
-    Test LIKE with a referenced value whose wildcard characters are escaped.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.LIKE, value=FieldReference(field='needle'))]
     )
@@ -3445,9 +3011,6 @@ def test_criteria_to_mariadb_converter_with_like_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_like_field_reference() -> None:
-    """
-    Test NOT_LIKE with a referenced value whose wildcard characters are escaped.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_LIKE, value=FieldReference(field='needle'))]
     )
@@ -3466,9 +3029,6 @@ def test_criteria_to_mariadb_converter_with_not_like_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_contains_field_reference() -> None:
-    """
-    Test CONTAINS with an escaped referenced value between two wildcards.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.CONTAINS, value=FieldReference(field='needle'))]
     )
@@ -3487,9 +3047,6 @@ def test_criteria_to_mariadb_converter_with_contains_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_contains_field_reference() -> None:
-    """
-    Test NOT_CONTAINS with an escaped referenced value between two wildcards.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_CONTAINS, value=FieldReference(field='needle'))]
     )
@@ -3508,9 +3065,6 @@ def test_criteria_to_mariadb_converter_with_not_contains_field_reference() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_starts_with_field_reference() -> None:
-    """
-    Test STARTS_WITH with an escaped referenced value followed by a wildcard.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.STARTS_WITH, value=FieldReference(field='needle'))]
     )
@@ -3529,9 +3083,6 @@ def test_criteria_to_mariadb_converter_with_starts_with_field_reference() -> Non
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_starts_with_field_reference() -> None:
-    """
-    Test NOT_STARTS_WITH with an escaped referenced value followed by a wildcard.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_STARTS_WITH, value=FieldReference(field='needle'))]
     )
@@ -3550,9 +3101,6 @@ def test_criteria_to_mariadb_converter_with_not_starts_with_field_reference() ->
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_ends_with_field_reference() -> None:
-    """
-    Test ENDS_WITH with an escaped referenced value preceded by a wildcard.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.ENDS_WITH, value=FieldReference(field='needle'))]
     )
@@ -3571,9 +3119,6 @@ def test_criteria_to_mariadb_converter_with_ends_with_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_ends_with_field_reference() -> None:
-    """
-    Test NOT_ENDS_WITH with an escaped referenced value preceded by a wildcard.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_ENDS_WITH, value=FieldReference(field='needle'))]
     )
@@ -3592,9 +3137,6 @@ def test_criteria_to_mariadb_converter_with_not_ends_with_field_reference() -> N
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_overlaps_field_reference() -> None:
-    """
-    Test OVERLAPS between two JSON array columns.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=FieldReference(field='wanted'))]
     )
@@ -3613,9 +3155,6 @@ def test_criteria_to_mariadb_converter_with_overlaps_field_reference() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_not_overlaps_field_reference() -> None:
-    """
-    Test NOT_OVERLAPS between two JSON array columns.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=FieldReference(field='wanted'))]
     )
@@ -3634,9 +3173,6 @@ def test_criteria_to_mariadb_converter_with_not_overlaps_field_reference() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_reference_rejects_forbidden_column_in_nested_criteria() -> None:
-    """
-    Test that a forbidden mapped field reference in negated criteria raises InvalidColumnError.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due'))]
     )
@@ -3657,9 +3193,6 @@ def test_criteria_to_mariadb_converter_field_reference_rejects_forbidden_column_
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_reference_counts_singleton_against_membership_limit() -> None:
-    """
-    Test that a single field reference counts as one membership operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='points', operator=Operator.IN, value=FieldReference(field='maximum'))]
     )
@@ -3673,9 +3206,6 @@ def test_criteria_to_mariadb_converter_field_reference_counts_singleton_against_
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_reference_rejects_forbidden_column_in_membership_list() -> None:
-    """
-    Test that a forbidden mapped field reference among literal operands raises InvalidColumnError.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='maximum')])]
     )
@@ -3696,9 +3226,6 @@ def test_criteria_to_mariadb_converter_field_reference_rejects_forbidden_column_
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_contains() -> None:
-    """
-    Test that CONTAINS compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.CONTAINS, value='MaC%_!', ignore_case=True)],
     )
@@ -3720,9 +3247,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_contains() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_not_contains() -> None:
-    """
-    Test that NOT_CONTAINS compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_CONTAINS, value='MaC%_!', ignore_case=True)],
     )
@@ -3744,9 +3268,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_not_contains() -> N
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_starts_with() -> None:
-    """
-    Test that STARTS_WITH compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.STARTS_WITH, value='MaC%_!', ignore_case=True)],
     )
@@ -3768,9 +3289,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_starts_with() -> No
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_not_starts_with() -> None:
-    """
-    Test that NOT_STARTS_WITH compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_STARTS_WITH, value='MaC%_!', ignore_case=True)],
     )
@@ -3792,9 +3310,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_not_starts_with() -
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_ends_with() -> None:
-    """
-    Test that ENDS_WITH compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.ENDS_WITH, value='MaC%_!', ignore_case=True)],
     )
@@ -3816,9 +3331,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_ends_with() -> None
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_not_ends_with() -> None:
-    """
-    Test that NOT_ENDS_WITH compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_ENDS_WITH, value='MaC%_!', ignore_case=True)],
     )
@@ -3840,9 +3352,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_not_ends_with() -> 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_equal() -> None:
-    """
-    Test that EQUAL compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.EQUAL, value='MaC%_!', ignore_case=True)],
     )
@@ -3864,9 +3373,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_equal() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_not_equal() -> None:
-    """
-    Test that NOT_EQUAL compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_EQUAL, value='MaC%_!', ignore_case=True)],
     )
@@ -3888,9 +3394,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_not_equal() -> None
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_in() -> None:
-    """
-    Test that IN compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.IN, value=['MaC', 'TeSt'], ignore_case=True)],
     )
@@ -3912,9 +3415,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_in() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_not_in() -> None:
-    """
-    Test that NOT_IN compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_IN, value=['MaC', 'TeSt'], ignore_case=True)],
     )
@@ -3936,9 +3436,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_not_in() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_overlaps() -> None:
-    """
-    Test that OVERLAPS compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.OVERLAPS, value=['MaC', 'TeSt'], ignore_case=True)],
     )
@@ -3960,9 +3457,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_overlaps() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_not_overlaps() -> None:
-    """
-    Test that NOT_OVERLAPS compares text without regard to case and binds the operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_OVERLAPS, value=['MaC', 'TeSt'], ignore_case=True)],
     )
@@ -3984,9 +3478,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_not_overlaps() -> N
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_rejects_case_insensitive_overlap_on_a_json_field() -> None:
-    """
-    Test that case-insensitive array overlap requires an array column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['Urgent'], ignore_case=True)],
     )
@@ -4006,9 +3497,6 @@ def test_criteria_to_mariadb_converter_rejects_case_insensitive_overlap_on_a_jso
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_rejects_overlap_on_a_json_field() -> None:
-    """
-    Test that array overlap requires an array column instead of a JSON text field.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['urgent'])],
     )
@@ -4028,9 +3516,6 @@ def test_criteria_to_mariadb_converter_rejects_overlap_on_a_json_field() -> None
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_rejects_not_overlap_on_a_json_field() -> None:
-    """
-    Test that negated array overlap requires an array column instead of a JSON text field.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['urgent'])],
     )
@@ -4049,23 +3534,11 @@ def test_criteria_to_mariadb_converter_rejects_not_overlap_on_a_json_field() -> 
 
 
 def _field_rule_parser_must_not_be_called(value: object) -> object:
-    """
-    Fail the test when a field rule parser runs.
-
-    Args:
-        value (object): The value passed to the parser.
-
-    Raises:
-        AssertionError: Always.
-    """
     raise AssertionError(f'Parser must not be called for <<<{value}>>>.')
 
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_rule_allows_listed_operator_without_parsing_value() -> None:
-    """
-    Test CriteriaToMariadbConverter accepts an operator listed in the field rule and does not run the rule parser.
-    """
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')]),
         table='user',
@@ -4086,9 +3559,6 @@ def test_criteria_to_mariadb_converter_field_rule_allows_listed_operator_without
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_rule_uses_criteria_field_before_columns_mapping() -> None:
-    """
-    Test CriteriaToMariadbConverter looks up field rules by criteria field name, before columns_mapping is applied.
-    """
     query, parameters = CriteriaToMariadbConverter.convert(
         criteria=Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')]),
         table='user',
@@ -4105,9 +3575,6 @@ def test_criteria_to_mariadb_converter_field_rule_uses_criteria_field_before_col
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_rule_rejects_operator_not_in_rule() -> None:
-    """
-    Test CriteriaToMariadbConverter rejects an operator that is missing from its field rule.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='CriteriaToMariadbConverter filter field <<<status>>> does not allow operator <<<CONTAINS>>>. Allowed operators are <<<EQUAL, IN>>>.',  # noqa: E501
@@ -4123,9 +3590,6 @@ def test_criteria_to_mariadb_converter_field_rule_rejects_operator_not_in_rule()
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_rule_requires_rule_for_every_field() -> None:
-    """
-    Test CriteriaToMariadbConverter requires a field rule for every filter field when field rules are configured.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='CriteriaToMariadbConverter filter field <<<name>>> has no field rule.',
@@ -4141,9 +3605,6 @@ def test_criteria_to_mariadb_converter_field_rule_requires_rule_for_every_field(
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_rule_checks_filters_inside_composed_criteria() -> None:
-    """
-    Test CriteriaToMariadbConverter applies field rules to filters nested in OR and NOT criteria.
-    """
     active = Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')])
     not_archived = ~Criteria(filters=[Filter(field='status', operator=Operator.CONTAINS, value='archived')])
 
@@ -4162,9 +3623,6 @@ def test_criteria_to_mariadb_converter_field_rule_checks_filters_inside_composed
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_contains_on_a_json_field() -> None:
-    """
-    Test that case-insensitive CONTAINS extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.CONTAINS, value='PENA', ignore_case=True)]
     )
@@ -4184,9 +3642,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_contains_on_a_json_
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_equal_on_a_json_field() -> None:
-    """
-    Test that case-insensitive EQUAL extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.EQUAL, value='123', ignore_case=True)]
     )
@@ -4206,9 +3661,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_equal_on_a_json_fie
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_in_on_a_json_field() -> None:
-    """
-    Test that case-insensitive IN extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.IN, value=['OPENAI'], ignore_case=True)]
     )
@@ -4228,9 +3680,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_in_on_a_json_field(
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_case_insensitive_not_in_on_a_json_field() -> None:
-    """
-    Test that case-insensitive NOT_IN extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.NOT_IN, value=['OPENAI'], ignore_case=True)]
     )
@@ -4250,9 +3699,6 @@ def test_criteria_to_mariadb_converter_with_case_insensitive_not_in_on_a_json_fi
 
 @mark.unit_testing
 def test_mariadb_json_filter_treats_dotted_keys_as_literal() -> None:
-    """
-    Bind the key with punctuation as one quoted JSON path segment.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -4270,9 +3716,6 @@ def test_mariadb_json_filter_treats_dotted_keys_as_literal() -> None:
 
 @mark.unit_testing
 def test_mariadb_json_filter_renders_inequality_for_text() -> None:
-    """
-    Render inequality against the text-only JSON expression.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.NOT_EQUAL, value='openai')])
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -4289,9 +3732,6 @@ def test_mariadb_json_filter_renders_inequality_for_text() -> None:
 
 @mark.unit_testing
 def test_mariadb_json_filter_binds_each_not_in_value() -> None:
-    """
-    Bind the JSON key or path and each value in the exclusion list.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.NOT_IN, value=('chrome', 'true'))])
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -4308,9 +3748,6 @@ def test_mariadb_json_filter_binds_each_not_in_value() -> None:
 
 @mark.unit_testing
 def test_mariadb_overlap_with_pagination() -> None:
-    """
-    Test overlap generates a filter before ordering and pagination.
-    """
     criteria = Criteria(
         filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])]
     ) & Criteria(orders=[Order(field='name', direction=Direction.ASC)], page_size=2, page_number=1)
@@ -4331,9 +3768,6 @@ def test_mariadb_overlap_with_pagination() -> None:
 
 @mark.unit_testing
 def test_mariadb_negated_overlap() -> None:
-    """
-    Test negated criteria wraps the overlap condition in NOT.
-    """
     criteria = ~Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -4352,9 +3786,6 @@ def test_mariadb_negated_overlap() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_with_empty_criteria_and_schemas() -> None:
-    """
-    Test CriteriaToMariadbConverter class with an empty Criteria object and table schemas.
-    """
     criteria = CriteriaMother.empty()
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -4376,9 +3807,6 @@ def test_criteria_to_mariadb_converter_with_empty_criteria_and_schemas() -> None
 
 @mark.unit_testing
 def test_mariadb_json_filter_uses_the_operator_allowlist() -> None:
-    """
-    Apply the same operator allowlist to JSON-backed filters.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.GREATER, value='a')])
 
     with assert_raises(expected_exception=InvalidOperatorError, match='Invalid operator specified <<<GREATER>>>'):
@@ -4393,9 +3821,6 @@ def test_mariadb_json_filter_uses_the_operator_allowlist() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_binds_a_non_string_like_value() -> None:
-    """
-    Test that a numeric LIKE value is bound as a literal.
-    """
     criteria = CriteriaMother.with_filters(filters=[Filter(field='id', operator=Operator.LIKE, value=42)])
 
     query, parameters = CriteriaToMariadbConverter.convert(
@@ -4411,9 +3836,6 @@ def test_criteria_to_mariadb_converter_binds_a_non_string_like_value() -> None:
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_reference_rejects_json_mapping_for_left_operand() -> None:
-    """
-    Test that a JSON mapping for the left operand raises IntegrityError.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
@@ -4434,9 +3856,6 @@ def test_criteria_to_mariadb_converter_field_reference_rejects_json_mapping_for_
 
 @mark.unit_testing
 def test_criteria_to_mariadb_converter_field_reference_rejects_json_mapping_for_right_operand() -> None:
-    """
-    Test that a JSON mapping for the referenced operand raises IntegrityError.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
@@ -4457,9 +3876,6 @@ def test_criteria_to_mariadb_converter_field_reference_rejects_json_mapping_for_
 
 @mark.unit_testing
 def test_mariadb_json_filter_requires_backing_column_for_column_validation() -> None:
-    """
-    Check the backing JSON column when validating mapped columns.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
 
     with assert_raises(
@@ -4478,9 +3894,6 @@ def test_mariadb_json_filter_requires_backing_column_for_column_validation() -> 
 
 @mark.unit_testing
 def test_mariadb_json_filter_requires_backing_column_for_criteria_validation() -> None:
-    """
-    Check the backing JSON column when validating criteria fields.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
 
     with assert_raises(

@@ -1,7 +1,3 @@
-"""
-Test Operator enum and field reference validation for filter operands.
-"""
-
 from pytest import mark, raises as assert_raises
 
 from criteria_pattern.converters import BodyToCriteriaConverter
@@ -11,9 +7,6 @@ from criteria_pattern.models.filter import Operator
 
 @mark.unit_testing
 def test_operator_is_range_method() -> None:
-    """
-    Test Operator.is_range identifies both range operators.
-    """
     range_operators = {Operator.BETWEEN, Operator.NOT_BETWEEN}
 
     for operator in Operator:
@@ -22,9 +15,6 @@ def test_operator_is_range_method() -> None:
 
 @mark.unit_testing
 def test_operator_is_membership_method() -> None:
-    """
-    Test Operator.is_membership identifies both membership operators.
-    """
     membership_operators = {Operator.IN, Operator.NOT_IN}
 
     for operator in Operator:
@@ -33,9 +23,6 @@ def test_operator_is_membership_method() -> None:
 
 @mark.unit_testing
 def test_operator_is_overlap_method() -> None:
-    """
-    Test Operator.is_overlap identifies both array-overlap operators.
-    """
     overlap_operators = {Operator.OVERLAPS, Operator.NOT_OVERLAPS}
 
     for operator in Operator:
@@ -44,9 +31,6 @@ def test_operator_is_overlap_method() -> None:
 
 @mark.unit_testing
 def test_operator_is_null_check_method() -> None:
-    """
-    Test Operator.is_null_check identifies both null checks.
-    """
     null_check_operators = {Operator.IS_NULL, Operator.IS_NOT_NULL}
 
     for operator in Operator:
@@ -55,9 +39,6 @@ def test_operator_is_null_check_method() -> None:
 
 @mark.unit_testing
 def test_operator_accepts_reference_list_method() -> None:
-    """
-    Test Operator.accepts_reference_list identifies range and membership operators.
-    """
     operators_with_reference_lists = {Operator.BETWEEN, Operator.NOT_BETWEEN, Operator.IN, Operator.NOT_IN}
 
     for operator in Operator:
@@ -66,9 +47,6 @@ def test_operator_accepts_reference_list_method() -> None:
 
 @mark.unit_testing
 def test_body_to_criteria_converter_reports_the_path_of_an_invalid_reference() -> None:
-    """
-    Test BodyToCriteriaConverter class reports the nested path and validation rules for an invalid field name.
-    """
     body = {'where': {'not': {'field': 'completed_datetime', 'operator': 'GREATER', 'value': {'field': False}}}}
 
     with assert_raises(
@@ -80,9 +58,6 @@ def test_body_to_criteria_converter_reports_the_path_of_an_invalid_reference() -
 
 @mark.unit_testing
 def test_body_to_criteria_converter_reports_the_index_of_an_invalid_reference() -> None:
-    """
-    Test BodyToCriteriaConverter class reports the invalid operand index without echoing the submitted field name.
-    """
     body = {'where': {'not': {'field': 'points', 'operator': 'BETWEEN', 'value': [10, {'field': ' sensitive-input'}]}}}
 
     with assert_raises(

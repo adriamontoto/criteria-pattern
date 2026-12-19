@@ -1,7 +1,3 @@
-"""
-Test CriteriaToSqliteConverter class.
-"""
-
 from collections.abc import Mapping, Sequence
 from json import dumps
 from typing import Any
@@ -24,15 +20,6 @@ from criteria_pattern.models.testing.mothers import CriteriaMother, FilterMother
 
 
 def assert_valid_sqlite_syntax(*, query: str) -> None:
-    """
-    Helper function to validate that the generated SQL query is valid SQLite syntax using sqlglot.
-
-    Args:
-        query (str): The SQL query to validate.
-
-    Raises:
-        AssertionError: If the query is not valid SQLite syntax.
-    """
     try:
         parsed = parse_one(sql=query, dialect='sqlite')
         normalized = parsed.sql(dialect='sqlite')
@@ -89,9 +76,6 @@ def _sql_allowlist_kwargs(
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_empty_criteria_and_all_columns() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an empty Criteria object and all columns.
-    """
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.empty(),
         table='user',
@@ -110,9 +94,6 @@ def test_criteria_to_sqlite_converter_with_empty_criteria_and_all_columns() -> N
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_empty_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an empty Criteria object.
-    """
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.empty(),
         table='user',
@@ -132,9 +113,6 @@ def test_criteria_to_sqlite_converter_with_empty_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_equal_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an EQUAL filter.
-    """
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -155,9 +133,6 @@ def test_criteria_to_sqlite_converter_with_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_equal_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT EQUAL filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_EQUAL, value='John Doe')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -178,9 +153,6 @@ def test_criteria_to_sqlite_converter_with_not_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_greater_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a GREATER filter.
-    """
     filter = Filter(field='age', operator=Operator.GREATER, value=18)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -201,9 +173,6 @@ def test_criteria_to_sqlite_converter_with_greater_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_greater_or_equal_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a GREATER OR EQUAL filter.
-    """
     filter = Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -224,9 +193,6 @@ def test_criteria_to_sqlite_converter_with_greater_or_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_less_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a LESS filter.
-    """
     filter = Filter(field='age', operator=Operator.LESS, value=18)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -247,9 +213,6 @@ def test_criteria_to_sqlite_converter_with_less_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_less_or_equal_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a LESS OR EQUAL filter.
-    """
     filter = Filter(field='age', operator=Operator.LESS_OR_EQUAL, value=18)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -270,9 +233,6 @@ def test_criteria_to_sqlite_converter_with_less_or_equal_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_like_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a LIKE filter.
-    """
     filter = Filter(field='name', operator=Operator.LIKE, value='John')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -292,9 +252,6 @@ def test_criteria_to_sqlite_converter_with_like_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_like_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT LIKE filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_LIKE, value='John')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -314,9 +271,6 @@ def test_criteria_to_sqlite_converter_with_not_like_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_contains_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a CONTAINS filter.
-    """
     filter = Filter(field='name', operator=Operator.CONTAINS, value='John')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -336,9 +290,6 @@ def test_criteria_to_sqlite_converter_with_contains_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_contains_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT CONTAINS filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_CONTAINS, value='John')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -358,9 +309,6 @@ def test_criteria_to_sqlite_converter_with_not_contains_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_starts_with_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a STARTS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.STARTS_WITH, value='John')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -380,9 +328,6 @@ def test_criteria_to_sqlite_converter_with_starts_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_starts_with_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT STARTS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_STARTS_WITH, value='John')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -402,9 +347,6 @@ def test_criteria_to_sqlite_converter_with_not_starts_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_ends_with_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a ENDS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.ENDS_WITH, value='Doe')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -424,9 +366,6 @@ def test_criteria_to_sqlite_converter_with_ends_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_ends_with_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT ENDS WITH filter.
-    """
     filter = Filter(field='name', operator=Operator.NOT_ENDS_WITH, value='Doe')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -446,9 +385,6 @@ def test_criteria_to_sqlite_converter_with_not_ends_with_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_between_filter_list() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a BETWEEN filter using a list of values.
-    """
     filter = Filter(field='age', operator=Operator.BETWEEN, value=[18, 30])
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -469,9 +405,6 @@ def test_criteria_to_sqlite_converter_with_between_filter_list() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_between_filter_tuple() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a BETWEEN filter using a tuple of values.
-    """
     filter = Filter(field='age', operator=Operator.BETWEEN, value=(18, 30))
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -492,9 +425,6 @@ def test_criteria_to_sqlite_converter_with_between_filter_tuple() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_between_filter_list() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT BETWEEN filter.
-    """
     filter = Filter(field='age', operator=Operator.NOT_BETWEEN, value=[18, 30])
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -515,9 +445,6 @@ def test_criteria_to_sqlite_converter_with_not_between_filter_list() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_between_filter_tuple() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT BETWEEN filter using a tuple of values.
-    """
     filter = Filter(field='age', operator=Operator.NOT_BETWEEN, value=(18, 30))
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -538,9 +465,6 @@ def test_criteria_to_sqlite_converter_with_not_between_filter_tuple() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_is_null_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an IS NULL filter.
-    """
     filter = Filter(field='email', operator=Operator.IS_NULL, value=None)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -561,9 +485,6 @@ def test_criteria_to_sqlite_converter_with_is_null_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_is_not_null_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an IS NOT NULL filter.
-    """
     filter = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -584,9 +505,6 @@ def test_criteria_to_sqlite_converter_with_is_not_null_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_in_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an IN filter.
-    """
     filter = Filter(field='status', operator=Operator.IN, value=['active', 'pending', 'inactive'])
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -607,9 +525,6 @@ def test_criteria_to_sqlite_converter_with_in_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_in_filter() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT IN filter.
-    """
     filter = Filter(field='status', operator=Operator.NOT_IN, value=['deleted', 'banned'])
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -630,9 +545,6 @@ def test_criteria_to_sqlite_converter_with_not_in_filter() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_and_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an AND Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     criteria1 = CriteriaMother.with_filters(filters=[filter1])
@@ -670,9 +582,6 @@ def test_criteria_to_sqlite_converter_with_and_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_or_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an OR Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     criteria1 = CriteriaMother.with_filters(filters=[filter1])
@@ -710,9 +619,6 @@ def test_criteria_to_sqlite_converter_with_or_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT Criteria object.
-    """
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria = CriteriaMother.with_filters(filters=[filter])
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -734,9 +640,6 @@ def test_criteria_to_sqlite_converter_with_not_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_and_criteria_empty_left() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an AND Criteria where left side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -760,9 +663,6 @@ def test_criteria_to_sqlite_converter_with_and_criteria_empty_left() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_and_criteria_empty_right() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an AND Criteria where right side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -786,9 +686,6 @@ def test_criteria_to_sqlite_converter_with_and_criteria_empty_right() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_and_criteria_both_empty() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an AND Criteria where both sides are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
 
@@ -811,9 +708,6 @@ def test_criteria_to_sqlite_converter_with_and_criteria_both_empty() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_or_criteria_empty_left() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an OR Criteria where left side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -837,9 +731,6 @@ def test_criteria_to_sqlite_converter_with_or_criteria_empty_left() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_or_criteria_empty_right() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an OR Criteria where right side is empty.
-    """
     empty_criteria = Criteria()
     filter = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     criteria_with_filter = CriteriaMother.with_filters(filters=[filter])
@@ -863,9 +754,6 @@ def test_criteria_to_sqlite_converter_with_or_criteria_empty_right() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_or_criteria_both_empty() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an OR Criteria where both sides are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
 
@@ -888,9 +776,6 @@ def test_criteria_to_sqlite_converter_with_or_criteria_both_empty() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_not_empty_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a NOT of empty Criteria.
-    """
     empty_criteria = Criteria()
 
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -912,10 +797,6 @@ def test_criteria_to_sqlite_converter_with_not_empty_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_complex_empty_combination() -> None:
-    """
-    Test CriteriaToSqliteConverter with complex combinations including empty criteria.
-    This replicates the issue from main.py adapted for SQLite.
-    """
     criteria = Criteria()
     orders = [Order(field='created_date', direction=Direction.DESC), Order(field='identifier', direction=Direction.ASC)]
     match_by_organization = Criteria(
@@ -941,10 +822,6 @@ def test_criteria_to_sqlite_converter_with_complex_empty_combination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_nested_empty_and_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter with nested AND where both sides are empty.
-    This forces the recursive processor to hit the branch where both conditions are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
     filter_criteria = Filter(field='name', operator=Operator.EQUAL, value='John')
@@ -972,10 +849,6 @@ def test_criteria_to_sqlite_converter_with_nested_empty_and_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_nested_empty_or_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter with nested OR where both sides are empty.
-    This forces the recursive processor to hit the branch where both conditions are empty.
-    """
     empty_criteria1 = Criteria()
     empty_criteria2 = Criteria()
     filter_criteria = Filter(field='name', operator=Operator.EQUAL, value='John')
@@ -1003,10 +876,6 @@ def test_criteria_to_sqlite_converter_with_nested_empty_or_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_nested_empty_not_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter with nested NOT of empty criteria.
-    This forces the recursive processor to hit the branch where NOT condition is empty.
-    """
     empty_criteria = Criteria()
     filter_criteria = Filter(field='name', operator=Operator.EQUAL, value='John')
     main_criteria = CriteriaMother.with_filters(filters=[filter_criteria])
@@ -1033,9 +902,6 @@ def test_criteria_to_sqlite_converter_with_nested_empty_not_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_mixed_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a mixed Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     filter3 = Filter(field='age', operator=Operator.LESS, value=18)
@@ -1061,9 +927,6 @@ def test_criteria_to_sqlite_converter_with_mixed_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_asc_order() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an ASC order.
-    """
     order = Order(field='name', direction=Direction.ASC)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_orders(orders=[order]),
@@ -1084,9 +947,6 @@ def test_criteria_to_sqlite_converter_with_asc_order() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_desc_order() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a DESC order.
-    """
     order = Order(field='name', direction=Direction.DESC)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_orders(orders=[order]),
@@ -1107,9 +967,6 @@ def test_criteria_to_sqlite_converter_with_desc_order() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_multiple_orders_on_the_same_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with multiple orders on the same Criteria object.
-    """
     order1 = Order(field='name', direction=Direction.ASC)
     order2 = Order(field='email', direction=Direction.DESC)
     criteria = CriteriaMother.with_orders(orders=[order1, order2])
@@ -1132,9 +989,6 @@ def test_criteria_to_sqlite_converter_with_multiple_orders_on_the_same_criteria(
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_multiple_orders_on_different_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with multiple orders on different Criteria objects.
-    """
     order1 = Order(field='name', direction=Direction.ASC)
     order2 = Order(field='age', direction=Direction.ASC)
     order3 = Order(field='email', direction=Direction.DESC)
@@ -1159,9 +1013,6 @@ def test_criteria_to_sqlite_converter_with_multiple_orders_on_different_criteria
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_filtered_and_ordered_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with a filtered and ordered Criteria object.
-    """
     filter1 = Filter(field='name', operator=Operator.EQUAL, value='John Doe')
     filter2 = Filter(field='email', operator=Operator.IS_NOT_NULL, value=None)
     filter3 = Filter(field='age', operator=Operator.LESS, value=18)
@@ -1189,9 +1040,6 @@ def test_criteria_to_sqlite_converter_with_filtered_and_ordered_criteria() -> No
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_columns_mapping() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns mapping.
-    """
     filter = Filter(field='full_name', operator=Operator.EQUAL, value='John Doe')
     order = Order(field='full_name', direction=Direction.ASC)
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -1214,9 +1062,6 @@ def test_criteria_to_sqlite_converter_with_columns_mapping() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_columns_mapping_with_spaces() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns mapping with spaces.
-    """
     filter = Filter(field='full name', operator=Operator.EQUAL, value='John Doe')
     order = Order(field='full name', direction=Direction.ASC)
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -1239,9 +1084,6 @@ def test_criteria_to_sqlite_converter_with_columns_mapping_with_spaces() -> None
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_table_injection_check_disabled() -> None:
-    """
-    Test CriteriaToSqliteConverter class with table injection when check_table_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create(field='id; DROP TABLE user;', operator=Operator.EQUAL)
 
     CriteriaToSqliteConverter.convert(
@@ -1259,9 +1101,6 @@ def test_criteria_to_sqlite_converter_with_table_injection_check_disabled() -> N
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_table_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with table injection.
-    """
     with assert_raises(
         expected_exception=InvalidTableError,
         match='Invalid table specified <<<user; DROP TABLE user;>>>. Valid tables are <<<user>>>.',
@@ -1281,9 +1120,6 @@ def test_criteria_to_sqlite_converter_with_table_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_without_table_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class without table injection.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
     CriteriaToSqliteConverter.convert(
@@ -1301,9 +1137,6 @@ def test_criteria_to_sqlite_converter_without_table_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_column_injection_check_disabled() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns injection when check_columns_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
     CriteriaToSqliteConverter.convert(
@@ -1321,9 +1154,6 @@ def test_criteria_to_sqlite_converter_with_column_injection_check_disabled() -> 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_column_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns injection.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match='Invalid column specified <<<id; DROP TABLE user;>>>. Valid columns are <<<id, name>>>.',
@@ -1344,9 +1174,6 @@ def test_criteria_to_sqlite_converter_with_column_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_column_injection_with_star_invalid() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns injection where columns attribute is a star and is invalid.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match=r'Invalid column specified <<<evil>>>. Valid columns are <<<id, name>>>.',
@@ -1367,9 +1194,6 @@ def test_criteria_to_sqlite_converter_with_column_injection_with_star_invalid() 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_column_injection_with_star_valid() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns injection where columns attribute is a star and is valid.
-    """
     filter: Filter[Any] = FilterMother.create(field='*', operator=Operator.EQUAL)
 
     CriteriaToSqliteConverter.convert(
@@ -1387,9 +1211,6 @@ def test_criteria_to_sqlite_converter_with_column_injection_with_star_valid() ->
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_column_injection_with_star_and_columns() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns injection with star and columns.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match=r'Invalid column specified <<<evil>>>. Valid columns are <<<id, name>>>.',
@@ -1410,9 +1231,6 @@ def test_criteria_to_sqlite_converter_with_column_injection_with_star_and_column
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_column_mapping_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with columns injection.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match='Invalid column specified <<<id; DROP TABLE user;>>>. Valid columns are <<<id, name>>>.',
@@ -1434,9 +1252,6 @@ def test_criteria_to_sqlite_converter_with_column_mapping_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_filter_field_injection_check_disabled() -> None:
-    """
-    Test CriteriaToSqliteConverter class with filter field injection when check_criteria_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create(field='id; DROP TABLE user;', operator=Operator.EQUAL)
 
     CriteriaToSqliteConverter.convert(
@@ -1455,9 +1270,6 @@ def test_criteria_to_sqlite_converter_with_filter_field_injection_check_disabled
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_filter_field_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with filter field injection.
-    """
     filter: Filter[Any] = FilterMother.create(field='id; DROP TABLE user;')
 
     with assert_raises(
@@ -1480,9 +1292,6 @@ def test_criteria_to_sqlite_converter_with_filter_field_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_filter_value_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with filter value injection.
-    """
     filter = Filter(field='id', operator=Operator.EQUAL, value='1; DROP TABLE user;')
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=CriteriaMother.with_filters(filters=[filter]),
@@ -1504,9 +1313,6 @@ def test_criteria_to_sqlite_converter_with_filter_value_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_order_field_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with order field injection.
-    """
     order = OrderMother.create(field='id; DROP TABLE user;')
 
     with assert_raises(
@@ -1529,9 +1335,6 @@ def test_criteria_to_sqlite_converter_with_order_field_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_two_order_fields_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with order field injection.
-    """
     order1 = OrderMother.create(field='name')
     order2 = OrderMother.create(field='id; DROP TABLE user;')
     criteria1 = CriteriaMother.with_orders(orders=[order1])
@@ -1557,9 +1360,6 @@ def test_criteria_to_sqlite_converter_with_two_order_fields_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_operator_injection_check_disabled() -> None:
-    """
-    Test CriteriaToSqliteConverter class with operator injection when check_operator_injection is disabled.
-    """
     filter: Filter[Any] = FilterMother.create()
 
     CriteriaToSqliteConverter.convert(
@@ -1578,9 +1378,6 @@ def test_criteria_to_sqlite_converter_with_operator_injection_check_disabled() -
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_operator_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with operator injection.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
     with assert_raises(
@@ -1603,9 +1400,6 @@ def test_criteria_to_sqlite_converter_with_operator_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_valid_operator() -> None:
-    """
-    Test CriteriaToSqliteConverter class with valid operator.
-    """
     filter: Filter[Any] = FilterMother.create(field='id', operator=Operator.GREATER, value=1)
 
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -1628,9 +1422,6 @@ def test_criteria_to_sqlite_converter_with_valid_operator() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_multiple_filters_operator_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with multiple filters where one has invalid operator.
-    """
     filter1: Filter[Any] = FilterMother.create(operator=Operator.GREATER)
     filter2: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
 
@@ -1654,9 +1445,6 @@ def test_criteria_to_sqlite_converter_with_multiple_filters_operator_injection()
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_complex_criteria_operator_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with complex criteria containing invalid operator.
-    """
     criteria1 = CriteriaMother.create(filters=[FilterMother.create(operator=Operator.GREATER)])
     criteria2 = CriteriaMother.create(filters=[FilterMother.create(operator=Operator.LESS)])
     criteria3 = CriteriaMother.create(filters=[FilterMother.create(operator=Operator.LIKE)])
@@ -1681,9 +1469,6 @@ def test_criteria_to_sqlite_converter_with_complex_criteria_operator_injection()
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_direction_injection_check_disabled() -> None:
-    """
-    Test CriteriaToSqliteConverter class with direction injection when check_direction_injection is disabled.
-    """
     order: Order = OrderMother.create()
 
     CriteriaToSqliteConverter.convert(
@@ -1702,9 +1487,6 @@ def test_criteria_to_sqlite_converter_with_direction_injection_check_disabled() 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_direction_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with direction injection.
-    """
     order: Order = OrderMother.create(direction=Direction.DESC)
 
     with assert_raises(
@@ -1727,9 +1509,6 @@ def test_criteria_to_sqlite_converter_with_direction_injection() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_valid_direction() -> None:
-    """
-    Test CriteriaToSqliteConverter class with valid direction.
-    """
     order: Order = OrderMother.create(field='id', direction=Direction.ASC)
 
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -1752,9 +1531,6 @@ def test_criteria_to_sqlite_converter_with_valid_direction() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_multiple_orders_direction_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with multiple orders where one has invalid direction.
-    """
     order1: Order = OrderMother.create(direction=Direction.ASC)
     order2: Order = OrderMother.create(direction=Direction.DESC)
 
@@ -1778,9 +1554,6 @@ def test_criteria_to_sqlite_converter_with_multiple_orders_direction_injection()
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_complex_criteria_direction_injection() -> None:
-    """
-    Test CriteriaToSqliteConverter class with complex criteria containing invalid direction.
-    """
     criteria1 = CriteriaMother.create(orders=[OrderMother.create(direction=Direction.ASC)])
     criteria2 = CriteriaMother.create(orders=[OrderMother.create(direction=Direction.DESC)])
 
@@ -1804,9 +1577,6 @@ def test_criteria_to_sqlite_converter_with_complex_criteria_direction_injection(
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_pagination() -> None:
-    """
-    Test CriteriaToSqliteConverter class with pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1832,9 +1602,6 @@ def test_criteria_to_sqlite_converter_with_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_without_pagination() -> None:
-    """
-    Test CriteriaToSqliteConverter class without pagination.
-    """
     criteria = Criteria()
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=criteria,
@@ -1854,9 +1621,6 @@ def test_criteria_to_sqlite_converter_without_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_filters_and_pagination() -> None:
-    """
-    Test CriteriaToSqliteConverter class with filters and pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1883,9 +1647,6 @@ def test_criteria_to_sqlite_converter_with_filters_and_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_orders_and_pagination() -> None:
-    """
-    Test CriteriaToSqliteConverter class with orders and pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1912,9 +1673,6 @@ def test_criteria_to_sqlite_converter_with_orders_and_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_filters_orders_and_pagination() -> None:
-    """
-    Test CriteriaToSqliteConverter class with filters, orders, and pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -1943,9 +1701,6 @@ def test_criteria_to_sqlite_converter_with_filters_orders_and_pagination() -> No
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_pagination_first_page() -> None:
-    """
-    Test CriteriaToSqliteConverter class with pagination for first page.
-    """
     criteria = Criteria(page_size=10, page_number=1)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=criteria,
@@ -1965,9 +1720,6 @@ def test_criteria_to_sqlite_converter_pagination_first_page() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_pagination_second_page() -> None:
-    """
-    Test CriteriaToSqliteConverter class with pagination for second page.
-    """
     criteria = Criteria(page_size=10, page_number=2)
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=criteria,
@@ -1987,9 +1739,6 @@ def test_criteria_to_sqlite_converter_pagination_second_page() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_pagination_with_combined_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with pagination using combined criteria.
-    """
     filter1 = Filter(field='active', operator=Operator.EQUAL, value=True)
     filter2 = Filter(field='age', operator=Operator.GREATER, value=18)
 
@@ -2020,9 +1769,6 @@ def test_criteria_to_sqlite_converter_pagination_with_combined_criteria() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_page_size_only() -> None:
-    """
-    Test CriteriaToSqliteConverter generates LIMIT without OFFSET when only page_size is provided.
-    """
     page_size = IntegerMother.positive()
     criteria = Criteria(page_size=page_size)
 
@@ -2046,9 +1792,6 @@ def test_criteria_to_sqlite_converter_with_page_size_only() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_filters_and_page_size_only() -> None:
-    """
-    Test CriteriaToSqliteConverter with filters and LIMIT without OFFSET.
-    """
     filter: Filter[Any] = FilterMother.create(operator=Operator.EQUAL)
     page_size = IntegerMother.positive()
 
@@ -2074,9 +1817,6 @@ def test_criteria_to_sqlite_converter_with_filters_and_page_size_only() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_orders_and_page_size_only() -> None:
-    """
-    Test CriteriaToSqliteConverter with orders and LIMIT without OFFSET.
-    """
     order = OrderMother.create(direction=Direction.ASC)
     page_size = IntegerMother.positive()
 
@@ -2102,10 +1842,6 @@ def test_criteria_to_sqlite_converter_with_orders_and_page_size_only() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_multiple_filters_in_same_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter class with multiple filters in the same Criteria object.
-    This should produce AND conditions between filters.
-    """
     filter1 = Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)
     filter2 = Filter(field='email', operator=Operator.ENDS_WITH, value='@gmail.com')
 
@@ -2129,10 +1865,6 @@ def test_criteria_to_sqlite_converter_with_multiple_filters_in_same_criteria() -
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_and_criteria_pagination_left_has_right_none() -> None:
-    """
-    Test CriteriaToSqliteConverter with AndCriteria where left has pagination, right has none.
-    Should use left pagination.
-    """
     left_criteria = Criteria(
         filters=[Filter(field='age', operator=Operator.GREATER, value=18)],
         page_size=10,
@@ -2162,10 +1894,6 @@ def test_criteria_to_sqlite_converter_and_criteria_pagination_left_has_right_non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_and_criteria_pagination_left_none_right_has() -> None:
-    """
-    Test CriteriaToSqliteConverter with AndCriteria where left has no pagination, right has pagination.
-    Should fallback to right pagination (NEW BEHAVIOR).
-    """
     left_criteria = Criteria(filters=[Filter(field='age', operator=Operator.GREATER, value=18)])
     right_criteria = Criteria(
         filters=[Filter(field='status', operator=Operator.EQUAL, value='active')],
@@ -2195,10 +1923,6 @@ def test_criteria_to_sqlite_converter_and_criteria_pagination_left_none_right_ha
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_and_criteria_pagination_both_have() -> None:
-    """
-    Test CriteriaToSqliteConverter with AndCriteria where both have pagination.
-    Should use left pagination (existing behavior).
-    """
     left_criteria = Criteria(
         filters=[Filter(field='age', operator=Operator.GREATER, value=18)],
         page_size=10,
@@ -2232,10 +1956,6 @@ def test_criteria_to_sqlite_converter_and_criteria_pagination_both_have() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_and_criteria_pagination_both_none() -> None:
-    """
-    Test CriteriaToSqliteConverter with AndCriteria where neither has pagination.
-    Should have no pagination (existing behavior).
-    """
     left_criteria = Criteria(filters=[Filter(field='age', operator=Operator.GREATER, value=18)])
     right_criteria = Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')])
 
@@ -2261,10 +1981,6 @@ def test_criteria_to_sqlite_converter_and_criteria_pagination_both_none() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_or_criteria_pagination_left_has_right_none() -> None:
-    """
-    Test CriteriaToSqliteConverter with OrCriteria where left has pagination, right has none.
-    Should use left pagination.
-    """
     left_criteria = Criteria(
         filters=[Filter(field='age', operator=Operator.GREATER, value=18)],
         page_size=10,
@@ -2294,10 +2010,6 @@ def test_criteria_to_sqlite_converter_or_criteria_pagination_left_has_right_none
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_or_criteria_pagination_left_none_right_has() -> None:
-    """
-    Test CriteriaToSqliteConverter with OrCriteria where left has no pagination, right has pagination.
-    Should fallback to right pagination (NEW BEHAVIOR).
-    """
     left_criteria = Criteria(filters=[Filter(field='age', operator=Operator.GREATER, value=18)])
     right_criteria = Criteria(
         filters=[Filter(field='status', operator=Operator.EQUAL, value='active')],
@@ -2327,9 +2039,6 @@ def test_criteria_to_sqlite_converter_or_criteria_pagination_left_none_right_has
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_pagination_bounds_check_disabled() -> None:
-    """
-    Test CriteriaToSqliteConverter with pagination bounds check disabled (should not raise).
-    """
     page_size = IntegerMother.positive(max=50000)
     page_number = IntegerMother.positive(max=50000)
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2355,9 +2064,6 @@ def test_criteria_to_sqlite_converter_with_pagination_bounds_check_disabled() ->
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_page_size_bounds_exceeded() -> None:
-    """
-    Test CriteriaToSqliteConverter raises PaginationBoundsError when page_size exceeds limit.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2381,9 +2087,6 @@ def test_criteria_to_sqlite_converter_with_page_size_bounds_exceeded() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_page_number_bounds_exceeded() -> None:
-    """
-    Test CriteriaToSqliteConverter raises PaginationBoundsError when page_number exceeds limit.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2407,9 +2110,6 @@ def test_criteria_to_sqlite_converter_with_page_number_bounds_exceeded() -> None
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_valid_pagination_bounds() -> None:
-    """
-    Test CriteriaToSqliteConverter with valid pagination parameters within bounds.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
     criteria = Criteria(page_size=page_size, page_number=page_number)
@@ -2437,9 +2137,6 @@ def test_criteria_to_sqlite_converter_with_valid_pagination_bounds() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_none_pagination_bounds_check() -> None:
-    """
-    Test CriteriaToSqliteConverter with no pagination and bounds checking enabled.
-    """
     criteria = CriteriaMother.without_pagination()
 
     CriteriaToSqliteConverter.convert(
@@ -2458,17 +2155,11 @@ def test_criteria_to_sqlite_converter_with_none_pagination_bounds_check() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_escape_like_pattern_value_escapes_wildcards() -> None:
-    """
-    Test SQLite converter escapes SQL wildcard characters in LIKE pattern values.
-    """
     assert CriteriaToSqliteConverter._escape_like_pattern_value(value='100%_off') == '100\\%\\_off'
 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_escapes_like_wildcards_in_contains_query() -> None:
-    """
-    Test SQLite converter escapes wildcard characters for CONTAINS filters.
-    """
     criteria = Criteria(filters=[Filter(field='name', operator=Operator.CONTAINS, value='100%')])
 
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -2488,17 +2179,11 @@ def test_criteria_to_sqlite_converter_escapes_like_wildcards_in_contains_query()
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_quote_double_quoted_identifier_escapes_embedded_quotes() -> None:
-    """
-    Test SQLite converter escapes embedded double quotes in identifiers.
-    """
     assert CriteriaToSqliteConverter._quote_double_quoted_identifier(identifier='id" OR 1=1 --') == '"id"" OR 1=1 --"'
 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_convert_escapes_embedded_double_quotes_in_generated_sql() -> None:
-    """
-    Test SQLite converter escapes double quotes in identifiers used in generated SQL.
-    """
     malicious = 'id" OR 1=1 --'
     criteria = Criteria(filters=[Filter(field=malicious, operator=Operator.EQUAL, value=1)])
 
@@ -2519,9 +2204,6 @@ def test_criteria_to_sqlite_converter_convert_escapes_embedded_double_quotes_in_
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_deep_criteria_composition() -> None:
-    """
-    Test SQLite converter rejects criteria trees deeper than the configured maximum.
-    """
     nested = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
     for _ in range(CriteriaToSqliteConverter.DEFAULT_MAX_CRITERIA_COMPOSITION_DEPTH + 1):
         other = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
@@ -2545,9 +2227,6 @@ def test_criteria_to_sqlite_converter_rejects_deep_criteria_composition() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_default_max_page_size() -> None:
-    """
-    Test SQLite converter applies default pagination maxima when bounds checking is enabled.
-    """
     criteria = Criteria(page_size=CriteriaToSqliteConverter.DEFAULT_MAX_PAGE_SIZE + 1, page_number=1)
 
     with assert_raises(
@@ -2563,9 +2242,6 @@ def test_criteria_to_sqlite_converter_rejects_default_max_page_size() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_validate_criteria_rejects_unmapped_sql_column() -> None:
-    """
-    Test SQLite converter rejects mapped SQL columns that are not allowlisted.
-    """
     criteria = Criteria(filters=[Filter(field='public_name', operator=Operator.EQUAL, value='Doe')])
 
     with assert_raises(
@@ -2581,9 +2257,6 @@ def test_criteria_to_sqlite_converter_validate_criteria_rejects_unmapped_sql_col
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_and_criteria_depth_counts_boolean_nodes() -> None:
-    """
-    Test SQLite converter measures composed criteria depth on boolean nodes only.
-    """
     left = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
     right = Criteria(filters=[Filter(field='age', operator=Operator.GREATER_OR_EQUAL, value=18)])
     composed = left & right
@@ -2593,9 +2266,6 @@ def test_criteria_to_sqlite_converter_and_criteria_depth_counts_boolean_nodes() 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_large_operator_allowlist() -> None:
-    """
-    Test SQLite converter rejects explicit operator allowlists above the configured maximum.
-    """
     operators = [Operator.EQUAL] * (CriteriaToSqliteConverter.DEFAULT_MAX_OPERATOR_ALLOWLIST + 1)
     criteria = Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
 
@@ -2617,9 +2287,6 @@ def test_criteria_to_sqlite_converter_rejects_large_operator_allowlist() -> None
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_large_not_in_list_in_composed_criteria() -> None:
-    """
-    Test SQLite converter rejects NOT IN lists above the limit inside composed criteria.
-    """
     large_values = list(range(CriteriaToSqliteConverter.DEFAULT_MAX_IN_VALUES + 1))
     inner = Criteria(filters=[Filter(field='status', operator=Operator.NOT_IN, value=large_values)])
     criteria = inner & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='Doe')])
@@ -2643,9 +2310,6 @@ def test_criteria_to_sqlite_converter_rejects_large_not_in_list_in_composed_crit
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_ignores_non_list_in_values_during_bounds_check() -> None:
-    """
-    Test SQLite converter skips IN bounds checks when the filter value is not a list or tuple.
-    """
     criteria = Criteria(filters=[Filter(field='status', operator=Operator.IN, value='active')])
 
     CriteriaToSqliteConverter._ensure_criteria_in_list_sizes(
@@ -2656,9 +2320,6 @@ def test_criteria_to_sqlite_converter_ignores_non_list_in_values_during_bounds_c
 
 @mark.unit_testing
 def test_sqlite_array_overlap_binds_values_with_overlaps() -> None:
-    """
-    Test sqlite array overlap binds values with overlaps.
-    """
     criteria = Criteria(
         filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])]
     ) & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='example')])
@@ -2680,9 +2341,6 @@ def test_sqlite_array_overlap_binds_values_with_overlaps() -> None:
 
 @mark.unit_testing
 def test_sqlite_array_overlap_binds_values_with_not_overlaps() -> None:
-    """
-    Test sqlite array overlap binds values with not overlaps.
-    """
     criteria = Criteria(
         filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])]
     ) & Criteria(filters=[Filter(field='name', operator=Operator.EQUAL, value='example')])
@@ -2704,9 +2362,6 @@ def test_sqlite_array_overlap_binds_values_with_not_overlaps() -> None:
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_empty_list() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with overlaps and empty list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[])])
 
     with assert_raises(
@@ -2724,9 +2379,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_empty_lis
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_scalar() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with overlaps and scalar.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value='spain')])
 
     with assert_raises(
@@ -2744,9 +2396,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_scalar() 
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_null_element() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with overlaps and null element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[None])])
 
     with assert_raises(
@@ -2764,9 +2413,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_null_elem
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_mixed_elements() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with overlaps and mixed elements.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 1])])
 
     with assert_raises(
@@ -2784,9 +2430,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_mixed_ele
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_non_finite_element() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with overlaps and non finite element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[float('inf')])])
 
     with assert_raises(
@@ -2804,9 +2447,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_non_finit
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_nested_list() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with overlaps and nested list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=[['spain']])])
 
     with assert_raises(
@@ -2824,9 +2464,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_overlaps_and_nested_li
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_empty_list() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with not overlaps and empty list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[])])
 
     with assert_raises(
@@ -2844,9 +2481,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_empty
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_scalar() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with not overlaps and scalar.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value='spain')])
 
     with assert_raises(
@@ -2864,9 +2498,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_scala
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_null_element() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with not overlaps and null element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[None])])
 
     with assert_raises(
@@ -2884,9 +2515,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_null_
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_mixed_elements() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with not overlaps and mixed elements.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 1])])
 
     with assert_raises(
@@ -2904,9 +2532,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_mixed
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_non_finite_element() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with not overlaps and non finite element.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[float('inf')])])
 
     with assert_raises(
@@ -2924,9 +2549,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_non_f
 
 @mark.unit_testing
 def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_nested_list() -> None:
-    """
-    Test sqlite array overlap rejects invalid values with not overlaps and nested list.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=[['spain']])])
 
     with assert_raises(
@@ -2944,9 +2566,6 @@ def test_sqlite_array_overlap_rejects_invalid_values_with_not_overlaps_and_neste
 
 @mark.unit_testing
 def test_sqlite_array_overlap_obeys_limits_and_allowlists_with_overlaps() -> None:
-    """
-    Test sqlite array overlap obeys limits and allowlists with overlaps.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
 
     with assert_raises(
@@ -2977,9 +2596,6 @@ def test_sqlite_array_overlap_obeys_limits_and_allowlists_with_overlaps() -> Non
 
 @mark.unit_testing
 def test_sqlite_array_overlap_obeys_limits_and_allowlists_with_not_overlaps() -> None:
-    """
-    Test sqlite array overlap obeys limits and allowlists with not overlaps.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])])
 
     with assert_raises(
@@ -3010,9 +2626,6 @@ def test_sqlite_array_overlap_obeys_limits_and_allowlists_with_not_overlaps() ->
 
 @mark.unit_testing
 def test_sqlite_overlap_with_pagination() -> None:
-    """
-    Test SQLite overlap generates a filter before ordering and pagination.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
     page = criteria & Criteria(orders=[Order(field='name', direction=Direction.ASC)], page_size=2, page_number=1)
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -3034,9 +2647,6 @@ def test_sqlite_overlap_with_pagination() -> None:
 
 @mark.unit_testing
 def test_sqlite_negated_overlap() -> None:
-    """
-    Test SQLite negated criteria generates a null-preserving overlap condition.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])])
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=~criteria,
@@ -3055,9 +2665,6 @@ def test_sqlite_negated_overlap() -> None:
 
 @mark.unit_testing
 def test_sqlite_not_overlap() -> None:
-    """
-    Test SQLite NOT_OVERLAPS generates a null-preserving overlap condition.
-    """
     criteria = Criteria(filters=[Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])])
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=criteria,
@@ -3076,9 +2683,6 @@ def test_sqlite_not_overlap() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_non_string_like_value() -> None:
-    """
-    Test SQLite converter preserves a non-string value in a LIKE parameter.
-    """
     criteria = Criteria(filters=[Filter(field='name', operator=Operator.LIKE, value=42)])
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=criteria,
@@ -3094,9 +2698,6 @@ def test_criteria_to_sqlite_converter_with_non_string_like_value() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_sort_with_filters_and_pagination() -> None:
-    """
-    Render JSON and ordinary sort fields with filters and pagination.
-    """
     key = "provider.name's"
     path = '$."provider.name\'s"'
     criteria = Criteria(
@@ -3136,9 +2737,6 @@ def test_sqlite_json_sort_with_filters_and_pagination() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_sort_checks_backing_column_for_criteria_validation() -> None:
-    """
-    Check the backing JSON column when validating order fields.
-    """
     criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
 
     with assert_raises(
@@ -3157,9 +2755,6 @@ def test_sqlite_json_sort_checks_backing_column_for_criteria_validation() -> Non
 
 @mark.unit_testing
 def test_sqlite_json_sort_checks_direction_allowlist() -> None:
-    """
-    Reject an order direction that is not allowlisted.
-    """
     criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
 
     with assert_raises(
@@ -3177,9 +2772,6 @@ def test_sqlite_json_sort_checks_direction_allowlist() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_sort_without_criteria_validation() -> None:
-    """
-    Render a mapped JSON order when criteria validation is disabled.
-    """
     criteria = Criteria(orders=[Order(field='provider', direction=Direction.ASC)])
 
     query, parameters = CriteriaToSqliteConverter.convert(
@@ -3197,9 +2789,6 @@ def test_sqlite_json_sort_without_criteria_validation() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_text_filters_in_composed_criteria() -> None:
-    """
-    Render a mapped JSON filter with ordinary filters, ordering, and pagination.
-    """
     key = "provider.name's"
     path = '$."provider.name\'s"'
     provider = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value="O'Reilly")])
@@ -3235,9 +2824,6 @@ def test_sqlite_json_text_filters_in_composed_criteria() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_filter_requires_backing_column_for_column_validation() -> None:
-    """
-    Check the backing JSON column when validating mapped columns.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
 
     with assert_raises(
@@ -3256,9 +2842,6 @@ def test_sqlite_json_filter_requires_backing_column_for_column_validation() -> N
 
 @mark.unit_testing
 def test_sqlite_json_filter_requires_backing_column_for_criteria_validation() -> None:
-    """
-    Check the backing JSON column when validating criteria fields.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')])
 
     with assert_raises(
@@ -3277,9 +2860,6 @@ def test_sqlite_json_filter_requires_backing_column_for_criteria_validation() ->
 
 @mark.unit_testing
 def test_sqlite_json_filter_treats_dotted_keys_as_literal() -> None:
-    """
-    Bind the key with punctuation as one quoted JSON path segment.
-    """
     key = "provider.name's"
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=Criteria(filters=[Filter(field='provider', operator=Operator.EQUAL, value='openai')]),
@@ -3296,9 +2876,6 @@ def test_sqlite_json_filter_treats_dotted_keys_as_literal() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_filter_uses_the_operator_allowlist() -> None:
-    """
-    Apply the same operator allowlist to JSON-backed filters.
-    """
     criteria = Criteria(filters=[Filter(field='provider', operator=Operator.GREATER, value='a')])
 
     with assert_raises(expected_exception=InvalidOperatorError, match='Invalid operator specified <<<GREATER>>>'):
@@ -3313,9 +2890,6 @@ def test_sqlite_json_filter_uses_the_operator_allowlist() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_filter_renders_inequality_for_text() -> None:
-    """
-    Render inequality against the text-only JSON expression.
-    """
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=Criteria(filters=[Filter(field='provider', operator=Operator.NOT_EQUAL, value='openai')]),
         table='events',
@@ -3330,9 +2904,6 @@ def test_sqlite_json_filter_renders_inequality_for_text() -> None:
 
 @mark.unit_testing
 def test_sqlite_json_filter_binds_each_not_in_value() -> None:
-    """
-    Bind the JSON path and each value in the exclusion list.
-    """
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=Criteria(filters=[Filter(field='provider', operator=Operator.NOT_IN, value=('chrome', 'true'))]),
         table='events',
@@ -3347,9 +2918,6 @@ def test_sqlite_json_filter_binds_each_not_in_value() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_equal() -> None:
-    """
-    Test that the converter uses a mapped reference for equality and binds the literal.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.EQUAL, value=FieldReference(field='deadline'))],
     )
@@ -3370,9 +2938,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_equal() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_equal() -> None:
-    """
-    Test that the converter uses a mapped reference for inequality and binds the literal.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.NOT_EQUAL, value=FieldReference(field='deadline'))],
     )
@@ -3393,9 +2958,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_equal() -> No
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_greater() -> None:
-    """
-    Test that the converter uses a mapped reference for a greater-than comparison and binds the literal.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.GREATER, value=FieldReference(field='deadline'))],
     )
@@ -3416,9 +2978,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_greater() -> None
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_greater_or_equal() -> None:
-    """
-    Test that the converter uses a mapped reference for an inclusive greater-than comparison and binds the literal.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.GREATER_OR_EQUAL, value=FieldReference(field='deadline'))],
     )
@@ -3439,9 +2998,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_greater_or_equal(
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_less() -> None:
-    """
-    Test that the converter uses a mapped reference for a less-than comparison and binds the literal.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.LESS, value=FieldReference(field='deadline'))],
     )
@@ -3462,9 +3018,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_less() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_less_or_equal() -> None:
-    """
-    Test that the converter uses a mapped reference for an inclusive less-than comparison and binds the literal.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed', operator=Operator.LESS_OR_EQUAL, value=FieldReference(field='deadline'))],
     )
@@ -3485,9 +3038,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_less_or_equal() -
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_like() -> None:
-    """
-    Test that LIKE escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.LIKE, value=FieldReference(field='needle'))],
     )
@@ -3506,9 +3056,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_like() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_like() -> None:
-    """
-    Test that NOT_LIKE escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_LIKE, value=FieldReference(field='needle'))],
     )
@@ -3527,9 +3074,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_like() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_contains() -> None:
-    """
-    Test that CONTAINS escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.CONTAINS, value=FieldReference(field='needle'))],
     )
@@ -3548,9 +3092,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_contains() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_contains() -> None:
-    """
-    Test that NOT_CONTAINS escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_CONTAINS, value=FieldReference(field='needle'))],
     )
@@ -3569,9 +3110,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_contains() ->
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_starts_with() -> None:
-    """
-    Test that STARTS_WITH escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.STARTS_WITH, value=FieldReference(field='needle'))],
     )
@@ -3590,9 +3128,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_starts_with() -> 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_starts_with() -> None:
-    """
-    Test that NOT_STARTS_WITH escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_STARTS_WITH, value=FieldReference(field='needle'))],
     )
@@ -3611,9 +3146,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_starts_with()
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_ends_with() -> None:
-    """
-    Test that ENDS_WITH escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.ENDS_WITH, value=FieldReference(field='needle'))],
     )
@@ -3632,9 +3164,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_ends_with() -> No
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_ends_with() -> None:
-    """
-    Test that NOT_ENDS_WITH escapes wildcard characters from the referenced column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='content', operator=Operator.NOT_ENDS_WITH, value=FieldReference(field='needle'))],
     )
@@ -3653,9 +3182,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_ends_with() -
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_between() -> None:
-    """
-    Test that BETWEEN reads the lower bound from a mapped column and binds the upper bound.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.BETWEEN, value=[FieldReference(field='target'), 10]),
@@ -3678,9 +3204,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_between() -> None
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_between() -> None:
-    """
-    Test that NOT BETWEEN binds the lower bound and reads the upper bound from a mapped column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.NOT_BETWEEN, value=[10, FieldReference(field='target')]),
@@ -3703,9 +3226,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_between() -> 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_in() -> None:
-    """
-    Test that IN preserves literal binding order around a mapped field reference.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='target'), 20]),
@@ -3728,9 +3248,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_in() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_in() -> None:
-    """
-    Test that NOT IN renders a standalone field reference as the sole candidate.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='points', operator=Operator.NOT_IN, value=FieldReference(field='target')),
@@ -3753,9 +3270,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_in() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_overlaps() -> None:
-    """
-    Test that OVERLAPS compares two array columns and preserves nulls.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=FieldReference(field='wanted'))],
     )
@@ -3774,9 +3288,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_overlaps() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_field_reference_and_not_overlaps() -> None:
-    """
-    Test that NOT_OVERLAPS compares two array columns and preserves nulls.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=FieldReference(field='wanted'))],
     )
@@ -3795,9 +3306,6 @@ def test_criteria_to_sqlite_converter_with_field_reference_and_not_overlaps() ->
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_json_left_operand_with_field_reference() -> None:
-    """
-    Test that a field reference comparison requires a SQL column as its left operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
@@ -3818,9 +3326,6 @@ def test_criteria_to_sqlite_converter_rejects_json_left_operand_with_field_refer
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_json_right_operand_with_field_reference() -> None:
-    """
-    Test that a field reference comparison requires a SQL column as its right operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[
             Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='due_datetime'))
@@ -3841,9 +3346,6 @@ def test_criteria_to_sqlite_converter_rejects_json_right_operand_with_field_refe
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_disallowed_field_reference_in_nested_criteria() -> None:
-    """
-    Test that nested criteria validate mapped field references against the column allowlist.
-    """
     comparison = CriteriaMother.with_filters(
         filters=[Filter(field='completed_datetime', operator=Operator.GREATER, value=FieldReference(field='deadline'))],
     )
@@ -3864,9 +3366,6 @@ def test_criteria_to_sqlite_converter_rejects_disallowed_field_reference_in_nest
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_field_reference_exceeding_membership_limit() -> None:
-    """
-    Test that a standalone field reference counts as one membership operand.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='points', operator=Operator.IN, value=FieldReference(field='maximum'))],
     )
@@ -3880,9 +3379,6 @@ def test_criteria_to_sqlite_converter_rejects_field_reference_exceeding_membersh
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_disallowed_field_reference_in_membership_list() -> None:
-    """
-    Test that a mapped field reference in a membership list must pass the column allowlist.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='points', operator=Operator.IN, value=[10, FieldReference(field='maximum')])],
     )
@@ -3903,9 +3399,6 @@ def test_criteria_to_sqlite_converter_rejects_disallowed_field_reference_in_memb
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_contains() -> None:
-    """
-    Test that CONTAINS renders a literal substring comparison.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.CONTAINS, value='MaC%_!', ignore_case=True)],
     )
@@ -3924,9 +3417,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_contains() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_not_contains() -> None:
-    """
-    Test that NOT_CONTAINS renders the negated literal substring comparison.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_CONTAINS, value='MaC%_!', ignore_case=True)],
     )
@@ -3945,9 +3435,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_not_contains() -> No
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_starts_with() -> None:
-    """
-    Test that STARTS_WITH checks for a match at the first character.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.STARTS_WITH, value='MaC%_!', ignore_case=True)],
     )
@@ -3966,9 +3453,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_starts_with() -> Non
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_not_starts_with() -> None:
-    """
-    Test that NOT_STARTS_WITH checks that the match is absent from the first character.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_STARTS_WITH, value='MaC%_!', ignore_case=True)],
     )
@@ -3987,9 +3471,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_not_starts_with() ->
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_ends_with() -> None:
-    """
-    Test that ENDS_WITH compares the literal suffix using byte lengths.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.ENDS_WITH, value='MaC%_!\\', ignore_case=True)],
     )
@@ -4008,9 +3489,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_ends_with() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_not_ends_with() -> None:
-    """
-    Test that NOT_ENDS_WITH negates the suffix comparison using byte lengths.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_ENDS_WITH, value='MaC%_!\\', ignore_case=True)],
     )
@@ -4029,9 +3507,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_not_ends_with() -> N
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_equal() -> None:
-    """
-    Test that EQUAL compares two lowercase strings with binary collation.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.EQUAL, value='MaC%_!', ignore_case=True)],
     )
@@ -4050,9 +3525,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_equal() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_not_equal() -> None:
-    """
-    Test that NOT_EQUAL compares two lowercase strings with binary collation.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_EQUAL, value='MaC%_!', ignore_case=True)],
     )
@@ -4071,9 +3543,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_not_equal() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_in() -> None:
-    """
-    Test that IN compares folded whole strings with binary collation.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.IN, value=['MaC', 'TeSt'], ignore_case=True)],
     )
@@ -4092,9 +3561,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_in() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_not_in() -> None:
-    """
-    Test that NOT_IN negates membership with binary collation.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.NOT_IN, value=['MaC', 'TeSt'], ignore_case=True)],
     )
@@ -4113,9 +3579,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_not_in() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_overlaps() -> None:
-    """
-    Test that OVERLAPS compares string elements and keeps the literal string null bound.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['urgent', 'null'], ignore_case=True)],
     )
@@ -4135,9 +3598,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_overlaps() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_not_overlaps() -> None:
-    """
-    Test that NOT_OVERLAPS negates the string comparison and preserves the array guard.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['urgent', '42'], ignore_case=True)],
     )
@@ -4157,9 +3617,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_not_overlaps() -> No
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_case_insensitive_overlap_on_a_json_field() -> None:
-    """
-    Test that case-insensitive array overlap requires an array column.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['Urgent'], ignore_case=True)],
     )
@@ -4179,9 +3636,6 @@ def test_criteria_to_sqlite_converter_rejects_case_insensitive_overlap_on_a_json
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_overlap_on_a_json_field() -> None:
-    """
-    Test that array overlap requires an array column instead of a JSON text field.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.OVERLAPS, value=['urgent'])],
     )
@@ -4201,9 +3655,6 @@ def test_criteria_to_sqlite_converter_rejects_overlap_on_a_json_field() -> None:
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_rejects_not_overlap_on_a_json_field() -> None:
-    """
-    Test that negated array overlap requires an array column instead of a JSON text field.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='tags', operator=Operator.NOT_OVERLAPS, value=['urgent'])],
     )
@@ -4223,9 +3674,6 @@ def test_criteria_to_sqlite_converter_rejects_not_overlap_on_a_json_field() -> N
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_in_on_a_json_field() -> None:
-    """
-    Test that case-insensitive IN extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.IN, value=['OPENAI'], ignore_case=True)],
     )
@@ -4245,9 +3693,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_in_on_a_json_field()
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_not_in_on_a_json_field() -> None:
-    """
-    Test that case-insensitive NOT_IN extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.NOT_IN, value=['OPENAI'], ignore_case=True)],
     )
@@ -4267,9 +3712,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_not_in_on_a_json_fie
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_contains_on_a_json_field() -> None:
-    """
-    Test that case-insensitive CONTAINS extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.CONTAINS, value='PENA', ignore_case=True)],
     )
@@ -4289,9 +3731,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_contains_on_a_json_f
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_case_insensitive_equal_on_a_json_field() -> None:
-    """
-    Test that case-insensitive EQUAL extracts JSON strings and binds the path and search value.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='provider', operator=Operator.EQUAL, value='123', ignore_case=True)],
     )
@@ -4311,9 +3750,6 @@ def test_criteria_to_sqlite_converter_with_case_insensitive_equal_on_a_json_fiel
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_binds_embedded_nul_in_case_insensitive_prefix() -> None:
-    """
-    Test that a prefix containing NUL is passed to the driver as a literal parameter.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='sample', operator=Operator.STARTS_WITH, value='FOO\x00', ignore_case=True)],
     )
@@ -4331,23 +3767,11 @@ def test_criteria_to_sqlite_converter_binds_embedded_nul_in_case_insensitive_pre
 
 
 def _field_rule_parser_must_not_be_called(value: object) -> object:
-    """
-    Fail the test when a field rule parser runs.
-
-    Args:
-        value (object): The value passed to the parser.
-
-    Raises:
-        AssertionError: Always.
-    """
     raise AssertionError(f'Parser must not be called for <<<{value}>>>.')
 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_field_rule_allows_listed_operator_without_parsing_value() -> None:
-    """
-    Test CriteriaToSqliteConverter accepts an operator listed in the field rule and does not run the rule parser.
-    """
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')]),
         table='user',
@@ -4368,9 +3792,6 @@ def test_criteria_to_sqlite_converter_field_rule_allows_listed_operator_without_
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_field_rule_uses_criteria_field_before_columns_mapping() -> None:
-    """
-    Test CriteriaToSqliteConverter looks up field rules by criteria field name, before columns_mapping is applied.
-    """
     query, parameters = CriteriaToSqliteConverter.convert(
         criteria=Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')]),
         table='user',
@@ -4387,9 +3808,6 @@ def test_criteria_to_sqlite_converter_field_rule_uses_criteria_field_before_colu
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_field_rule_rejects_operator_not_in_rule() -> None:
-    """
-    Test CriteriaToSqliteConverter rejects an operator that is missing from its field rule.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='CriteriaToSqliteConverter filter field <<<status>>> does not allow operator <<<CONTAINS>>>. Allowed operators are <<<EQUAL, IN>>>.',  # noqa: E501
@@ -4405,9 +3823,6 @@ def test_criteria_to_sqlite_converter_field_rule_rejects_operator_not_in_rule() 
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_field_rule_requires_rule_for_every_field() -> None:
-    """
-    Test CriteriaToSqliteConverter requires a field rule for every filter field when field rules are configured.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='CriteriaToSqliteConverter filter field <<<name>>> has no field rule.',
@@ -4423,9 +3838,6 @@ def test_criteria_to_sqlite_converter_field_rule_requires_rule_for_every_field()
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_field_rule_checks_filters_inside_composed_criteria() -> None:
-    """
-    Test CriteriaToSqliteConverter applies field rules to filters nested in OR and NOT criteria.
-    """
     active = Criteria(filters=[Filter(field='status', operator=Operator.EQUAL, value='active')])
     not_archived = ~Criteria(filters=[Filter(field='status', operator=Operator.CONTAINS, value='archived')])
 
@@ -4444,9 +3856,6 @@ def test_criteria_to_sqlite_converter_field_rule_checks_filters_inside_composed_
 
 @mark.unit_testing
 def test_criteria_to_sqlite_converter_with_empty_criteria_and_schemas() -> None:
-    """
-    Test CriteriaToSqliteConverter class with an empty Criteria object and table schemas.
-    """
     criteria = CriteriaMother.empty()
 
     query, parameters = CriteriaToSqliteConverter.convert(

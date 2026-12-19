@@ -1,7 +1,3 @@
-"""
-Test Criteria model.
-"""
-
 from object_mother_pattern import IntegerMother
 from object_mother_pattern.models import BaseMother
 from pytest import mark, raises as assert_raises
@@ -16,9 +12,6 @@ from criteria_pattern.models.testing.mothers import CriteriaMother
 
 @mark.unit_testing
 def test_criteria_model_happy_path() -> None:
-    """
-    Test Criteria model happy path.
-    """
     criteria_value = CriteriaMother.create()
     criteria = Criteria(
         filters=criteria_value.filters,
@@ -46,9 +39,6 @@ def test_criteria_model_happy_path() -> None:
 
 @mark.unit_testing
 def test_criteria_model_repr_method_happy_path() -> None:
-    """
-    Test Criteria model repr method happy path.
-    """
     criteria_value = CriteriaMother.create()
     criteria = Criteria(
         filters=criteria_value.filters,
@@ -62,9 +52,6 @@ def test_criteria_model_repr_method_happy_path() -> None:
 
 @mark.unit_testing
 def test_criteria_model_str_method_happy_path() -> None:
-    """
-    Test Criteria model str method happy path.
-    """
     filter = Filter(field='name', operator=Operator.EQUAL, value='John')
     order = Order(field='name', direction=Direction.ASC)
     criteria = Criteria(
@@ -80,9 +67,6 @@ def test_criteria_model_str_method_happy_path() -> None:
 
 @mark.unit_testing
 def test_criteria_model_to_primitives_method_includes_filter_ignore_case() -> None:
-    """
-    Test Criteria model to primitives method includes the enabled case matching flag on its filters.
-    """
     criteria = CriteriaMother.with_filters(
         filters=[Filter(field='name', operator=Operator.EQUAL, value='John', ignore_case=True)],
     )
@@ -93,9 +77,6 @@ def test_criteria_model_to_primitives_method_includes_filter_ignore_case() -> No
 
 @mark.unit_testing
 def test_criteria_model_eq_method_returns_true_if_the_two_criteria_are_equal() -> None:
-    """
-    Test Criteria model eq method returns True if the two criteria are equal.
-    """
     criteria_value = CriteriaMother.create()
     criteria1 = Criteria(filters=criteria_value.filters, orders=criteria_value.orders)
     criteria2 = Criteria(filters=criteria_value.filters, orders=criteria_value.orders)
@@ -105,9 +86,6 @@ def test_criteria_model_eq_method_returns_true_if_the_two_criteria_are_equal() -
 
 @mark.unit_testing
 def test_criteria_model_eq_method_returns_false_if_the_two_criteria_are_not_equal() -> None:
-    """
-    Test Criteria model eq method returns False if the two criteria are not equal.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -116,9 +94,6 @@ def test_criteria_model_eq_method_returns_false_if_the_two_criteria_are_not_equa
 
 @mark.unit_testing
 def test_criteria_model_eq_method_returns_false_if_the_compared_object_is_not_a_criteria() -> None:
-    """
-    Test Criteria model eq method returns False if the compared object is not a Criteria.
-    """
     criteria = CriteriaMother.create()
     not_a_criteria = BaseMother.invalid_type()
 
@@ -127,9 +102,6 @@ def test_criteria_model_eq_method_returns_false_if_the_compared_object_is_not_a_
 
 @mark.unit_testing
 def test_criteria_model_filters_method_returns_filters() -> None:
-    """
-    Test Criteria model filters method returns filters.
-    """
     criteria = CriteriaMother.with_filters()
 
     assert criteria.filters == criteria.filters
@@ -137,9 +109,6 @@ def test_criteria_model_filters_method_returns_filters() -> None:
 
 @mark.unit_testing
 def test_criteria_model_orders_method_returns_orders() -> None:
-    """
-    Test Criteria model orders method returns orders.
-    """
     criteria = CriteriaMother.with_orders()
 
     assert criteria.orders == criteria.orders
@@ -147,9 +116,6 @@ def test_criteria_model_orders_method_returns_orders() -> None:
 
 @mark.unit_testing
 def test_criteria_model_has_filters_method_returns_true_if_criteria_has_filters() -> None:
-    """
-    Test Criteria model has_filters method returns True if criteria has filters.
-    """
     criteria = CriteriaMother.with_filters()
 
     assert criteria.has_filters()
@@ -157,9 +123,6 @@ def test_criteria_model_has_filters_method_returns_true_if_criteria_has_filters(
 
 @mark.unit_testing
 def test_criteria_model_has_filters_method_returns_false_if_criteria_does_not_have_filters() -> None:
-    """
-    Test Criteria model has_filters method returns False if criteria does not have filters.
-    """
     criteria = CriteriaMother.empty()
 
     assert not criteria.has_filters()
@@ -167,9 +130,6 @@ def test_criteria_model_has_filters_method_returns_false_if_criteria_does_not_ha
 
 @mark.unit_testing
 def test_criteria_model_has_orders_method_returns_true_if_criteria_has_orders() -> None:
-    """
-    Test Criteria model has_orders method returns True if criteria has orders.
-    """
     criteria = CriteriaMother.with_orders()
 
     assert criteria.has_orders()
@@ -177,9 +137,6 @@ def test_criteria_model_has_orders_method_returns_true_if_criteria_has_orders() 
 
 @mark.unit_testing
 def test_criteria_model_has_orders_method_returns_false_if_criteria_does_not_have_orders() -> None:
-    """
-    Test Criteria model has_orders method returns False if criteria does not have orders.
-    """
     criteria = CriteriaMother.empty()
 
     assert not criteria.has_orders()
@@ -187,9 +144,6 @@ def test_criteria_model_has_orders_method_returns_false_if_criteria_does_not_hav
 
 @mark.unit_testing
 def test_and_criteria_model_repr_method() -> None:
-    """
-    Test AndCriteria model repr method.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -200,9 +154,6 @@ def test_and_criteria_model_repr_method() -> None:
 
 @mark.unit_testing
 def test_and_criteria_model_str_method() -> None:
-    """
-    Test AndCriteria model str method.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -213,9 +164,6 @@ def test_and_criteria_model_str_method() -> None:
 
 @mark.unit_testing
 def test_and_criteria_model_right_method_returns_criteria() -> None:
-    """
-    Test AndCriteria model right method returns criteria.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -226,9 +174,6 @@ def test_and_criteria_model_right_method_returns_criteria() -> None:
 
 @mark.unit_testing
 def test_and_criteria_model_left_method_returns_criteria() -> None:
-    """
-    Test AndCriteria model left method returns criteria.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -239,9 +184,6 @@ def test_and_criteria_model_left_method_returns_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_model_and_operator_returns_new_criteria_with_combined_filters_and_orders() -> None:
-    """
-    Test Criteria model and operator returns new criteria with combined filters and orders.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -254,9 +196,6 @@ def test_criteria_model_and_operator_returns_new_criteria_with_combined_filters_
 
 @mark.unit_testing
 def test_criteria_model_and_method_returns_new_criteria_with_combined_filters_and_orders() -> None:
-    """
-    Test Criteria model and method returns new criteria with combined filters and orders.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -269,9 +208,6 @@ def test_criteria_model_and_method_returns_new_criteria_with_combined_filters_an
 
 @mark.unit_testing
 def test_or_criteria_model_repr_method() -> None:
-    """
-    Test OrCriteria model repr method.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -282,9 +218,6 @@ def test_or_criteria_model_repr_method() -> None:
 
 @mark.unit_testing
 def test_or_criteria_model_str_method() -> None:
-    """
-    Test OrCriteria model str method.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -295,9 +228,6 @@ def test_or_criteria_model_str_method() -> None:
 
 @mark.unit_testing
 def test_or_criteria_model_right_method_returns_criteria() -> None:
-    """
-    Test OrCriteria model right method returns criteria.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -308,9 +238,6 @@ def test_or_criteria_model_right_method_returns_criteria() -> None:
 
 @mark.unit_testing
 def test_or_criteria_model_left_method_returns_criteria() -> None:
-    """
-    Test OrCriteria model left method returns criteria.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -321,9 +248,6 @@ def test_or_criteria_model_left_method_returns_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_model_or_operator_returns_new_criteria_with_combined_filters_and_orders() -> None:
-    """
-    Test Criteria model or operator returns new criteria with combined filters and orders.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -336,9 +260,6 @@ def test_criteria_model_or_operator_returns_new_criteria_with_combined_filters_a
 
 @mark.unit_testing
 def test_criteria_model_or_method_returns_new_criteria_with_combined_filters_and_orders() -> None:
-    """
-    Test Criteria model or method returns new criteria with combined filters and orders.
-    """
     criteria1 = CriteriaMother.create()
     criteria2 = CriteriaMother.create()
 
@@ -351,9 +272,6 @@ def test_criteria_model_or_method_returns_new_criteria_with_combined_filters_and
 
 @mark.unit_testing
 def test_not_criteria_model_repr_method() -> None:
-    """
-    Test NotCriteria model repr method.
-    """
     criteria = CriteriaMother.create()
     negated_criteria = ~criteria
 
@@ -362,9 +280,6 @@ def test_not_criteria_model_repr_method() -> None:
 
 @mark.unit_testing
 def test_not_criteria_model_str_method() -> None:
-    """
-    Test NotCriteria model str method.
-    """
     criteria = CriteriaMother.create()
     negated_criteria = ~criteria
 
@@ -373,9 +288,6 @@ def test_not_criteria_model_str_method() -> None:
 
 @mark.unit_testing
 def test_not_criteria_model_criteria_method_returns_criteria() -> None:
-    """
-    Test Criteria model criteria method returns criteria.
-    """
     criteria = CriteriaMother.create()
 
     negated_criteria = ~criteria
@@ -385,9 +297,6 @@ def test_not_criteria_model_criteria_method_returns_criteria() -> None:
 
 @mark.unit_testing
 def test_criteria_model_not_operator_returns_new_criteria_with_negated_filters_and_orders() -> None:
-    """
-    Test Criteria model not operator returns new criteria with negated filters and orders.
-    """
     criteria = CriteriaMother.create()
 
     negated_criteria = ~criteria
@@ -399,9 +308,6 @@ def test_criteria_model_not_operator_returns_new_criteria_with_negated_filters_a
 
 @mark.unit_testing
 def test_criteria_model_not_method_returns_new_criteria_with_negated_filters_and_orders() -> None:
-    """
-    Test Criteria model not method returns new criteria with negated filters and orders.
-    """
     criteria = CriteriaMother.create()
 
     negated_criteria = criteria.not_()
@@ -413,9 +319,6 @@ def test_criteria_model_not_method_returns_new_criteria_with_negated_filters_and
 
 @mark.unit_testing
 def test_criteria_model_with_pagination() -> None:
-    """
-    Test Criteria model with pagination parameters.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -428,9 +331,6 @@ def test_criteria_model_with_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_model_without_pagination() -> None:
-    """
-    Test Criteria model without pagination parameters.
-    """
     criteria = CriteriaMother.without_pagination()
 
     assert criteria.page_size is None
@@ -440,9 +340,6 @@ def test_criteria_model_without_pagination() -> None:
 
 @mark.unit_testing
 def test_criteria_model_pagination_validation_page_number_without_page_size() -> None:
-    """
-    Test Criteria model raises IntegrityError when page_number is provided without page_size.
-    """
     page_number = IntegerMother.positive()
 
     with assert_raises(
@@ -454,9 +351,6 @@ def test_criteria_model_pagination_validation_page_number_without_page_size() ->
 
 @mark.unit_testing
 def test_criteria_model_pagination_with_page_size_only() -> None:
-    """
-    Test Criteria model allows page_size without page_number (LIMIT without OFFSET).
-    """
     page_size = IntegerMother.positive()
     criteria = Criteria(page_size=page_size)
 
@@ -468,9 +362,6 @@ def test_criteria_model_pagination_with_page_size_only() -> None:
 
 @mark.unit_testing
 def test_criteria_model_pagination_invalid_page_size_type() -> None:
-    """
-    Test Criteria model raises IntegrityError for invalid page_size type.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'Criteria page_size <<<.*>>> must be an integer. Got <<<.*>>> type.',
@@ -480,9 +371,6 @@ def test_criteria_model_pagination_invalid_page_size_type() -> None:
 
 @mark.unit_testing
 def test_criteria_model_pagination_invalid_page_size() -> None:
-    """
-    Test Criteria model raises IntegrityError for invalid page_size.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'Criteria page_size <<<0>>> must be a positive integer.',
@@ -492,9 +380,6 @@ def test_criteria_model_pagination_invalid_page_size() -> None:
 
 @mark.unit_testing
 def test_criteria_model_pagination_invalid_page_size_random() -> None:
-    """
-    Test Criteria model raises IntegrityError for random invalid page_size.
-    """
     page_size = IntegerMother.negative_or_zero()
 
     with assert_raises(
@@ -506,9 +391,6 @@ def test_criteria_model_pagination_invalid_page_size_random() -> None:
 
 @mark.unit_testing
 def test_criteria_model_pagination_invalid_page_number_type() -> None:
-    """
-    Test Criteria model raises IntegrityError for invalid page_number type.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'Criteria page_number <<<.*>>> must be an integer. Got <<<.*>>> type.',
@@ -518,9 +400,6 @@ def test_criteria_model_pagination_invalid_page_number_type() -> None:
 
 @mark.unit_testing
 def test_criteria_model_pagination_invalid_page_number() -> None:
-    """
-    Test Criteria model raises IntegrityError for invalid page_number.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'Criteria page_number <<<0>>> must be a positive integer.',
@@ -530,9 +409,6 @@ def test_criteria_model_pagination_invalid_page_number() -> None:
 
 @mark.unit_testing
 def test_criteria_model_pagination_invalid_page_number_random() -> None:
-    """
-    Test Criteria model raises IntegrityError for random invalid page_number.
-    """
     page_number = IntegerMother.negative_or_zero()
 
     with assert_raises(
@@ -544,9 +420,6 @@ def test_criteria_model_pagination_invalid_page_number_random() -> None:
 
 @mark.unit_testing
 def test_and_criteria_pagination_from_left() -> None:
-    """
-    Test AndCriteria takes pagination from left criteria.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -562,9 +435,6 @@ def test_and_criteria_pagination_from_left() -> None:
 
 @mark.unit_testing
 def test_or_criteria_pagination_from_left() -> None:
-    """
-    Test OrCriteria takes pagination from left criteria.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -580,9 +450,6 @@ def test_or_criteria_pagination_from_left() -> None:
 
 @mark.unit_testing
 def test_not_criteria_pagination_from_wrapped() -> None:
-    """
-    Test NotCriteria takes pagination from wrapped criteria.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -596,9 +463,6 @@ def test_not_criteria_pagination_from_wrapped() -> None:
 
 @mark.unit_testing
 def test_criteria_model_clean_orders_clears_orders_and_preserves_other_criteria() -> None:
-    """
-    Test clean_orders clears orders, preserves other fields, and returns the same instance.
-    """
     filter = Filter(field='status', operator=Operator.EQUAL, value='active')
     order = Order(field='name', direction=Direction.ASC)
     criteria = Criteria(filters=[filter], orders=[order], page_size=10, page_number=2)
@@ -614,9 +478,6 @@ def test_criteria_model_clean_orders_clears_orders_and_preserves_other_criteria(
 
 @mark.unit_testing
 def test_composed_criteria_clean_orders_propagates_to_nested_children() -> None:
-    """
-    Test clean_orders propagates through nested criteria while preserving filters and pagination.
-    """
     filter = Filter(field='status', operator=Operator.EQUAL, value='active')
     left = Criteria(
         filters=[filter], orders=[Order(field='name', direction=Direction.ASC)], page_size=10, page_number=2
@@ -638,9 +499,6 @@ def test_composed_criteria_clean_orders_propagates_to_nested_children() -> None:
 
 @mark.unit_testing
 def test_criteria_model_clean_pagination_clears_page_size_and_number() -> None:
-    """
-    Test clean_pagination clears pagination attributes on base Criteria.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -657,9 +515,6 @@ def test_criteria_model_clean_pagination_clears_page_size_and_number() -> None:
 
 @mark.unit_testing
 def test_and_criteria_clean_pagination_propagates_to_children() -> None:
-    """
-    Test clean_pagination on AndCriteria propagates to left and right criteria.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -681,9 +536,6 @@ def test_and_criteria_clean_pagination_propagates_to_children() -> None:
 
 @mark.unit_testing
 def test_or_criteria_clean_pagination_propagates_to_children() -> None:
-    """
-    Test clean_pagination on OrCriteria propagates to left and right criteria.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 
@@ -705,9 +557,6 @@ def test_or_criteria_clean_pagination_propagates_to_children() -> None:
 
 @mark.unit_testing
 def test_not_criteria_clean_pagination_propagates_to_wrapped() -> None:
-    """
-    Test clean_pagination on NotCriteria propagates to wrapped criteria.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
 

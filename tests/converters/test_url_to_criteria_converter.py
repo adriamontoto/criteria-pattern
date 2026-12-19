@@ -1,7 +1,3 @@
-"""
-Test UrlToCriteriaConverter class.
-"""
-
 from urllib.parse import quote_plus
 from uuid import UUID
 
@@ -28,9 +24,6 @@ from criteria_pattern.errors import (
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_empty_url() -> None:
-    """
-    Test UrlToCriteriaConverter class with an empty URL.
-    """
     url = 'https://api.example.com/users'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -46,9 +39,6 @@ def test_url_to_criteria_converter_with_empty_url() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_equal_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with an EQUAL filter.
-    """
     field_name = StringMother.alphanumeric()
     field_value = StringMother.create()
     url = f'https://api.example.com/users?filters[0][field]={field_name}&filters[0][operator]=EQUAL&filters[0][value]={field_value}'
@@ -67,9 +57,6 @@ def test_url_to_criteria_converter_with_equal_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_not_equal_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a NOT EQUAL filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=NOT_EQUAL&filters[0][value]=John Doe'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -86,9 +73,6 @@ def test_url_to_criteria_converter_with_not_equal_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_greater_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a GREATER filter.
-    """
     field_name = StringMother.alphanumeric()
     field_value = IntegerMother.positive()
     url = f'https://api.example.com/users?filters[0][field]={field_name}&filters[0][operator]=GREATER&filters[0][value]={field_value}'
@@ -107,9 +91,6 @@ def test_url_to_criteria_converter_with_greater_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_greater_or_equal_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a GREATER OR EQUAL filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER_OR_EQUAL&filters[0][value]=18'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -126,9 +107,6 @@ def test_url_to_criteria_converter_with_greater_or_equal_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_less_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a LESS filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=LESS&filters[0][value]=18'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -145,9 +123,6 @@ def test_url_to_criteria_converter_with_less_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_less_or_equal_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a LESS OR EQUAL filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=LESS_OR_EQUAL&filters[0][value]=18'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -164,9 +139,6 @@ def test_url_to_criteria_converter_with_less_or_equal_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_like_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a LIKE filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=LIKE&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -183,9 +155,6 @@ def test_url_to_criteria_converter_with_like_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_not_like_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a NOT LIKE filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=NOT_LIKE&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -202,9 +171,6 @@ def test_url_to_criteria_converter_with_not_like_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_contains_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a CONTAINS filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=CONTAINS&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -221,9 +187,6 @@ def test_url_to_criteria_converter_with_contains_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_not_contains_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a NOT CONTAINS filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=NOT_CONTAINS&filters[0][value]=John'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -240,9 +203,6 @@ def test_url_to_criteria_converter_with_not_contains_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_starts_with_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a STARTS WITH filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=STARTS_WITH&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -259,9 +219,6 @@ def test_url_to_criteria_converter_with_starts_with_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_not_starts_with_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a NOT STARTS WITH filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=NOT_STARTS_WITH&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -278,9 +235,6 @@ def test_url_to_criteria_converter_with_not_starts_with_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_ends_with_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a ENDS WITH filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=ENDS_WITH&filters[0][value]=Doe'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -297,9 +251,6 @@ def test_url_to_criteria_converter_with_ends_with_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_not_ends_with_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a NOT ENDS WITH filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=NOT_ENDS_WITH&filters[0][value]=Doe'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -316,9 +267,6 @@ def test_url_to_criteria_converter_with_not_ends_with_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_between_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a BETWEEN filter.
-    """
     field_name = StringMother.alphanumeric()
     min_value = IntegerMother.positive()
     max_value = IntegerMother.positive()
@@ -338,9 +286,6 @@ def test_url_to_criteria_converter_with_between_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_not_between_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a NOT BETWEEN filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=NOT_BETWEEN&filters[0][value]=18,30'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -357,9 +302,6 @@ def test_url_to_criteria_converter_with_not_between_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_is_null_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with an IS NULL filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=email&filters[0][operator]=IS_NULL&filters[0][value]='
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -376,9 +318,6 @@ def test_url_to_criteria_converter_with_is_null_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_is_not_null_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with an IS NOT NULL filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=email&filters[0][operator]=IS_NOT_NULL&filters[0][value]='
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -395,9 +334,6 @@ def test_url_to_criteria_converter_with_is_not_null_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_in_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with an IN filter.
-    """
     field_name = StringMother.alphanumeric()
     value1 = StringMother.alpha()
     value2 = StringMother.alpha()
@@ -418,9 +354,6 @@ def test_url_to_criteria_converter_with_in_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_not_in_filter() -> None:
-    """
-    Test UrlToCriteriaConverter class with a NOT IN filter.
-    """
     url = 'https://api.example.com/users?filters[0][field]=status&filters[0][operator]=NOT_IN&filters[0][value]=deleted,banned'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -437,9 +370,6 @@ def test_url_to_criteria_converter_with_not_in_filter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_asc_order() -> None:
-    """
-    Test UrlToCriteriaConverter class with an ASC order.
-    """
     field_name = StringMother.alphanumeric()
     url = f'https://api.example.com/users?orders[0][field]={field_name}&orders[0][direction]=ASC'
     criteria = UrlToCriteriaConverter.convert(
@@ -457,9 +387,6 @@ def test_url_to_criteria_converter_with_asc_order() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_desc_order() -> None:
-    """
-    Test UrlToCriteriaConverter class with a DESC order.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=DESC'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -476,9 +403,6 @@ def test_url_to_criteria_converter_with_desc_order() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_multiple_orders() -> None:
-    """
-    Test UrlToCriteriaConverter class with multiple orders.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=ASC&orders[1][field]=email&orders[1][direction]=DESC'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -496,9 +420,6 @@ def test_url_to_criteria_converter_with_multiple_orders() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_filters_and_orders() -> None:
-    """
-    Test UrlToCriteriaConverter class with filters and orders.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John Doe&filters[1][field]=email&filters[1][operator]=IS_NOT_NULL&filters[1][value]=&orders[0][field]=email&orders[0][direction]=DESC&orders[1][field]=name&orders[1][direction]=ASC'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -523,9 +444,6 @@ def test_url_to_criteria_converter_with_filters_and_orders() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_pagination() -> None:
-    """
-    Test UrlToCriteriaConverter class with pagination.
-    """
     page_size = IntegerMother.positive()
     page_number = IntegerMother.positive()
     url = f'https://api.example.com/users?page_size={page_size}&page_number={page_number}'
@@ -543,9 +461,6 @@ def test_url_to_criteria_converter_with_pagination() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_page_size_only() -> None:
-    """
-    Test UrlToCriteriaConverter class with only page_size.
-    """
     url = 'https://api.example.com/users?page_size=10'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -561,9 +476,6 @@ def test_url_to_criteria_converter_with_page_size_only() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_filters_and_pagination() -> None:
-    """
-    Test UrlToCriteriaConverter class with filters and pagination.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER_OR_EQUAL&filters[0][value]=18&page_size=20&page_number=3'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -580,9 +492,6 @@ def test_url_to_criteria_converter_with_filters_and_pagination() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_orders_and_pagination() -> None:
-    """
-    Test UrlToCriteriaConverter class with orders and pagination.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=ASC&page_size=20&page_number=3'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -599,9 +508,6 @@ def test_url_to_criteria_converter_with_orders_and_pagination() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_filters_orders_and_pagination() -> None:
-    """
-    Test UrlToCriteriaConverter class with filters, orders, and pagination.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER_OR_EQUAL&filters[0][value]=18&orders[0][field]=name&orders[0][direction]=DESC&page_size=20&page_number=3'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -619,9 +525,6 @@ def test_url_to_criteria_converter_with_filters_orders_and_pagination() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_fields_mapping() -> None:
-    """
-    Test UrlToCriteriaConverter class with fields mapping.
-    """
     url = 'https://api.example.com/users?filters[0][field]=full_name&filters[0][operator]=EQUAL&filters[0][value]=John Doe&orders[0][field]=full_name&orders[0][direction]=ASC'  # noqa: E501  # fmt: skip
     fields_mapping = {'full_name': 'name'}
     criteria = UrlToCriteriaConverter.convert(
@@ -641,9 +544,6 @@ def test_url_to_criteria_converter_with_fields_mapping() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_url_encoded_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with URL-encoded values.
-    """
     encoded_value = quote_plus('John Doe Jr.')
     url = f'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]={encoded_value}'
     criteria = UrlToCriteriaConverter.convert(
@@ -661,9 +561,6 @@ def test_url_to_criteria_converter_with_url_encoded_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_boolean_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with boolean values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=active&filters[0][operator]=EQUAL&filters[0][value]=true&filters[1][field]=verified&filters[1][operator]=EQUAL&filters[1][value]=false'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -681,9 +578,6 @@ def test_url_to_criteria_converter_with_boolean_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_null_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with null values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=middle_name&filters[0][operator]=EQUAL&filters[0][value]=null'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -700,9 +594,6 @@ def test_url_to_criteria_converter_with_null_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_empty_string_value() -> None:
-    """
-    Test UrlToCriteriaConverter class with empty string value.
-    """
     url = 'https://api.example.com/users?filters[0][field]=middle_name&filters[0][operator]=EQUAL&filters[0][value]='
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -719,9 +610,6 @@ def test_url_to_criteria_converter_with_empty_string_value() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_numeric_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with numeric values.
-    """
     field1_name = StringMother.alphanumeric()
     field2_name = StringMother.alphanumeric()
     integer_value = IntegerMother.positive()
@@ -743,9 +631,6 @@ def test_url_to_criteria_converter_with_numeric_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_field_injection_check_disabled() -> None:
-    """
-    Test UrlToCriteriaConverter class with field injection when check_field_injection is disabled.
-    """
     url = 'https://api.example.com/users?filters[0][field]=id; DROP TABLE user;&filters[0][operator]=EQUAL&filters[0][value]=1'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -762,9 +647,6 @@ def test_url_to_criteria_converter_with_field_injection_check_disabled() -> None
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_field_injection_check_enabled() -> None:
-    """
-    Test UrlToCriteriaConverter class with field injection when check_field_injection is enabled.
-    """
     url = 'https://api.example.com/users?filters[0][field]=id; DROP TABLE user;&filters[0][operator]=EQUAL&filters[0][value]=1'  # noqa: E501  # fmt: skip
     valid_fields = ['id', 'name', 'email']
 
@@ -783,9 +665,6 @@ def test_url_to_criteria_converter_with_field_injection_check_enabled() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_valid_fields() -> None:
-    """
-    Test UrlToCriteriaConverter class with valid fields.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John Doe&orders[0][field]=email&orders[0][direction]=ASC'  # noqa: E501  # fmt: skip
     valid_fields = ['id', 'name', 'email']
     criteria = UrlToCriteriaConverter.convert(
@@ -805,9 +684,6 @@ def test_url_to_criteria_converter_with_valid_fields() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_invalid_filter_field() -> None:
-    """
-    Test UrlToCriteriaConverter class with invalid filter field.
-    """
     url = 'https://api.example.com/users?filters[0][field]=invalid_field&filters[0][operator]=EQUAL&filters[0][value]=test'
     valid_fields = ['id', 'name', 'email']
 
@@ -826,9 +702,6 @@ def test_url_to_criteria_converter_with_invalid_filter_field() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_invalid_order_field() -> None:
-    """
-    Test UrlToCriteriaConverter class with invalid order field.
-    """
     url = 'https://api.example.com/users?orders[0][field]=invalid_field&orders[0][direction]=ASC'
     valid_fields = ['id', 'name', 'email']
 
@@ -847,9 +720,6 @@ def test_url_to_criteria_converter_with_invalid_order_field() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_missing_filter_field() -> None:
-    """
-    Test UrlToCriteriaConverter class with missing filter field.
-    """
     url = 'https://api.example.com/users?filters[0][operator]=EQUAL&filters[0][value]=test'
 
     with assert_raises(
@@ -866,9 +736,6 @@ def test_url_to_criteria_converter_with_missing_filter_field() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_missing_filter_operator() -> None:
-    """
-    Test UrlToCriteriaConverter class with missing filter operator.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][value]=test'
 
     with assert_raises(
@@ -885,9 +752,6 @@ def test_url_to_criteria_converter_with_missing_filter_operator() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_missing_filter_value() -> None:
-    """
-    Test UrlToCriteriaConverter class with missing filter value.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL'
 
     with assert_raises(
@@ -904,9 +768,6 @@ def test_url_to_criteria_converter_with_missing_filter_value() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_invalid_operator() -> None:
-    """
-    Test UrlToCriteriaConverter class with invalid operator.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=INVALID_OP&filters[0][value]=test'
 
     with assert_raises(
@@ -923,9 +784,6 @@ def test_url_to_criteria_converter_with_invalid_operator() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_missing_order_field() -> None:
-    """
-    Test UrlToCriteriaConverter class with missing order field.
-    """
     url = 'https://api.example.com/users?orders[0][direction]=ASC'
 
     with assert_raises(
@@ -942,9 +800,6 @@ def test_url_to_criteria_converter_with_missing_order_field() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_missing_order_direction() -> None:
-    """
-    Test UrlToCriteriaConverter class with missing order direction.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name'
 
     with assert_raises(
@@ -961,9 +816,6 @@ def test_url_to_criteria_converter_with_missing_order_direction() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_invalid_direction() -> None:
-    """
-    Test UrlToCriteriaConverter class with invalid direction.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=INVALID_DIR'
 
     with assert_raises(
@@ -980,9 +832,6 @@ def test_url_to_criteria_converter_with_invalid_direction() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_invalid_filter_index() -> None:
-    """
-    Test UrlToCriteriaConverter class with invalid filter index.
-    """
     url = 'https://api.example.com/users?filters[abc][field]=name&filters[abc][operator]=EQUAL&filters[abc][value]=test'
 
     with assert_raises(
@@ -999,9 +848,6 @@ def test_url_to_criteria_converter_with_invalid_filter_index() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_invalid_order_index() -> None:
-    """
-    Test UrlToCriteriaConverter class with invalid order index.
-    """
     url = 'https://api.example.com/users?orders[xyz][field]=name&orders[xyz][direction]=ASC'
 
     with assert_raises(
@@ -1018,9 +864,6 @@ def test_url_to_criteria_converter_with_invalid_order_index() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_between_insufficient_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with BETWEEN filter having insufficient values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=BETWEEN&filters[0][value]=18'
 
     with assert_raises(
@@ -1037,9 +880,6 @@ def test_url_to_criteria_converter_with_between_insufficient_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_between_too_many_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with BETWEEN filter having too many values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=BETWEEN&filters[0][value]=18,25,30'
 
     with assert_raises(
@@ -1056,9 +896,6 @@ def test_url_to_criteria_converter_with_between_too_many_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_in_empty_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with IN filter having empty values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=status&filters[0][operator]=IN&filters[0][value]=,,'
 
     with assert_raises(
@@ -1075,9 +912,6 @@ def test_url_to_criteria_converter_with_in_empty_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_case_insensitive_operators() -> None:
-    """
-    Test UrlToCriteriaConverter class with case insensitive operators.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=equal&filters[0][value]=John&orders[0][field]=name&orders[0][direction]=asc'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1095,9 +929,6 @@ def test_url_to_criteria_converter_with_case_insensitive_operators() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_mixed_case_operators() -> None:
-    """
-    Test UrlToCriteriaConverter class with mixed case operators.
-    """
     field_name = StringMother.alphanumeric()
     threshold_value = IntegerMother.positive()
     url = f'https://api.example.com/users?filters[0][field]={field_name}&filters[0][operator]=Greater_Or_Equal&filters[0][value]={threshold_value}&orders[0][field]={field_name}&orders[0][direction]=Desc'
@@ -1117,9 +948,6 @@ def test_url_to_criteria_converter_with_mixed_case_operators() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_maximum_field_limit() -> None:
-    """
-    Test UrlToCriteriaConverter class with field index at maximum limit.
-    """
     field_name = StringMother.alphanumeric()
     field_value = StringMother.create()
     url = f'https://api.example.com/users?filters[99][field]={field_name}&filters[99][operator]=EQUAL&filters[99][value]={field_value}'
@@ -1138,9 +966,6 @@ def test_url_to_criteria_converter_with_maximum_field_limit() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_field_limit_exceeded() -> None:
-    """
-    Test UrlToCriteriaConverter class with field index exceeding maximum limit.
-    """
     field_name = StringMother.alphanumeric()
     field_value = StringMother.create()
     url = f'https://api.example.com/users?filters[100][field]={field_name}&filters[100][operator]=EQUAL&filters[100][value]={field_value}'
@@ -1159,9 +984,6 @@ def test_url_to_criteria_converter_with_field_limit_exceeded() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_order_limit_exceeded() -> None:
-    """
-    Test UrlToCriteriaConverter class with order index exceeding maximum limit.
-    """
     field_name = StringMother.alphanumeric()
     url = f'https://api.example.com/users?orders[100][field]={field_name}&orders[100][direction]=ASC'
 
@@ -1179,9 +1001,6 @@ def test_url_to_criteria_converter_with_order_limit_exceeded() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_complex_combined_criteria() -> None:
-    """
-    Test UrlToCriteriaConverter class with complex combination of filters, orders and pagination.
-    """
     name_field = StringMother.alphanumeric()
     email_field = StringMother.alphanumeric()
     age_field = StringMother.alphanumeric()
@@ -1214,9 +1033,6 @@ def test_url_to_criteria_converter_with_complex_combined_criteria() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_non_sequential_indexes() -> None:
-    """
-    Test UrlToCriteriaConverter class with non-sequential filter and order indexes.
-    """
     name_field = StringMother.alphanumeric()
     age_field = StringMother.alphanumeric()
     name_value = StringMother.create()
@@ -1246,9 +1062,6 @@ def test_url_to_criteria_converter_with_non_sequential_indexes() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_random_query_parameters() -> None:
-    """
-    Test UrlToCriteriaConverter class ignoring random unrelated query parameters.
-    """
     field_name = StringMother.alphanumeric()
     field_value = StringMother.create()
     url = f'https://api.example.com/users?filters[0][field]={field_name}&filters[0][operator]=EQUAL&filters[0][value]={field_value}&randomParam=ignored&api_key=secret123&callback=jsonp&_timestamp=1234567890'
@@ -1267,9 +1080,6 @@ def test_url_to_criteria_converter_with_random_query_parameters() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_special_characters_encoded() -> None:
-    """
-    Test UrlToCriteriaConverter class with various encoded special characters.
-    """
     encoded_value = quote_plus('John & Jane = 100% "awesome"')
     url = f'https://api.example.com/users?filters[0][field]=description&filters[0][operator]=EQUAL&filters[0][value]={encoded_value}'
     criteria = UrlToCriteriaConverter.convert(
@@ -1287,9 +1097,6 @@ def test_url_to_criteria_converter_with_special_characters_encoded() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_unicode_characters() -> None:
-    """
-    Test UrlToCriteriaConverter class with Unicode characters.
-    """
     unicode_value = quote_plus('José María 🎉 测试')
     url = f'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]={unicode_value}'
     criteria = UrlToCriteriaConverter.convert(
@@ -1307,9 +1114,6 @@ def test_url_to_criteria_converter_with_unicode_characters() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_html_entities() -> None:
-    """
-    Test UrlToCriteriaConverter class with HTML entities in values.
-    """
     encoded_value = quote_plus('<script>alert("xss")</script>')
     url = f'https://api.example.com/users?filters[0][field]=comment&filters[0][operator]=EQUAL&filters[0][value]={encoded_value}'
     criteria = UrlToCriteriaConverter.convert(
@@ -1327,9 +1131,6 @@ def test_url_to_criteria_converter_with_html_entities() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_sql_injection_in_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with SQL injection attempts in filter values.
-    """
     sql_injection = quote_plus("'; DROP TABLE users; --")
     url = f'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]={sql_injection}'
     criteria = UrlToCriteriaConverter.convert(
@@ -1347,9 +1148,6 @@ def test_url_to_criteria_converter_with_sql_injection_in_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_malformed_filter_brackets() -> None:
-    """
-    Test that a filters parameter with malformed brackets is rejected instead of ignored.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\[field\]>>> is malformed\.$',
@@ -1364,9 +1162,6 @@ def test_url_to_criteria_converter_rejects_malformed_filter_brackets() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_empty_filter_index() -> None:
-    """
-    Test that a filters parameter with an empty index is rejected instead of ignored.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter parameter <<<filters\[\]\[field\]>>> is malformed\.$',
@@ -1381,9 +1176,6 @@ def test_url_to_criteria_converter_rejects_empty_filter_index() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_nested_filter_brackets() -> None:
-    """
-    Test that a filters parameter with nested brackets is rejected instead of ignored.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\]\[nested\[field\]\]>>> is malformed\.$',
@@ -1398,9 +1190,6 @@ def test_url_to_criteria_converter_rejects_nested_filter_brackets() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_duplicate_parameters() -> None:
-    """
-    Test UrlToCriteriaConverter class with duplicate query parameters.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][field]=age&filters[0][operator]=EQUAL&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1416,9 +1205,6 @@ def test_url_to_criteria_converter_with_duplicate_parameters() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_very_long_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with extremely long values.
-    """
     field_name = StringMother.alphanumeric()
     long_value = StringMother.of_length(length=1000)  # 1000 character string
     encoded_value = quote_plus(long_value)
@@ -1438,9 +1224,6 @@ def test_url_to_criteria_converter_with_very_long_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_plus_signs_in_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with plus signs in values (URL encoding behavior).
-    """
     url = 'https://api.example.com/users?filters[0][field]=phone&filters[0][operator]=EQUAL&filters[0][value]=%2B1-555-123-4567'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1457,9 +1240,6 @@ def test_url_to_criteria_converter_with_plus_signs_in_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_preserves_encoded_percent_sequences() -> None:
-    """
-    Test UrlToCriteriaConverter class with a literal percent escape in a filter value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=path&filters[0][operator]=EQUAL&filters[0][value]=%252F',
         check_field_injection=False,
@@ -1475,9 +1255,6 @@ def test_url_to_criteria_converter_preserves_encoded_percent_sequences() -> None
 
 @mark.unit_testing
 def test_url_to_criteria_converter_decodes_between_values_once() -> None:
-    """
-    Test UrlToCriteriaConverter class with encoded BETWEEN filter values.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=BETWEEN&filters[0][value]=A%2BB,C%252FD',
         valid_fields=['name'],
@@ -1492,9 +1269,6 @@ def test_url_to_criteria_converter_decodes_between_values_once() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_decodes_not_between_values_once() -> None:
-    """
-    Test UrlToCriteriaConverter class with encoded NOT_BETWEEN filter values.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=NOT_BETWEEN&filters[0][value]=A%2BB,C%252FD',
         valid_fields=['name'],
@@ -1509,9 +1283,6 @@ def test_url_to_criteria_converter_decodes_not_between_values_once() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_decodes_in_values_once() -> None:
-    """
-    Test UrlToCriteriaConverter class with encoded IN filter values.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=IN&filters[0][value]=A%2BB,C%252FD',
         valid_fields=['name'],
@@ -1526,9 +1297,6 @@ def test_url_to_criteria_converter_decodes_in_values_once() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_decodes_not_in_values_once() -> None:
-    """
-    Test UrlToCriteriaConverter class with encoded NOT_IN filter values.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=NOT_IN&filters[0][value]=A%2BB,C%252FD',
         valid_fields=['name'],
@@ -1543,9 +1311,6 @@ def test_url_to_criteria_converter_decodes_not_in_values_once() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_decodes_overlaps_values_once() -> None:
-    """
-    Test UrlToCriteriaConverter class with encoded OVERLAPS filter values.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=OVERLAPS&filters[0][value]=A%2BB,C%252FD',
         valid_fields=['name'],
@@ -1560,9 +1325,6 @@ def test_url_to_criteria_converter_decodes_overlaps_values_once() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_decodes_not_overlaps_values_once() -> None:
-    """
-    Test UrlToCriteriaConverter class with encoded NOT_OVERLAPS filter values.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=NOT_OVERLAPS&filters[0][value]=A%2BB,C%252FD',
         valid_fields=['name'],
@@ -1577,9 +1339,6 @@ def test_url_to_criteria_converter_decodes_not_overlaps_values_once() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_spaces_as_plus() -> None:
-    """
-    Test UrlToCriteriaConverter class with spaces encoded as plus signs.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John+Doe'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1596,9 +1355,6 @@ def test_url_to_criteria_converter_with_spaces_as_plus() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_mixed_encoding_styles() -> None:
-    """
-    Test UrlToCriteriaConverter class with mixed URL encoding styles.
-    """
     url = 'https://api.example.com/users?filters[0][field]=description&filters[0][operator]=CONTAINS&filters[0][value]=hello%20world+and%26more'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1615,9 +1371,6 @@ def test_url_to_criteria_converter_with_mixed_encoding_styles() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_fragment_and_random_text() -> None:
-    """
-    Test UrlToCriteriaConverter class with URL fragments and random text after query.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John#fragment-ignored'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1634,9 +1387,6 @@ def test_url_to_criteria_converter_with_fragment_and_random_text() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_port_and_path() -> None:
-    """
-    Test UrlToCriteriaConverter class with different ports and paths.
-    """
     url = 'https://api.example.com:8080/v1/admin/users/search?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1653,9 +1403,6 @@ def test_url_to_criteria_converter_with_port_and_path() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_no_protocol() -> None:
-    """
-    Test UrlToCriteriaConverter class with URLs missing protocol.
-    """
     url = 'api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1672,9 +1419,6 @@ def test_url_to_criteria_converter_with_no_protocol() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_malformed_url() -> None:
-    """
-    Test UrlToCriteriaConverter class with malformed URL structure.
-    """
     url = 'not-a-url?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1691,9 +1435,6 @@ def test_url_to_criteria_converter_with_malformed_url() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_percent_encoded_operators() -> None:
-    """
-    Test UrlToCriteriaConverter class with percent-encoded operators (should still work).
-    """
     encoded_operator = quote_plus('GREATER_OR_EQUAL')
     url = f'https://api.example.com/users?filters[0][field]=age&filters[0][operator]={encoded_operator}&filters[0][value]=18'
     criteria = UrlToCriteriaConverter.convert(
@@ -1711,9 +1452,6 @@ def test_url_to_criteria_converter_with_percent_encoded_operators() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_json_like_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with JSON-like values that should be treated as strings.
-    """
     json_value = quote_plus('{"key": "value", "number": 123}')
     url = f'https://api.example.com/users?filters[0][field]=metadata&filters[0][operator]=EQUAL&filters[0][value]={json_value}'
     criteria = UrlToCriteriaConverter.convert(
@@ -1731,9 +1469,6 @@ def test_url_to_criteria_converter_with_json_like_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_array_like_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with array-like values that should be treated as strings.
-    """
     array_value = quote_plus('[1, 2, 3, "test"]')
     url = f'https://api.example.com/users?filters[0][field]=tags&filters[0][operator]=EQUAL&filters[0][value]={array_value}'
     criteria = UrlToCriteriaConverter.convert(
@@ -1751,10 +1486,6 @@ def test_url_to_criteria_converter_with_array_like_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_semicolon_separated_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with semicolon-separated values (should be treated as single string for non-IN
-    operators).
-    """
     url = 'https://api.example.com/users?filters[0][field]=tags&filters[0][operator]=EQUAL&filters[0][value]=tag1;tag2;tag3'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1771,9 +1502,6 @@ def test_url_to_criteria_converter_with_semicolon_separated_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_mixed_case_boolean_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with mixed case boolean values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=active&filters[0][operator]=EQUAL&filters[0][value]=True&filters[1][field]=verified&filters[1][operator]=EQUAL&filters[1][value]=FALSE'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1791,9 +1519,6 @@ def test_url_to_criteria_converter_with_mixed_case_boolean_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_mixed_case_null_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with mixed case null values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=middle_name&filters[0][operator]=EQUAL&filters[0][value]=NULL&filters[1][field]=suffix&filters[1][operator]=EQUAL&filters[1][value]=None'
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1811,9 +1536,6 @@ def test_url_to_criteria_converter_with_mixed_case_null_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_scientific_notation() -> None:
-    """
-    Test UrlToCriteriaConverter class with scientific notation numbers.
-    """
     url = 'https://api.example.com/users?filters[0][field]=distance&filters[0][operator]=GREATER&filters[0][value]=1.5e10'  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1830,9 +1552,6 @@ def test_url_to_criteria_converter_with_scientific_notation() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_negative_numbers() -> None:
-    """
-    Test UrlToCriteriaConverter class with negative numbers.
-    """
     field_name = StringMother.alphanumeric()
     negative_value = IntegerMother.negative()
     positive_value = IntegerMother.positive()
@@ -1852,9 +1571,6 @@ def test_url_to_criteria_converter_with_negative_numbers() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_leading_trailing_spaces_in_values() -> None:
-    """
-    Test UrlToCriteriaConverter class with leading and trailing spaces in comma-separated values.
-    """
     url = 'https://api.example.com/users?filters[0][field]=status&filters[0][operator]=IN&filters[0][value]= active , pending , inactive '  # noqa: E501  # fmt: skip
     criteria = UrlToCriteriaConverter.convert(
         url=url,
@@ -1871,9 +1587,6 @@ def test_url_to_criteria_converter_with_leading_trailing_spaces_in_values() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_non_numeric_page_number() -> None:
-    """
-    Test UrlToCriteriaConverter class to trigger lines 351-352 - IntegrityError exception in _parse_page_number.
-    """
     invalid_page_number = StringMother.alpha()
     url = f'https://api.example.com/users?page_number={invalid_page_number}'
 
@@ -1891,9 +1604,6 @@ def test_url_to_criteria_converter_with_non_numeric_page_number() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_non_numeric_page_size() -> None:
-    """
-    Test UrlToCriteriaConverter class to trigger lines 372-373 - IntegrityError exception in _parse_page_size.
-    """
     invalid_page_size = StringMother.alpha()
     url = f'https://api.example.com/users?page_size={invalid_page_size}'
 
@@ -1911,9 +1621,6 @@ def test_url_to_criteria_converter_with_non_numeric_page_size() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_both_non_numeric_pagination() -> None:
-    """
-    Test UrlToCriteriaConverter class with both non-numeric page_size and page_number.
-    """
     invalid_page_size = StringMother.alpha()
     invalid_page_number = StringMother.alpha()
     url = f'https://api.example.com/users?page_size={invalid_page_size}&page_number={invalid_page_number}'
@@ -1932,9 +1639,6 @@ def test_url_to_criteria_converter_with_both_non_numeric_pagination() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_operator_injection_check_disabled() -> None:
-    """
-    Test UrlToCriteriaConverter class with operator injection when check_operator_injection is disabled.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=EQUAL&filters[0][value]=25'
 
     UrlToCriteriaConverter.convert(
@@ -1948,9 +1652,6 @@ def test_url_to_criteria_converter_with_operator_injection_check_disabled() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_operator_injection() -> None:
-    """
-    Test UrlToCriteriaConverter class with operator injection.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=EQUAL&filters[0][value]=25'
 
     with assert_raises(
@@ -1968,9 +1669,6 @@ def test_url_to_criteria_converter_with_operator_injection() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_valid_operator() -> None:
-    """
-    Test UrlToCriteriaConverter class with valid operator.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=25'
 
     criteria = UrlToCriteriaConverter.convert(
@@ -1989,9 +1687,6 @@ def test_url_to_criteria_converter_with_valid_operator() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_multiple_filters_operator_injection() -> None:
-    """
-    Test UrlToCriteriaConverter class with multiple filters where one has invalid operator.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=25&filters[1][field]=name&filters[1][operator]=EQUAL&filters[1][value]=John'
 
     with assert_raises(
@@ -2009,9 +1704,6 @@ def test_url_to_criteria_converter_with_multiple_filters_operator_injection() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_complex_url_operator_injection() -> None:
-    """
-    Test UrlToCriteriaConverter class with complex URL containing invalid operator.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=18&filters[1][field]=name&filters[1][operator]=LIKE&filters[1][value]=John&orders[0][field]=created_datetime&orders[0][direction]=DESC'
 
     with assert_raises(
@@ -2029,9 +1721,6 @@ def test_url_to_criteria_converter_with_complex_url_operator_injection() -> None
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_direction_injection_check_disabled() -> None:
-    """
-    Test UrlToCriteriaConverter class with direction injection when check_direction_injection is disabled.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=DESC'
 
     UrlToCriteriaConverter.convert(
@@ -2045,9 +1734,6 @@ def test_url_to_criteria_converter_with_direction_injection_check_disabled() -> 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_direction_injection() -> None:
-    """
-    Test UrlToCriteriaConverter class with direction injection.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=DESC'
 
     with assert_raises(
@@ -2065,9 +1751,6 @@ def test_url_to_criteria_converter_with_direction_injection() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_valid_direction() -> None:
-    """
-    Test UrlToCriteriaConverter class with valid direction.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=ASC'
 
     criteria = UrlToCriteriaConverter.convert(
@@ -2085,9 +1768,6 @@ def test_url_to_criteria_converter_with_valid_direction() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_multiple_orders_direction_injection() -> None:
-    """
-    Test UrlToCriteriaConverter class with multiple orders where one has invalid direction.
-    """
     url = 'https://api.example.com/users?orders[0][field]=name&orders[0][direction]=ASC&orders[1][field]=age&orders[1][direction]=DESC'
 
     with assert_raises(
@@ -2105,9 +1785,6 @@ def test_url_to_criteria_converter_with_multiple_orders_direction_injection() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_complex_url_direction_injection() -> None:
-    """
-    Test UrlToCriteriaConverter class with complex URL containing invalid direction.
-    """
     url = 'https://api.example.com/users?filters[0][field]=age&filters[0][operator]=GREATER&filters[0][value]=18&orders[0][field]=name&orders[0][direction]=ASC&orders[1][field]=created_datetime&orders[1][direction]=DESC'
 
     with assert_raises(
@@ -2125,9 +1802,6 @@ def test_url_to_criteria_converter_with_complex_url_direction_injection() -> Non
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_pagination_bounds_check_disabled() -> None:
-    """
-    Test UrlToCriteriaConverter with pagination bounds check disabled (should not raise).
-    """
     url = 'https://api.example.com/users?page_size=50000&page_number=2000000'
 
     criteria = UrlToCriteriaConverter.convert(
@@ -2146,9 +1820,6 @@ def test_url_to_criteria_converter_with_pagination_bounds_check_disabled() -> No
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_page_size_bounds_exceeded() -> None:
-    """
-    Test UrlToCriteriaConverter raises PaginationBoundsError when page_size exceeds limit.
-    """
     url = 'https://api.example.com/users?page_size=50000&page_number=1'
 
     with assert_raises(
@@ -2167,9 +1838,6 @@ def test_url_to_criteria_converter_with_page_size_bounds_exceeded() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_page_number_bounds_exceeded() -> None:
-    """
-    Test UrlToCriteriaConverter raises PaginationBoundsError when page_number exceeds limit.
-    """
     url = 'https://api.example.com/users?page_size=100&page_number=2000000'
 
     with assert_raises(
@@ -2188,9 +1856,6 @@ def test_url_to_criteria_converter_with_page_number_bounds_exceeded() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_valid_pagination_bounds() -> None:
-    """
-    Test UrlToCriteriaConverter with valid pagination parameters within bounds.
-    """
     url = 'https://api.example.com/users?page_size=100&page_number=1000'
 
     criteria = UrlToCriteriaConverter.convert(
@@ -2211,9 +1876,6 @@ def test_url_to_criteria_converter_with_valid_pagination_bounds() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_custom_pagination_bounds() -> None:
-    """
-    Test UrlToCriteriaConverter with custom pagination bounds.
-    """
     url = 'https://api.example.com/users?page_size=500&page_number=50000'
 
     criteria = UrlToCriteriaConverter.convert(
@@ -2234,9 +1896,6 @@ def test_url_to_criteria_converter_with_custom_pagination_bounds() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_none_pagination_bounds_check() -> None:
-    """
-    Test UrlToCriteriaConverter with no pagination and bounds checking enabled.
-    """
     url = 'https://api.example.com/users'
 
     criteria = UrlToCriteriaConverter.convert(
@@ -2257,9 +1916,6 @@ def test_url_to_criteria_converter_with_none_pagination_bounds_check() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_pagination_and_filters_bounds_check() -> None:
-    """
-    Test UrlToCriteriaConverter with pagination and filters together with bounds checking.
-    """
     url = 'https://api.example.com/users?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=John&page_size=100&page_number=5'
 
     criteria = UrlToCriteriaConverter.convert(
@@ -2282,9 +1938,6 @@ def test_url_to_criteria_converter_with_pagination_and_filters_bounds_check() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_pagination_bounds_both_exceeded() -> None:
-    """
-    Test UrlToCriteriaConverter raises PaginationBoundsError for page_size when both exceed limits.
-    """
     url = 'https://api.example.com/users?page_size=50000&page_number=2000000'
 
     with assert_raises(
@@ -2304,9 +1957,6 @@ def test_url_to_criteria_converter_with_pagination_bounds_both_exceeded() -> Non
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_large_in_list() -> None:
-    """
-    Test URL converter rejects IN lists above the configured maximum.
-    """
     values = ','.join(str(index) for index in range(UrlToCriteriaConverter.DEFAULT_MAX_IN_VALUES + 1))
     url = f'https://api.example.com/users?filters[0][field]=status&filters[0][operator]=IN&filters[0][value]={values}'
 
@@ -2319,9 +1969,6 @@ def test_url_to_criteria_converter_rejects_large_in_list() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_large_operator_allowlist() -> None:
-    """
-    Test URL converter rejects explicit operator allowlists above the configured maximum.
-    """
     operators = [Operator.EQUAL] * (UrlToCriteriaConverter.DEFAULT_MAX_OPERATOR_ALLOWLIST + 1)
 
     with assert_raises(
@@ -2337,9 +1984,6 @@ def test_url_to_criteria_converter_rejects_large_operator_allowlist() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_array_overlap_filters_with_overlaps() -> None:
-    """
-    Test url to criteria array overlap filters with overlaps.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url=f'?filters[0][field]=regions&filters[0][operator]={Operator.OVERLAPS.value}&filters[0][value]=spain,andorra',
         valid_fields=['regions'],
@@ -2353,9 +1997,6 @@ def test_url_to_criteria_array_overlap_filters_with_overlaps() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_array_overlap_filters_with_not_overlaps() -> None:
-    """
-    Test url to criteria array overlap filters with not overlaps.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url=f'?filters[0][field]=regions&filters[0][operator]={Operator.NOT_OVERLAPS.value}&filters[0][value]=spain,andorra',
         valid_fields=['regions'],
@@ -2369,9 +2010,6 @@ def test_url_to_criteria_array_overlap_filters_with_not_overlaps() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_overlaps() -> None:
-    """
-    Test url to criteria array overlap rejects mixed values and limits with overlaps.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> has invalid value <<<spain,1>>> for operator <<<OVERLAPS>>>\.$',  # noqa: E501
@@ -2396,9 +2034,6 @@ def test_url_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_over
 
 @mark.unit_testing
 def test_url_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_not_overlaps() -> None:
-    """
-    Test url to criteria array overlap rejects mixed values and limits with not overlaps.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> has invalid value <<<spain,1>>> for operator <<<NOT_OVERLAPS>>>\.$',  # noqa: E501
@@ -2423,9 +2058,6 @@ def test_url_to_criteria_array_overlap_rejects_mixed_values_and_limits_with_not_
 
 @mark.unit_testing
 def test_url_overlap_validation_rejects_empty_list() -> None:
-    """
-    Test UrlToCriteriaConverter overlap validation rejects a empty list.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
@@ -2435,9 +2067,6 @@ def test_url_overlap_validation_rejects_empty_list() -> None:
 
 @mark.unit_testing
 def test_url_overlap_validation_rejects_non_list() -> None:
-    """
-    Test UrlToCriteriaConverter overlap validation rejects a non list.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^OVERLAPS and NOT_OVERLAPS require a non-empty list of values\.$',
@@ -2447,9 +2076,6 @@ def test_url_overlap_validation_rejects_non_list() -> None:
 
 @mark.unit_testing
 def test_url_overlap_rejects_non_finite_values() -> None:
-    """
-    Test UrlToCriteriaConverter rejects non-finite overlap values.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> has invalid value <<<1e9999>>> for operator <<<OVERLAPS>>>\.$',  # noqa: E501
@@ -2466,9 +2092,6 @@ def test_url_overlap_rejects_non_finite_values() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_with_case_insensitive_filter_generates_parameterized_sql() -> None:
-    """
-    Test that case-insensitive URL filters produce parameterized SQL alongside case-sensitive filters.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url=(
             '?filters[1][field]=name&filters[1][operator]=CONTAINS&filters[1][value]=AbC%25'
@@ -2500,9 +2123,6 @@ def test_url_to_criteria_converter_with_case_insensitive_filter_generates_parame
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_ignore_case_without_opt_in() -> None:
-    """
-    Test that an endpoint must explicitly enable the ignore_case flag.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify ignore_case unless allow_ignore_case is enabled\.$',  # noqa: E501
@@ -2516,9 +2136,6 @@ def test_url_to_criteria_converter_rejects_ignore_case_without_opt_in() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_preserves_numeric_text_with_ignore_case() -> None:
-    """
-    Test that case-insensitive comparison retains numeric-looking values as literal strings.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=00123&filters[0][ignore_case]=true',
         allow_ignore_case=True,
@@ -2532,9 +2149,6 @@ def test_url_to_criteria_converter_preserves_numeric_text_with_ignore_case() -> 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_preserves_membership_text_with_ignore_case() -> None:
-    """
-    Test that case-insensitive membership retains numeric-looking values as literal strings.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=IN&filters[0][value]=00123,Abc&filters[0][ignore_case]=true',
         allow_ignore_case=True,
@@ -2548,9 +2162,6 @@ def test_url_to_criteria_converter_preserves_membership_text_with_ignore_case() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field() -> None:
-    """
-    Test that case-insensitive comparison is limited to the configured fields.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> field <<<status>>> does not allow ignore_case\.$',
@@ -2569,9 +2180,6 @@ def test_url_to_criteria_converter_rejects_ignore_case_for_unallowlisted_field()
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_invalid_ignore_case_flag() -> None:
-    """
-    Test that the ignore_case URL flag accepts only true or false.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[3\]>>> has invalid ignore_case value <<<yes>>>; expected <<<true>>> or <<<false>>>\.$',  # noqa: E501
@@ -2586,9 +2194,6 @@ def test_url_to_criteria_converter_rejects_invalid_ignore_case_flag() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_unsupported_operator_with_ignore_case() -> None:
-    """
-    Test that operators without case-insensitive support are rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<GREATER>>> does not support ignore_case\.$',  # noqa: E501
@@ -2603,9 +2208,6 @@ def test_url_to_criteria_converter_rejects_unsupported_operator_with_ignore_case
 
 @mark.unit_testing
 def test_url_to_criteria_converter_enforces_membership_limit_with_ignore_case() -> None:
-    """
-    Test that case-insensitive membership filters respect the configured value limit.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter IN values for filter <<<a,b>>> exceeds maximum limit of <<<1>>>\.$',
@@ -2621,9 +2223,6 @@ def test_url_to_criteria_converter_enforces_membership_limit_with_ignore_case() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_without_ignore_case_is_case_sensitive() -> None:
-    """
-    Test that URL filters remain case-sensitive when the ignore_case flag is absent.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=Example',
         valid_fields=['name'],
@@ -2636,12 +2235,6 @@ def test_url_to_criteria_converter_without_ignore_case_is_case_sensitive() -> No
 
 @mark.unit_testing
 def test_url_to_criteria_converter_propagates_filter_error_without_ignore_case() -> None:
-    """
-    Test that a Filter validation error is raised unchanged when the filter does not use ignore_case.
-
-    value_object_pattern renames validator classes in its messages in a non-deterministic order, so the same error can
-    start with `Filter` or `TrimmedFilter`. The pattern accepts both and checks the rest of the message exactly.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^(Trimmed)?Filter field <<< name>>> contains leading or trailing whitespaces\. Only trimmed values are allowed\.$',  # noqa: E501
@@ -2654,77 +2247,29 @@ def test_url_to_criteria_converter_propagates_filter_error_without_ignore_case()
 
 
 class _UppercaseCountryValueObject(StringValueObject):
-    """
-    String value object that uppercases its value, used to test field rule value objects.
-    """
-
     @process(order=0)
     def _uppercase(self, value: str) -> str:
-        """
-        Uppercase the value.
-
-        Args:
-            value (str): The value to normalize.
-
-        Returns:
-            str: The uppercased value.
-        """
         return value.upper()
 
 
 class _CountryCodeValueObject(StringValueObject):
-    """
-    String value object that only accepts two letters, used to test field rule value object error messages.
-    """
-
     @validation(order=0)
     def _ensure_two_letters(self, value: str) -> None:
-        """
-        Ensure the value has exactly two letters.
-
-        Args:
-            value (str): The value to validate.
-
-        Raises:
-            ValueError: If the value is not two letters.
-        """
         if len(value) != 2 or not value.isalpha():
             raise ValueError(f'_CountryCodeValueObject value <<<{value}>>> must be two letters.')
 
 
 class _ValueOnlyCountryCodeValueObject(_CountryCodeValueObject):
-    """
-    Two letter value object whose constructor only accepts value, used to test the title and parameter fallback.
-    """
-
     def __init__(self, *, value: str) -> None:
-        """
-        Build the value object without title or parameter.
-
-        Args:
-            value (str): The value.
-        """
         super().__init__(value=value)
 
 
 def _parser_must_not_be_called(value: object) -> object:
-    """
-    Fail the test when a field rule parser runs.
-
-    Args:
-        value (object): The value passed to the parser.
-
-    Raises:
-        AssertionError: Always.
-    """
     raise AssertionError(f'Parser must not be called for <<<{value}>>>.')
 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_keeps_raw_text_instead_of_inferring_type() -> None:
-    """
-    Test a field rule receives the raw query string, so numeric-looking text stays text.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=postal_code&filters[0][operator]=EQUAL&filters[0][value]=00123',
         valid_fields=['postal_code'],
@@ -2737,9 +2282,6 @@ def test_url_to_criteria_converter_field_rule_keeps_raw_text_instead_of_inferrin
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_value() -> None:
-    """
-    Test a field rule converts a scalar value with parse_value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=identifier&filters[0][operator]=EQUAL&filters[0][value]=3fa85f64-5717-4562-b3fc-2c963f66afa6',
         valid_fields=['identifier'],
@@ -2754,9 +2296,6 @@ def test_url_to_criteria_converter_field_rule_parses_value() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_each_in_value() -> None:
-    """
-    Test a field rule parses every element of an IN value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=identifier&filters[0][operator]=IN&filters[0][value]=3fa85f64-5717-4562-b3fc-2c963f66afa6,6fa459ea-ee8a-3ca4-894e-db77e160355e',
         valid_fields=['identifier'],
@@ -2775,9 +2314,6 @@ def test_url_to_criteria_converter_field_rule_parses_each_in_value() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_each_between_value() -> None:
-    """
-    Test a field rule parses both bounds of a BETWEEN value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=age&filters[0][operator]=BETWEEN&filters[0][value]=18,65',
         valid_fields=['age'],
@@ -2790,9 +2326,6 @@ def test_url_to_criteria_converter_field_rule_parses_each_between_value() -> Non
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_skips_parser_for_null_check() -> None:
-    """
-    Test a field rule does not call its parser for IS_NULL.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=deleted_at&filters[0][operator]=IS_NULL&filters[0][value]=',
         valid_fields=['deleted_at'],
@@ -2807,9 +2340,6 @@ def test_url_to_criteria_converter_field_rule_skips_parser_for_null_check() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_each_not_in_value() -> None:
-    """
-    Test a field rule parses every element of a NOT_IN value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=age&filters[0][operator]=NOT_IN&filters[0][value]=18,65',
         valid_fields=['age'],
@@ -2822,9 +2352,6 @@ def test_url_to_criteria_converter_field_rule_parses_each_not_in_value() -> None
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_each_not_between_value() -> None:
-    """
-    Test a field rule parses both bounds of a NOT_BETWEEN value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=age&filters[0][operator]=NOT_BETWEEN&filters[0][value]=18,65',
         valid_fields=['age'],
@@ -2837,9 +2364,6 @@ def test_url_to_criteria_converter_field_rule_parses_each_not_between_value() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_each_overlap_value() -> None:
-    """
-    Test a field rule parses every element of an OVERLAPS value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=tags&filters[0][operator]=OVERLAPS&filters[0][value]=red,blue',
         valid_fields=['tags'],
@@ -2852,9 +2376,6 @@ def test_url_to_criteria_converter_field_rule_parses_each_overlap_value() -> Non
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_each_not_overlap_value() -> None:
-    """
-    Test a field rule parses every element of a NOT_OVERLAPS value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=tags&filters[0][operator]=NOT_OVERLAPS&filters[0][value]=red,blue',
         valid_fields=['tags'],
@@ -2867,9 +2388,6 @@ def test_url_to_criteria_converter_field_rule_parses_each_not_overlap_value() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_skips_parser_for_not_null_check() -> None:
-    """
-    Test a field rule does not call its parser for IS_NOT_NULL.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=deleted_at&filters[0][operator]=IS_NOT_NULL&filters[0][value]=',
         valid_fields=['deleted_at'],
@@ -2884,9 +2402,6 @@ def test_url_to_criteria_converter_field_rule_skips_parser_for_not_null_check() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_parses_value_with_ignore_case() -> None:
-    """
-    Test a field rule parses the value of a case-insensitive filter and keeps ignore_case.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=abc&filters[0][ignore_case]=true',
         allow_ignore_case=True,
@@ -2900,9 +2415,6 @@ def test_url_to_criteria_converter_field_rule_parses_value_with_ignore_case() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_rejects_operator_not_in_rule() -> None:
-    """
-    Test a field rule rejects an operator it does not list, even when the endpoint allows it.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='UrlToCriteriaConverter filter field <<<postal_code>>> does not allow operator <<<IN>>>. Allowed operators are <<<EQUAL>>>.',  # noqa: E501
@@ -2917,9 +2429,6 @@ def test_url_to_criteria_converter_field_rule_rejects_operator_not_in_rule() -> 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_requires_rule_for_every_field() -> None:
-    """
-    Test that configured field rules require a rule for every filter field.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='UrlToCriteriaConverter filter field <<<hostname>>> has no field rule.',
@@ -2934,9 +2443,6 @@ def test_url_to_criteria_converter_field_rule_requires_rule_for_every_field() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_reports_invalid_value() -> None:
-    """
-    Test a value the field rule cannot parse raises IntegrityError with the field name.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='UrlToCriteriaConverter filter field <<<identifier>>> has invalid value <<<abc>>>: badly formed hexadecimal UUID string',  # noqa: E501
@@ -2951,9 +2457,6 @@ def test_url_to_criteria_converter_field_rule_reports_invalid_value() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_resolves_field_alias_before_lookup() -> None:
-    """
-    Test field rules are looked up by the mapped field name.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=zip&filters[0][operator]=EQUAL&filters[0][value]=00123',
         fields_mapping={'zip': 'postal_code'},
@@ -2967,9 +2470,6 @@ def test_url_to_criteria_converter_field_rule_resolves_field_alias_before_lookup
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_uses_value_object() -> None:
-    """
-    Test a value object class given as parse_value validates and normalizes each value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=country&filters[0][operator]=IN&filters[0][value]=es,fr',
         valid_fields=['country'],
@@ -2982,9 +2482,6 @@ def test_url_to_criteria_converter_field_rule_uses_value_object() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_reports_value_object_error_with_converter_and_field() -> None:
-    """
-    Test a value object error names the converter and the field instead of the value object class.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='UrlToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: UrlToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
@@ -2999,9 +2496,6 @@ def test_url_to_criteria_converter_field_rule_reports_value_object_error_with_co
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_reports_value_object_error_for_list_element() -> None:
-    """
-    Test a value object error in an IN list names the invalid element.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='UrlToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: UrlToCriteriaConverter country <<<e1>>> must be two letters.',  # noqa: E501
@@ -3016,9 +2510,6 @@ def test_url_to_criteria_converter_field_rule_reports_value_object_error_for_lis
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_keeps_value_object_name_when_it_does_not_accept_title() -> None:
-    """
-    Test a value object whose constructor does not accept title and parameter keeps its own name in the error.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match='UrlToCriteriaConverter filter field <<<country>>> has invalid value <<<e1>>>: _ValueOnlyCountryCodeValueObject value <<<e1>>> must be two letters.',  # noqa: E501
@@ -3035,9 +2526,6 @@ def test_url_to_criteria_converter_field_rule_keeps_value_object_name_when_it_do
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_keeps_endpoint_allowlists() -> None:
-    """
-    Test the endpoint operator allowlist still applies when a field rule allows the operator.
-    """
     with assert_raises(
         expected_exception=InvalidOperatorError,
         match='Invalid operator specified <<<IN>>>. Valid operators are <<<EQUAL>>>.',
@@ -3052,9 +2540,6 @@ def test_url_to_criteria_converter_field_rule_keeps_endpoint_allowlists() -> Non
 
 @mark.unit_testing
 def test_url_to_criteria_converter_field_rule_without_value_parsing_keeps_type_inference() -> None:
-    """
-    Test a field rule without parse_value keeps the generic type inference.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=age&filters[0][operator]=EQUAL&filters[0][value]=18',
         valid_fields=['age'],
@@ -3067,9 +2552,6 @@ def test_url_to_criteria_converter_field_rule_without_value_parsing_keeps_type_i
 
 @mark.unit_testing
 def test_url_to_criteria_converter_accepts_built_in_operator_alias() -> None:
-    """
-    Test that the URL converter accepts the built-in operator aliases shared with the body converter.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=age&filters[0][operator]=GTE&filters[0][value]=18',
         valid_fields=['age'],
@@ -3081,9 +2563,6 @@ def test_url_to_criteria_converter_accepts_built_in_operator_alias() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_normalizes_operator_case_spaces_and_hyphens() -> None:
-    """
-    Test that URL operator names are matched without regard to case, spaces, or hyphens.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=age&filters[0][operator]=greater-than&filters[0][value]=18&filters[1][field]=age&filters[1][operator]=less+or+equal&filters[1][value]=65',  # noqa: E501
         valid_fields=['age'],
@@ -3098,9 +2577,6 @@ def test_url_to_criteria_converter_normalizes_operator_case_spaces_and_hyphens()
 
 @mark.unit_testing
 def test_url_to_criteria_converter_accepts_custom_operator_mapping() -> None:
-    """
-    Test that a custom operator alias is resolved before validation.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=age&filters[0][operator]=min&filters[0][value]=18',
         operator_mapping={'MIN': Operator.GREATER_OR_EQUAL},
@@ -3113,9 +2589,6 @@ def test_url_to_criteria_converter_accepts_custom_operator_mapping() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_validates_operator_alias_against_allowlist() -> None:
-    """
-    Test that an operator alias is validated against valid_operators by the operator it resolves to.
-    """
     with assert_raises(
         expected_exception=InvalidOperatorError,
         match=r'^Invalid operator specified <<<GREATER_OR_EQUAL>>>\. Valid operators are <<<EQUAL>>>\.$',
@@ -3130,9 +2603,6 @@ def test_url_to_criteria_converter_validates_operator_alias_against_allowlist() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_unmapped_operator_alias() -> None:
-    """
-    Test that an alias outside the built-in and custom mappings is rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> has unsupported operator <<<AT_LEAST>>>\.$',
@@ -3147,9 +2617,6 @@ def test_url_to_criteria_converter_rejects_unmapped_operator_alias() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_parses_value_field_as_mapped_field_reference() -> None:
-    """
-    Test that value_field becomes a field reference after applying the fields mapping.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=updated&filters[0][operator]=GREATER&filters[0][value_field]=created',
         fields_mapping={'updated': 'updated_at', 'created': 'created_at'},
@@ -3165,9 +2632,6 @@ def test_url_to_criteria_converter_parses_value_field_as_mapped_field_reference(
 
 @mark.unit_testing
 def test_url_to_criteria_converter_value_field_generates_column_comparison_sql() -> None:
-    """
-    Test that a URL field reference renders as a column comparison without bound parameters.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=updated_at&filters[0][operator]=GREATER&filters[0][value_field]=created_at',
         allow_field_references=True,
@@ -3187,9 +2651,6 @@ def test_url_to_criteria_converter_value_field_generates_column_comparison_sql()
 
 @mark.unit_testing
 def test_url_to_criteria_converter_parses_between_value_field_as_two_references() -> None:
-    """
-    Test that a range operator reads two comma-separated referenced fields.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value_field]=min_price,max_price',
         allow_field_references=True,
@@ -3208,9 +2669,6 @@ def test_url_to_criteria_converter_parses_between_value_field_as_two_references(
 
 @mark.unit_testing
 def test_url_to_criteria_converter_parses_in_value_field_as_reference_list() -> None:
-    """
-    Test that a membership operator reads comma-separated referenced fields and trims each name.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=email&filters[0][operator]=IN&filters[0][value_field]=work_email,%20home_email',
         allow_field_references=True,
@@ -3229,9 +2687,6 @@ def test_url_to_criteria_converter_parses_in_value_field_as_reference_list() -> 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_value_field_without_opt_in() -> None:
-    """
-    Test that an endpoint must explicitly enable field references.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify value_field unless allow_field_references is enabled\.$',  # noqa: E501
@@ -3245,9 +2700,6 @@ def test_url_to_criteria_converter_rejects_value_field_without_opt_in() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_value_and_value_field_together() -> None:
-    """
-    Test that a filter cannot send both a literal value and a field reference.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot specify both value and value_field\.$',
@@ -3262,9 +2714,6 @@ def test_url_to_criteria_converter_rejects_value_and_value_field_together() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_value_field_outside_valid_fields() -> None:
-    """
-    Test that a referenced field is validated against valid_fields like the filter field.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match=r'^Invalid column specified <<<password_hash>>>\. Valid columns are <<<updated_at, created_at>>>\.$',
@@ -3279,9 +2728,6 @@ def test_url_to_criteria_converter_rejects_value_field_outside_valid_fields() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_between_value_field_with_one_reference() -> None:
-    """
-    Test that a range field reference requires exactly two referenced fields.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<BETWEEN>>> requires exactly two operands\.$',  # noqa: E501
@@ -3296,9 +2742,6 @@ def test_url_to_criteria_converter_rejects_between_value_field_with_one_referenc
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_value_field_for_null_check() -> None:
-    """
-    Test that null check operators reject a field reference operand.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<IS_NULL>>> does not support a FieldReference value\.$',  # noqa: E501
@@ -3313,9 +2756,6 @@ def test_url_to_criteria_converter_rejects_value_field_for_null_check() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_empty_value_field() -> None:
-    """
-    Test that an empty referenced field name is rejected with the filter index.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> reference field must be a string that is non-empty, trimmed, and printable\.$',  # noqa: E501
@@ -3330,9 +2770,6 @@ def test_url_to_criteria_converter_rejects_empty_value_field() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_in_value_field_above_max_in_values() -> None:
-    """
-    Test that a membership reference list is limited by max_in_values.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter IN values for filter <<<filters\[0\]>>> exceeds maximum limit of <<<2>>>\.$',
@@ -3348,9 +2785,6 @@ def test_url_to_criteria_converter_rejects_in_value_field_above_max_in_values() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_value_field_with_ignore_case() -> None:
-    """
-    Test that a case-insensitive filter requires a literal string rather than a field reference.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<EQUAL>>> with ignore_case requires a string\.$',  # noqa: E501
@@ -3366,9 +2800,6 @@ def test_url_to_criteria_converter_rejects_value_field_with_ignore_case() -> Non
 
 @mark.unit_testing
 def test_url_to_criteria_converter_parses_where_or_with_not() -> None:
-    """
-    Test that a bracketed where expression builds an OR whose second child is negated.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][1][not][field]=status&where[or][1][not][operator]=EQUAL&where[or][1][not][value]=disabled',  # noqa: E501
         valid_fields=['role', 'status'],
@@ -3383,9 +2814,6 @@ def test_url_to_criteria_converter_parses_where_or_with_not() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_and_containing_or_generates_parenthesized_sql() -> None:
-    """
-    Test that an OR nested inside an AND renders as (a OR b) AND c.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[and][0][or][0][field]=role&where[and][0][or][0][operator]=EQUAL&where[and][0][or][0][value]=ADMIN&where[and][0][or][1][field]=role&where[and][0][or][1][operator]=EQUAL&where[and][0][or][1][value]=OWNER&where[and][1][field]=status&where[and][1][operator]=EQUAL&where[and][1][value]=active',  # noqa: E501
         valid_fields=['role', 'status'],
@@ -3404,9 +2832,6 @@ def test_url_to_criteria_converter_where_and_containing_or_generates_parenthesiz
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_or_containing_and_generates_parenthesized_sql() -> None:
-    """
-    Test that an AND nested inside an OR renders as a OR (b AND c).
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN&where[or][1][and][0][field]=role&where[or][1][and][0][operator]=EQUAL&where[or][1][and][0][value]=OWNER&where[or][1][and][1][field]=status&where[or][1][and][1][operator]=EQUAL&where[or][1][and][1][value]=active',  # noqa: E501
         valid_fields=['role', 'status'],
@@ -3425,9 +2850,6 @@ def test_url_to_criteria_converter_where_or_containing_and_generates_parenthesiz
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_matches_body_where_with_orders_and_pagination() -> None:
-    """
-    Test that the same expression through the URL and body converters produces equal criteria.
-    """
     url_criteria = UrlToCriteriaConverter.convert(
         url='?where[and][0][field]=role&where[and][0][operator]=EQUAL&where[and][0][value]=ADMIN&where[and][1][field]=status&where[and][1][operator]=EQUAL&where[and][1][value]=active&where[and][2][not][field]=status&where[and][2][not][operator]=EQUAL&where[and][2][not][value]=deleted&orders[0][field]=role&orders[0][direction]=ASC&page_size=10&page_number=2',  # noqa: E501
         valid_fields=['role', 'status'],
@@ -3457,9 +2879,6 @@ def test_url_to_criteria_converter_where_matches_body_where_with_orders_and_pagi
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_sorts_children_with_gaps_in_numbering() -> None:
-    """
-    Test that where group children are ordered by index and gaps are allowed.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[or][5][field]=role&where[or][5][operator]=EQUAL&where[or][5][value]=OWNER&where[or][0][field]=role&where[or][0][operator]=EQUAL&where[or][0][value]=ADMIN',  # noqa: E501
         valid_fields=['role'],
@@ -3474,9 +2893,6 @@ def test_url_to_criteria_converter_where_sorts_children_with_gaps_in_numbering()
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_leaf_accepts_operator_alias() -> None:
-    """
-    Test that where leaves resolve built-in operator aliases like flat filters.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[not][field]=age&where[not][operator]=GTE&where[not][value]=18',
         valid_fields=['age'],
@@ -3488,9 +2904,6 @@ def test_url_to_criteria_converter_where_leaf_accepts_operator_alias() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_leaf_accepts_value_field() -> None:
-    """
-    Test that where leaves accept field references when the endpoint opts in.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[not][field]=updated_at&where[not][operator]=GREATER&where[not][value_field]=created_at',
         allow_field_references=True,
@@ -3506,9 +2919,6 @@ def test_url_to_criteria_converter_where_leaf_accepts_value_field() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_leaf_accepts_ignore_case_for_allowlisted_field() -> None:
-    """
-    Test that where leaves accept ignore_case for a field listed in ignore_case_fields.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[not][field]=name&where[not][operator]=CONTAINS&where[not][value]=AbC&where[not][ignore_case]=true',
         allow_ignore_case=True,
@@ -3523,9 +2933,6 @@ def test_url_to_criteria_converter_where_leaf_accepts_ignore_case_for_allowliste
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_leaf_rejects_ignore_case_for_unallowlisted_field() -> None:
-    """
-    Test that the ignore_case field restriction reports the where leaf path.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<where\[or\]\[1\]\[not\]>>> field <<<status>>> does not allow ignore_case\.$',  # noqa: E501
@@ -3541,9 +2948,6 @@ def test_url_to_criteria_converter_where_leaf_rejects_ignore_case_for_unallowlis
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_leaf_applies_field_rules() -> None:
-    """
-    Test that field rules parse where leaf values from the raw query string.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[not][field]=postal_code&where[not][operator]=EQUAL&where[not][value]=00123',
         valid_fields=['postal_code'],
@@ -3556,9 +2960,6 @@ def test_url_to_criteria_converter_where_leaf_applies_field_rules() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_validates_leaf_fields() -> None:
-    """
-    Test that every where leaf field is validated against valid_fields.
-    """
     with assert_raises(
         expected_exception=InvalidColumnError,
         match=r'^Invalid column specified <<<password_hash>>>\. Valid columns are <<<role>>>\.$',
@@ -3572,9 +2973,6 @@ def test_url_to_criteria_converter_where_validates_leaf_fields() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_bare_where_parameter() -> None:
-    """
-    Test that a where parameter without brackets is rejected instead of ignored.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where parameter <<<where>>> is malformed\.$',
@@ -3584,9 +2982,6 @@ def test_url_to_criteria_converter_rejects_bare_where_parameter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_parameter_with_empty_brackets() -> None:
-    """
-    Test that an empty bracket segment in a where parameter is rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where parameter <<<where\[\]>>> is malformed\.$',
@@ -3596,9 +2991,6 @@ def test_url_to_criteria_converter_rejects_where_parameter_with_empty_brackets()
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_filters_and_where_together() -> None:
-    """
-    Test that a URL cannot combine flat filters with a where expression.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter URL cannot contain both filters and where\.$',
@@ -3612,9 +3004,6 @@ def test_url_to_criteria_converter_rejects_filters_and_where_together() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_group_with_one_child() -> None:
-    """
-    Test that an or group needs at least two numbered expressions.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where\[or\] must contain at least two numbered expressions\.$',
@@ -3628,9 +3017,6 @@ def test_url_to_criteria_converter_rejects_where_group_with_one_child() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_group_with_named_children() -> None:
-    """
-    Test that an or group must number its expressions.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where\[or\] must contain at least two numbered expressions\.$',
@@ -3644,9 +3030,6 @@ def test_url_to_criteria_converter_rejects_where_group_with_named_children() -> 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_numbered_child_under_not() -> None:
-    """
-    Test that a not group holds one named expression rather than numbered ones.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where\[not\] cannot contain numbered keys <<<0>>>; only and and or groups are numbered\.$',  # noqa: E501
@@ -3660,9 +3043,6 @@ def test_url_to_criteria_converter_rejects_numbered_child_under_not() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_level_mixing_numbered_and_named_keys() -> None:
-    """
-    Test that one where level cannot mix numbered and named keys.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where parameter <<<where\[or\]\[field\]>>> mixes numbered and named keys at the same level\.$',  # noqa: E501
@@ -3676,9 +3056,6 @@ def test_url_to_criteria_converter_rejects_where_level_mixing_numbered_and_named
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_value_followed_by_nested_parameter() -> None:
-    """
-    Test that a where key cannot be a value and then a nested expression.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where parameter <<<where\[or\]\[0\]\[field\]>>> conflicts with a nested where parameter\.$',  # noqa: E501
@@ -3692,9 +3069,6 @@ def test_url_to_criteria_converter_rejects_where_value_followed_by_nested_parame
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_nested_parameter_followed_by_value() -> None:
-    """
-    Test that a where key cannot be a nested expression and then a value.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where parameter <<<where\[or\]>>> conflicts with a nested where parameter\.$',
@@ -3708,9 +3082,6 @@ def test_url_to_criteria_converter_rejects_where_nested_parameter_followed_by_va
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_unsupported_where_leaf_key() -> None:
-    """
-    Test that a misspelled where leaf key is rejected with the original child index.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<where\[or\]\[3\]>>> has unsupported keys <<<fieldd>>>\.$',
@@ -3724,9 +3095,6 @@ def test_url_to_criteria_converter_rejects_unsupported_where_leaf_key() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_nested_value_in_where_leaf_key() -> None:
-    """
-    Test that a where leaf key must hold a single value rather than a nested parameter.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<where>>> key <<<field>>> must be a single value\.$',
@@ -3740,9 +3108,6 @@ def test_url_to_criteria_converter_rejects_nested_value_in_where_leaf_key() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_where_error_keeps_original_child_index() -> None:
-    """
-    Test that where leaf errors report the index written in the URL, not the sorted position.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<where\[or\]\[5\]>>> has unsupported operator <<<BAD>>>\.$',
@@ -3756,9 +3121,6 @@ def test_url_to_criteria_converter_where_error_keeps_original_child_index() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_index_above_max_filters() -> None:
-    """
-    Test that a where index is limited by max_filters.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where index <<<where\[or\]\[2\]\[field\]>>> exceeds maximum limit of <<<2>>>\.$',  # noqa: E501
@@ -3773,9 +3135,6 @@ def test_url_to_criteria_converter_rejects_where_index_above_max_filters() -> No
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_leaves_above_max_filters() -> None:
-    """
-    Test that max_filters counts every where leaf across the expression.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filters exceeds maximum limit of <<<2>>>\.$',
@@ -3790,9 +3149,6 @@ def test_url_to_criteria_converter_rejects_where_leaves_above_max_filters() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_accepts_where_at_max_criteria_depth() -> None:
-    """
-    Test that a where expression exactly at max_criteria_depth is accepted.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[not][not][field]=role&where[not][not][operator]=EQUAL&where[not][not][value]=ADMIN',
         max_criteria_depth=2,
@@ -3805,9 +3161,6 @@ def test_url_to_criteria_converter_accepts_where_at_max_criteria_depth() -> None
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_above_max_criteria_depth() -> None:
-    """
-    Test that a where expression deeper than max_criteria_depth is rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where exceeds maximum criteria depth of <<<2>>>\.$',
@@ -3822,9 +3175,6 @@ def test_url_to_criteria_converter_rejects_where_above_max_criteria_depth() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_with_too_many_segments_before_parsing() -> None:
-    """
-    Test that a where parameter with more segments than any allowed depth is rejected while decoding.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where exceeds maximum criteria depth of <<<1>>>\.$',
@@ -3839,9 +3189,6 @@ def test_url_to_criteria_converter_rejects_where_with_too_many_segments_before_p
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_at_max_depth_with_pagination() -> None:
-    """
-    Test that attaching pagination to a where expression counts toward max_criteria_depth.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where exceeds maximum criteria depth of <<<1>>>\.$',
@@ -3856,9 +3203,6 @@ def test_url_to_criteria_converter_rejects_where_at_max_depth_with_pagination() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_group_mixed_with_leaf_keys() -> None:
-    """
-    Test that a where node cannot be a group and a filter at the same time.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where groups must contain exactly one group key\.$',
@@ -3872,9 +3216,6 @@ def test_url_to_criteria_converter_rejects_where_group_mixed_with_leaf_keys() ->
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_child_without_keys() -> None:
-    """
-    Test that each numbered where child must be an expression rather than a single value.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter where\[or\]\[0\] must be a mapping\. Got <<<str>>> type\.$',
@@ -3888,9 +3229,6 @@ def test_url_to_criteria_converter_rejects_where_child_without_keys() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_ignores_unrelated_parameters() -> None:
-    """
-    Test that parameters outside filters, orders, where, and pagination are still ignored.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters0][operator]=EQUAL&orders][0][field]=name&random=ignored&filters[0][field]=name&filters[0][operator]=EQUAL&filters[0][value]=Doe',  # noqa: E501
         valid_fields=['name'],
@@ -3902,9 +3240,6 @@ def test_url_to_criteria_converter_ignores_unrelated_parameters() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_malformed_order_parameter() -> None:
-    """
-    Test that an orders parameter with malformed brackets is rejected instead of ignored.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter order parameter <<<orders\[0\]>>> is malformed\.$',
@@ -3914,9 +3249,6 @@ def test_url_to_criteria_converter_rejects_malformed_order_parameter() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_unsupported_filter_key() -> None:
-    """
-    Test that an unknown key in a flat filter is rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> has unsupported keys <<<foo>>>\.$',
@@ -3930,9 +3262,6 @@ def test_url_to_criteria_converter_rejects_unsupported_filter_key() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_unsupported_order_key() -> None:
-    """
-    Test that an unknown key in an order is rejected.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter order <<<orders\[0\]>>> has unsupported keys <<<nulls>>>\.$',
@@ -3946,9 +3275,6 @@ def test_url_to_criteria_converter_rejects_unsupported_order_key() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_mixes_value_and_value_field_in_between() -> None:
-    """
-    Test that numbered positions combine a literal lower bound with a referenced upper bound.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field][1]=max_price',  # noqa: E501
         allow_field_references=True,
@@ -3963,9 +3289,6 @@ def test_url_to_criteria_converter_mixes_value_and_value_field_in_between() -> N
 
 @mark.unit_testing
 def test_url_to_criteria_converter_mixed_between_generates_parameter_and_column_sql() -> None:
-    """
-    Test that a mixed range binds the literal bound and renders the referenced bound as a column.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][0]=5&filters[0][value_field][1]=max_price',  # noqa: E501
         allow_field_references=True,
@@ -3985,9 +3308,6 @@ def test_url_to_criteria_converter_mixed_between_generates_parameter_and_column_
 
 @mark.unit_testing
 def test_url_to_criteria_converter_mixes_value_and_value_field_in_membership_list() -> None:
-    """
-    Test that numbered positions keep literal and referenced list items in position order.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=email&filters[0][operator]=IN&filters[0][value][0]=a@example.com&filters[0][value_field][1]=alt_email&filters[0][value][2]=c@example.com',  # noqa: E501
         allow_field_references=True,
@@ -4006,9 +3326,6 @@ def test_url_to_criteria_converter_mixes_value_and_value_field_in_membership_lis
 
 @mark.unit_testing
 def test_url_to_criteria_converter_mixes_value_and_value_field_in_where_leaf() -> None:
-    """
-    Test that numbered positions also work inside a where leaf.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[not][field]=price&where[not][operator]=BETWEEN&where[not][value_field][0]=min_price&where[not][value][1]=100',  # noqa: E501
         allow_field_references=True,
@@ -4024,9 +3341,6 @@ def test_url_to_criteria_converter_mixes_value_and_value_field_in_where_leaf() -
 
 @mark.unit_testing
 def test_url_to_criteria_converter_accepts_numbered_literal_positions() -> None:
-    """
-    Test that numbered positions without references are equivalent to a comma-separated value.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=price&filters[0][operator]=BETWEEN&filters[0][value][1]=10&filters[0][value][0]=5',
         valid_fields=['price'],
@@ -4038,9 +3352,6 @@ def test_url_to_criteria_converter_accepts_numbered_literal_positions() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_keeps_numbered_literals_as_text_with_ignore_case() -> None:
-    """
-    Test that case-insensitive numbered list items keep numeric-looking text as strings.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?filters[0][field]=code&filters[0][operator]=IN&filters[0][value][0]=AbC&filters[0][value][1]=007&filters[0][ignore_case]=true',  # noqa: E501
         allow_ignore_case=True,
@@ -4053,9 +3364,6 @@ def test_url_to_criteria_converter_keeps_numbered_literals_as_text_with_ignore_c
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_numbered_positions_for_scalar_operator() -> None:
-    """
-    Test that numbered positions require a range or list operator.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> numbered value positions require a range or list operator\.$',  # noqa: E501
@@ -4069,9 +3377,6 @@ def test_url_to_criteria_converter_rejects_numbered_positions_for_scalar_operato
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_position_set_in_value_and_value_field() -> None:
-    """
-    Test that one position cannot be both a literal and a reference.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> position <<<0>>> is set in both value and value_field\.$',  # noqa: E501
@@ -4086,9 +3391,6 @@ def test_url_to_criteria_converter_rejects_position_set_in_value_and_value_field
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_numbered_positions_with_gaps() -> None:
-    """
-    Test that numbered positions must run from 0 without gaps.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> value positions must be numbered from 0 without gaps\.$',  # noqa: E501
@@ -4103,9 +3405,6 @@ def test_url_to_criteria_converter_rejects_numbered_positions_with_gaps() -> Non
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_comma_value_followed_by_numbered_value() -> None:
-    """
-    Test that a comma-separated value cannot be followed by numbered positions of the same key.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
@@ -4119,9 +3418,6 @@ def test_url_to_criteria_converter_rejects_comma_value_followed_by_numbered_valu
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_numbered_value_followed_by_comma_value() -> None:
-    """
-    Test that numbered positions cannot be followed by a comma-separated value of the same key.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
@@ -4135,9 +3431,6 @@ def test_url_to_criteria_converter_rejects_numbered_value_followed_by_comma_valu
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_numbered_value_with_comma_value_field() -> None:
-    """
-    Test that numbered value positions cannot be combined with a comma-separated value_field.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>> cannot mix numbered value positions with comma-separated values\.$',  # noqa: E501
@@ -4152,9 +3445,6 @@ def test_url_to_criteria_converter_rejects_numbered_value_with_comma_value_field
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_numbered_position_on_non_value_key() -> None:
-    """
-    Test that only value and value_field accept numbered positions.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\]\[field\]\[0\]>>> is malformed\.$',
@@ -4164,9 +3454,6 @@ def test_url_to_criteria_converter_rejects_numbered_position_on_non_value_key() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_non_numeric_value_position() -> None:
-    """
-    Test that a value position must be a non-negative integer.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter parameter <<<filters\[0\]\[value\]\[x\]>>> is malformed\.$',
@@ -4180,9 +3467,6 @@ def test_url_to_criteria_converter_rejects_non_numeric_value_position() -> None:
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_value_position_above_max_in_values() -> None:
-    """
-    Test that a numbered value position is limited by max_in_values.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter value position <<<filters\[0\]\[value\]\[5\]>>> exceeds maximum limit of <<<5>>>\.$',  # noqa: E501
@@ -4197,9 +3481,6 @@ def test_url_to_criteria_converter_rejects_value_position_above_max_in_values() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_mixed_between_with_three_positions() -> None:
-    """
-    Test that a mixed range still requires exactly two operands.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<filters\[0\]>>>: Operator <<<BETWEEN>>> requires exactly two operands\.$',  # noqa: E501
@@ -4214,9 +3495,6 @@ def test_url_to_criteria_converter_rejects_mixed_between_with_three_positions() 
 
 @mark.unit_testing
 def test_url_to_criteria_converter_rejects_named_value_positions_in_where_leaf() -> None:
-    """
-    Test that a where leaf value must be a single value or numbered positions.
-    """
     with assert_raises(
         expected_exception=IntegrityError,
         match=r'^UrlToCriteriaConverter filter <<<where\[not\]>>> key <<<value>>> must be a single value or numbered positions\.$',  # noqa: E501
@@ -4230,9 +3508,6 @@ def test_url_to_criteria_converter_rejects_named_value_positions_in_where_leaf()
 
 @mark.unit_testing
 def test_url_to_criteria_converter_accepts_numbered_positions_in_where_leaf_at_max_criteria_depth() -> None:
-    """
-    Test that numbered value positions in a where leaf at max_criteria_depth fit within the decoder segment limit.
-    """
     criteria = UrlToCriteriaConverter.convert(
         url='?where[or][0][field]=price&where[or][0][operator]=IN&where[or][0][value][0]=1&where[or][0][value][1]=2&where[or][1][field]=price&where[or][1][operator]=EQUAL&where[or][1][value]=3',  # noqa: E501
         max_criteria_depth=1,

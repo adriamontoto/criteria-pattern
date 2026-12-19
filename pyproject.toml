@@ -202,6 +202,9 @@ ignore = [
     'F401', # Checks for unused imports.
     'D104', # Checks for undocumented public package definitions.
 ]
+'tests/**' = [
+    'D', # Tests are named after the behavior they check, so they carry no docstrings.
+]
 '**test**.py' = [
     'S101', # Use of `assert` detected.
 ]
