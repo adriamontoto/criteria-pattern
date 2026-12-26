@@ -537,10 +537,11 @@ class _BinaryCriteria(Criteria):
         Returns:
             int | None: Page size for pagination, or None if not set.
         """
-        if self.left.page_size is None:
+        page_size = self.left.page_size
+        if page_size is None:
             return self.right.page_size
 
-        return self.left.page_size
+        return page_size
 
     @property
     @override
@@ -551,10 +552,11 @@ class _BinaryCriteria(Criteria):
         Returns:
             int | None: Page number for pagination, or None if not set.
         """
-        if self.left.page_number is None:
+        page_number = self.left.page_number
+        if page_number is None:
             return self.right.page_number
 
-        return self.left.page_number
+        return page_number
 
     @property
     def left(self) -> Criteria:

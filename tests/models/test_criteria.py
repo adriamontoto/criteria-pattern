@@ -1,3 +1,5 @@
+from sys import version_info
+
 from object_mother_pattern import IntegerMother
 from object_mother_pattern.models import BaseMother
 from pytest import mark, raises as assert_raises
@@ -8,6 +10,11 @@ from criteria_pattern.models.criteria import AndCriteria, NotCriteria, OrCriteri
 from criteria_pattern.models.filters import Filters
 from criteria_pattern.models.orders import Orders
 from criteria_pattern.models.testing.mothers import CriteriaMother
+
+if version_info >= (3, 12):
+    from typing import override  # pragma: no cover
+else:
+    from typing_extensions import override  # pragma: no cover
 
 
 @mark.unit_testing
@@ -459,6 +466,44 @@ def test_not_criteria_pagination_from_wrapped() -> None:
     assert negated_criteria.page_size == page_size
     assert negated_criteria.page_number == page_number
     assert negated_criteria.has_pagination()
+
+
+@mark.unit_testing
+def test_and_criteria_deep_chain_reads_left_page_size_once() -> None:
+    class CountingCriteria(Criteria):
+        reads = 0
+
+        @property
+        @override
+        def page_size(self) -> int | None:
+            CountingCriteria.reads += 1
+            return super().page_size
+
+    combined_criteria: Criteria = CountingCriteria(page_size=10, page_number=2)
+    for _ in range(10):
+        combined_criteria = combined_criteria & Criteria()
+
+    assert combined_criteria.page_size == 10
+    assert CountingCriteria.reads == 1
+
+
+@mark.unit_testing
+def test_and_criteria_deep_chain_reads_left_page_number_once() -> None:
+    class CountingCriteria(Criteria):
+        reads = 0
+
+        @property
+        @override
+        def page_number(self) -> int | None:
+            CountingCriteria.reads += 1
+            return super().page_number
+
+    combined_criteria: Criteria = CountingCriteria(page_size=10, page_number=2)
+    for _ in range(10):
+        combined_criteria = combined_criteria & Criteria()
+
+    assert combined_criteria.page_number == 2
+    assert CountingCriteria.reads == 1
 
 
 @mark.unit_testing
