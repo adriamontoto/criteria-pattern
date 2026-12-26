@@ -1,3 +1,4 @@
+from sys import version_info
 from urllib.parse import quote_plus
 from uuid import UUID
 
@@ -20,6 +21,11 @@ from criteria_pattern.errors import (
     InvalidOperatorError,
     PaginationBoundsError,
 )
+
+if version_info >= (3, 12):
+    from typing import override  # pragma: no cover
+else:
+    from typing_extensions import override  # pragma: no cover
 
 
 @mark.unit_testing
@@ -1965,6 +1971,34 @@ def test_url_to_criteria_converter_rejects_large_in_list() -> None:
         match='exceeds maximum limit',
     ):
         UrlToCriteriaConverter.convert(url=url, valid_fields=['status'], valid_operators=[Operator.IN])
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_checks_in_list_size_before_converting_values() -> None:
+    conversions: list[str] = []
+
+    class CountingConverter(UrlToCriteriaConverter):
+        @staticmethod
+        @override
+        def _convert_primitive(*, value: str) -> object:
+            conversions.append(value)
+            return UrlToCriteriaConverter._convert_primitive(value=value)
+
+    max_in_values = IntegerMother.positive(max=10)
+    values = ','.join(StringMother.alpha() for _ in range(max_in_values + 1))
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=rf'^CountingConverter IN values for filter <<<{values}>>> exceeds maximum limit of <<<{max_in_values}>>>\.$',  # noqa: E501
+    ):
+        CountingConverter.convert(
+            url=f'?filters[0][field]=status&filters[0][operator]=IN&filters[0][value]={values}',
+            max_in_values=max_in_values,
+            valid_fields=['status'],
+            valid_operators=[Operator.IN],
+        )
+
+    assert conversions == []
 
 
 @mark.unit_testing

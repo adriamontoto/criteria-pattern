@@ -1,6 +1,7 @@
+from sys import version_info
 from uuid import UUID
 
-from object_mother_pattern.mothers import StringMother
+from object_mother_pattern.mothers import IntegerMother, StringMother
 from pytest import mark, raises as assert_raises
 from value_object_pattern import process, validation
 from value_object_pattern.usables import StringValueObject
@@ -14,6 +15,11 @@ from criteria_pattern.errors import (
     InvalidOperatorError,
     PaginationBoundsError,
 )
+
+if version_info >= (3, 12):
+    from typing import override  # pragma: no cover
+else:
+    from typing_extensions import override  # pragma: no cover
 
 
 @mark.unit_testing
@@ -548,6 +554,34 @@ def test_simple_url_to_criteria_converter_rejects_large_in_list() -> None:
             valid_fields=['status'],
             valid_operators=[Operator.IN],
         )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_checks_in_list_size_before_converting_values() -> None:
+    conversions: list[str] = []
+
+    class CountingConverter(SimpleUrlToCriteriaConverter):
+        @staticmethod
+        @override
+        def _convert_primitive(*, value: str) -> object:
+            conversions.append(value)
+            return SimpleUrlToCriteriaConverter._convert_primitive(value=value)
+
+    max_in_values = IntegerMother.positive(max=10)
+    values = ','.join(StringMother.alpha() for _ in range(max_in_values + 1))
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=rf'^CountingConverter IN values for filter <<<{values}>>> exceeds maximum limit of <<<{max_in_values}>>>\.$',  # noqa: E501
+    ):
+        CountingConverter.convert(
+            url=f'?status_in={values}',
+            max_in_values=max_in_values,
+            valid_fields=['status'],
+            valid_operators=[Operator.IN],
+        )
+
+    assert conversions == []
 
 
 @mark.unit_testing

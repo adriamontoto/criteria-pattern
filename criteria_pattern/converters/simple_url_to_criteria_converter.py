@@ -724,12 +724,12 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
         if not parts:
             raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{",".join(raw_values)}>>> expects at least one value.')  # noqa: E501  # fmt: skip
 
-        parsed_values = [cls._convert_primitive(value=part) if infer_types else part for part in parts]
         cls._ensure_sequence_size(
-            values=parsed_values,
+            values=parts,
             limit=max_in_values,
             resource=f'IN values for filter <<<{",".join(raw_values)}>>>',
         )
+        parsed_values = [cls._convert_primitive(value=part) if infer_types else part for part in parts]
 
         return parsed_values
 
