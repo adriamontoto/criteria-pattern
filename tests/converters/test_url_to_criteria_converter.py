@@ -3134,6 +3134,21 @@ def test_url_to_criteria_converter_rejects_where_index_above_max_filters() -> No
 
 
 @mark.unit_testing
+def test_url_to_criteria_converter_rejects_where_index_beyond_integer_conversion_limit() -> None:
+    index = '1' + StringMother.numeric(min_length=4300, max_length=5000)
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=rf'^UrlToCriteriaConverter where index <<<where\[or\]\[{index}\]\[field\]>>> exceeds maximum limit of <<<100>>>\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url=f'?where[or][{index}][field]=role',
+            valid_fields=['role'],
+            valid_operators=[Operator.EQUAL],
+        )
+
+
+@mark.unit_testing
 def test_url_to_criteria_converter_rejects_where_leaves_above_max_filters() -> None:
     with assert_raises(
         expected_exception=IntegrityError,
@@ -3477,6 +3492,36 @@ def test_url_to_criteria_converter_rejects_value_position_above_max_in_values() 
             valid_fields=['price'],
             valid_operators=[Operator.IN],
         )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_rejects_value_position_beyond_integer_conversion_limit() -> None:
+    position = '1' + StringMother.numeric(min_length=4300, max_length=5000)
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=rf'^UrlToCriteriaConverter value position <<<filters\[0\]\[value\]\[{position}\]>>> exceeds maximum limit of <<<100>>>\.$',  # noqa: E501
+    ):
+        UrlToCriteriaConverter.convert(
+            url=f'?filters[0][field]=price&filters[0][operator]=IN&filters[0][value][{position}]=5',
+            valid_fields=['price'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_url_to_criteria_converter_accepts_value_positions_with_leading_zeros() -> None:
+    zeros = '0' * IntegerMother.positive(max=10)
+    first_value = IntegerMother.create()
+    second_value = IntegerMother.create()
+
+    criteria = UrlToCriteriaConverter.convert(
+        url=f'?filters[0][field]=price&filters[0][operator]=IN&filters[0][value][{zeros}0]={first_value}&filters[0][value][{zeros}1]={second_value}',  # noqa: E501
+        valid_fields=['price'],
+        valid_operators=[Operator.IN],
+    )
+
+    assert criteria.filters[0].value == [first_value, second_value]
 
 
 @mark.unit_testing

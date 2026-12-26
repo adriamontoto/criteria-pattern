@@ -163,6 +163,34 @@ class BaseInputConverter(BaseConverter):
             raise IntegrityError(message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
 
     @classmethod
+    def _parse_index_below_limit(cls, *, digits: str, limit: int, resource: str) -> int:
+        """
+        Parse an ASCII digit string as a zero-based index that stays below a configured maximum.
+
+        The digit count is compared with the limit before conversion, so digit strings longer than Python's integer
+        string conversion limit raise the limit error instead of a ValueError.
+
+        Args:
+            digits (str): ASCII digit string to parse.
+            limit (int): Maximum allowed count for the collection.
+            resource (str): Human-readable resource name such as filters or orders.
+
+        Raises:
+            IntegrityError: If the index is at least the limit.
+
+        Returns:
+            int: The parsed index.
+        """
+        significant_digits = digits.lstrip('0') or '0'
+        if len(significant_digits) > len(str(limit)):
+            raise IntegrityError(message=f'{cls.__name__} {resource} exceeds maximum limit of <<<{limit}>>>.')  # noqa: E501  # fmt: skip
+
+        index = int(significant_digits)
+        cls._ensure_index_below_limit(index=index, limit=limit, resource=resource)
+
+        return index
+
+    @classmethod
     def _ensure_sequence_size(cls, *, values: Sequence[Any], limit: int, resource: str) -> None:
         """
         Ensure a sequence does not exceed a configured maximum length.

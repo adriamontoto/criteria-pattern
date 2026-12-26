@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from object_mother_pattern.mothers import StringMother
 from pytest import mark, raises as assert_raises
 from value_object_pattern import process, validation
 from value_object_pattern.usables import StringValueObject
@@ -1455,6 +1456,21 @@ def test_simple_url_to_criteria_converter_rejects_value_position_above_max_in_va
         SimpleUrlToCriteriaConverter.convert(
             url='?email_in[2]=a@example.com',
             max_in_values=2,
+            valid_fields=['email'],
+            valid_operators=[Operator.IN],
+        )
+
+
+@mark.unit_testing
+def test_simple_url_to_criteria_converter_rejects_value_position_beyond_integer_conversion_limit() -> None:
+    position = '1' + StringMother.numeric(min_length=4300, max_length=5000)
+
+    with assert_raises(
+        expected_exception=IntegrityError,
+        match=rf'^SimpleUrlToCriteriaConverter value position <<<email_in\[{position}\]>>> exceeds maximum limit of <<<100>>>\.$',  # noqa: E501
+    ):
+        SimpleUrlToCriteriaConverter.convert(
+            url=f'?email_in[{position}]=a@example.com',
             valid_fields=['email'],
             valid_operators=[Operator.IN],
         )

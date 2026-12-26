@@ -408,8 +408,11 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         if key not in cls._NUMBERED_KEYS or not (position_string.isascii() and position_string.isdigit()):
             raise IntegrityError(message=f'UrlToCriteriaConverter filter parameter <<<{name}>>> is malformed.')
 
-        position = int(position_string)
-        cls._ensure_index_below_limit(index=position, limit=max_in_values, resource=f'value position <<<{name}>>>')
+        position = cls._parse_index_below_limit(
+            digits=position_string,
+            limit=max_in_values,
+            resource=f'value position <<<{name}>>>',
+        )
         positions = entry.setdefault(key, {})
         if not isinstance(positions, dict):
             raise IntegrityError(message=f'UrlToCriteriaConverter filter <<<{path}>>> cannot mix numbered value positions with comma-separated values.')  # noqa: E501  # fmt: skip
@@ -640,10 +643,7 @@ class UrlToCriteriaConverter(BaseUrlConverter):
         if not (segment.isascii() and segment.isdigit()):
             return segment
 
-        index = int(segment)
-        cls._ensure_index_below_limit(index=index, limit=max_filters, resource=f'where index <<<{name}>>>')
-
-        return index
+        return cls._parse_index_below_limit(digits=segment, limit=max_filters, resource=f'where index <<<{name}>>>')
 
     @classmethod
     @override

@@ -428,8 +428,11 @@ class SimpleUrlToCriteriaConverter(BaseUrlConverter):
                 entry[kind] = list(values)
                 continue
 
-            position = int(position_string)
-            cls._ensure_index_below_limit(index=position, limit=max_in_values, resource=f'value position <<<{name}>>>')
+            position = cls._parse_index_below_limit(
+                digits=position_string,
+                limit=max_in_values,
+                resource=f'value position <<<{name}>>>',
+            )
             positions = entry.setdefault(kind, {})
             if not isinstance(positions, dict):
                 raise IntegrityError(message=f'SimpleUrlToCriteriaConverter filter <<<{key}>>> cannot mix numbered value positions with comma-separated values.')  # noqa: E501  # fmt: skip
