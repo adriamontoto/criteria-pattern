@@ -57,7 +57,7 @@ Issues = 'https://github.com/adriamontoto/criteria-pattern/issues'
 coverage = ['coverage[toml]>=7.0.0', 'smokeshow>=0.5.0']
 develop = ['pre-commit>=3.1.0']
 format = ['ruff>=0.11.10']
-lint = ['ruff>=0.11.10', 'ty>=0.0.77', { include-group = 'test' }]
+lint = ['ruff>=0.11.10', 'ty>=0.0.115', { include-group = 'test' }]
 # TODO: Remove the pin when python-semantic-release supports click>=8.3.3 (PYSEC-2026-2132).
 release = ['build>=1.2.2', 'python-semantic-release==10.7.0']
 test = [
@@ -210,7 +210,7 @@ combine-as-imports = true
 missing-override-decorator = 'error'
 missing-type-argument = 'error'
 possibly-unresolved-reference = 'warn'
-unsound-return-statement = 'error'
+unsound-return = 'error'
 
 
 [tool.semantic_release]

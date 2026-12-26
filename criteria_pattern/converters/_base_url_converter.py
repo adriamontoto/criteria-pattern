@@ -75,7 +75,7 @@ class BaseUrlConverter(BaseInputConverter):
             return int(values[0])
 
         except ValueError:
-            return values[0]  # type: ignore[ty:invalid-return-type]
+            return values[0]  # type: ignore[ty:invalid-explicit-return]
 
     @classmethod
     def _parse_page_size(cls, *, query_parameters: Mapping[str, Sequence[str]]) -> int | None:
@@ -96,7 +96,7 @@ class BaseUrlConverter(BaseInputConverter):
             return int(values[0])
 
         except ValueError:
-            return values[0]  # type: ignore[ty:invalid-return-type]
+            return values[0]  # type: ignore[ty:invalid-explicit-return]
 
     @classmethod
     def _build_field_reference(cls, *, name: str, fields_mapping: Mapping[str, str], path: str) -> FieldReference:
