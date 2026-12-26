@@ -9,10 +9,6 @@ exclude-newer-span = "P7D"
 [options.exclude-newer-package]
 object-mother-pattern = false
 value-object-pattern = false
-virtualenv = "2026-10-23T00:00:00Z"
-
-[manifest]
-constraints = [{ name = "virtualenv", specifier = "==21.14.13" }]
 
 [[package]]
 name = "annotated-doc"
@@ -431,14 +427,14 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "typing-extensions", marker = "python_full_version < '3.12'", specifier = ">=4.4.0" },
-    { name = "value-object-pattern", specifier = ">=1.41.0" },
+    { name = "value-object-pattern", specifier = ">=1.42.0" },
 ]
 
 [package.metadata.requires-dev]
 all = [
     { name = "build", specifier = ">=1.2.2" },
     { name = "coverage", extras = ["toml"], specifier = ">=7.0.0" },
-    { name = "object-mother-pattern", specifier = ">=3.6.0" },
+    { name = "object-mother-pattern", specifier = ">=3.17.0" },
     { name = "pre-commit", specifier = ">=3.1.0" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-randomly", specifier = ">=3.0.0" },
@@ -456,7 +452,7 @@ develop = [{ name = "pre-commit", specifier = ">=3.1.0" }]
 format = [{ name = "ruff", specifier = ">=0.11.10" }]
 lint = [
     { name = "coverage", extras = ["toml"], specifier = ">=7.0.0" },
-    { name = "object-mother-pattern", specifier = ">=3.6.0" },
+    { name = "object-mother-pattern", specifier = ">=3.17.0" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-randomly", specifier = ">=3.0.0" },
     { name = "ruff", specifier = ">=0.11.10" },
@@ -470,7 +466,7 @@ release = [
 ]
 test = [
     { name = "coverage", extras = ["toml"], specifier = ">=7.0.0" },
-    { name = "object-mother-pattern", specifier = ">=3.6.0" },
+    { name = "object-mother-pattern", specifier = ">=3.17.0" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-randomly", specifier = ">=3.0.0" },
     { name = "smokeshow", specifier = ">=0.5.0" },
@@ -505,18 +501,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/6a/ab/88d67f02024700b48cd8232579ad1316aa9df2272c63049c27cc094229d6/dotty_dict-1.3.1.tar.gz", hash = "sha256:4b016e03b8ae265539757a53eba24b9bfda506fb94fbce0bee843c6f05541a15", size = 7699, upload-time = "2022-07-09T18:50:57.727Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1a/91/e0d457ee03ec33d79ee2cd8d212debb1bc21dfb99728ae35efdb5832dc22/dotty_dict-1.3.1-py3-none-any.whl", hash = "sha256:5022d234d9922f13aa711b4950372a06a6d64cb6d6db9ba43d0ba133ebfce31f", size = 7014, upload-time = "2022-07-09T18:50:55.058Z" },
-]
-
-[[package]]
-name = "faker"
-version = "40.43.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/33/6c/b8793efc2f00a912ef17cf0b61b717cddf34607499efcb8a32238c119368/faker-40.43.0.tar.gz", hash = "sha256:02fae4327c03a4a6315e1b428a3878f435bfc276c93435ea349b95c0c9372361", size = 2032713, upload-time = "2026-10-09T20:06:29.652Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/81/ed/0d6d0d6467ae3d009fb82fb411867c7fcfeadbdd25602cab0d7a7963f400/faker-40.43.0-py3-none-any.whl", hash = "sha256:9dd7c0ddfaf30c842b05502d3cf641c135e0120a3a19047008ba8525b72953ed", size = 2069082, upload-time = "2026-10-09T20:06:27.166Z" },
 ]
 
 [[package]]
@@ -788,16 +772,16 @@ wheels = [
 
 [[package]]
 name = "object-mother-pattern"
-version = "3.16.0"
+version = "3.17.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "faker" },
-    { name = "python-dateutil" },
-    { name = "uuid6", marker = "python_full_version < '3.14'" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+    { name = "value-object-pattern" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7c/d1/27e3769e3660eb0aa853ed5675912ef57ac6be98113c08a5eb650bae2cd5/object_mother_pattern-3.16.0.tar.gz", hash = "sha256:3fb98f1554a03a055e4da8d282ee123fb456f29d97bb8033d8d6542f111d4750", size = 95486, upload-time = "2026-07-18T19:13:49.878Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7d/81/15b25c07b06e23c97a173ed67e053198b521acf7ecc603732f88a24d7728/object_mother_pattern-3.17.1.tar.gz", hash = "sha256:d0dfb95562966d40ef311a394507f3364d26652636adf14c2c30dff4f4572d3e", size = 139484, upload-time = "2026-12-26T10:48:10.65Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b1/38/c90eda1e0f141a70f4410b4a20f33f27897ae2a6d6373b5bf1be3a196652/object_mother_pattern-3.16.0-py3-none-any.whl", hash = "sha256:3f376afe6ed3591d5337e24699732926f01f295c9b62831708e464653f0ccd05", size = 156536, upload-time = "2026-07-18T19:13:48.381Z" },
+    { url = "https://files.pythonhosted.org/packages/10/8c/3b783b15d9bbba81d4de45ac4737bee92271122a6b59af059437f1da0e6a/object_mother_pattern-3.17.1-py3-none-any.whl", hash = "sha256:d85c7c97e0e6e18563a1cabe213d17502ad487823a5ba8e554ccd8866bf07975", size = 247728, upload-time = "2026-12-26T10:48:09.365Z" },
 ]
 
 [[package]]
@@ -1038,27 +1022,15 @@ wheels = [
 ]
 
 [[package]]
-name = "python-dateutil"
-version = "2.9.0.post0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "six" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/66/c0/0c8b6ad9f17a802ee498c46e004a0eb49bc148f2fd230864601a86dcf6db/python-dateutil-2.9.0.post0.tar.gz", hash = "sha256:37dd54208da7e1cd875388217d5e00ebd4179249f90fb72437e91a35459a0ad3", size = 342432, upload-time = "2024-03-01T18:36:20.211Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl", hash = "sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427", size = 229892, upload-time = "2024-03-01T18:36:18.57Z" },
-]
-
-[[package]]
 name = "python-discovery"
-version = "1.6.4"
+version = "1.9.15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "filelock" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f3/ee/cf608372c88ce2c136ee13c69ab6f667dbc0d0c1176af188b4ddc8853e66/python_discovery-1.6.4.tar.gz", hash = "sha256:bc70d31f0ec5de11eda13d4d64c16e24b3506a65984684f2b6c98cb83b2ea9df", size = 89883, upload-time = "2026-10-19T01:45:14.855Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/bb/5b/1d6f44ff97f88e99aa3aded23f86bf39b31344f5264624075d9e460a780c/python_discovery-1.9.15.tar.gz", hash = "sha256:8d15f34d9132be6d6c9aa3293f46a793341172c5f12aeefd591daa3adcc61d12", size = 158630, upload-time = "2026-12-18T23:31:10.6Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/91/1aa70d3dfcab0dbcf88a2cbc3bce7f7c69562287a90216e617eaa4937e25/python_discovery-1.6.4-py3-none-any.whl", hash = "sha256:530179cc51a1816d512b15635b3dc931295ae12efb183783ad31190a5d425d2b", size = 39385, upload-time = "2026-10-19T01:45:13.668Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/3e/143a040cc5e561e405a4843c36bfd69a6918eb5467bb901b1a0d7c39788f/python_discovery-1.9.15-py3-none-any.whl", hash = "sha256:00d778df9a6305af0e7dbbe86a5c383f9e6e7480e847b4d7fa0b7675f4c4a63f", size = 101520, upload-time = "2026-12-18T23:31:09.391Z" },
 ]
 
 [[package]]
@@ -1224,15 +1196,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/58/15/8b3609fd3830ef7b27b655beb4b4e9c62313a4e8da8c676e142cc210d58e/shellingham-1.5.4.tar.gz", hash = "sha256:8dbca0739d487e5bd35ab3ca4b36e11c4078f3a234bfce294b0a0291363404de", size = 10310, upload-time = "2023-10-24T04:13:40.426Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl", hash = "sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686", size = 9755, upload-time = "2023-10-24T04:13:38.866Z" },
-]
-
-[[package]]
-name = "six"
-version = "1.17.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/94/e7/b2c673351809dca68a0e064b6af791aa332cf192da575fd474ed7d6f16a2/six-1.17.0.tar.gz", hash = "sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81", size = 34031, upload-time = "2024-12-04T17:35:28.174Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl", hash = "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274", size = 11050, upload-time = "2024-12-04T17:35:26.475Z" },
 ]
 
 [[package]]
@@ -1463,29 +1426,20 @@ wheels = [
 ]
 
 [[package]]
-name = "uuid6"
-version = "2025.0.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ca/b7/4c0f736ca824b3a25b15e8213d1bcfc15f8ac2ae48d1b445b310892dc4da/uuid6-2025.0.1.tar.gz", hash = "sha256:cd0af94fa428675a44e32c5319ec5a3485225ba2179eefcf4c3f205ae30a81bd", size = 13932, upload-time = "2025-07-04T18:30:35.186Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3d/b2/93faaab7962e2aa8d6e174afb6f76be2ca0ce89fde14d3af835acebcaa59/uuid6-2025.0.1-py3-none-any.whl", hash = "sha256:80530ce4d02a93cdf82e7122ca0da3ebbbc269790ec1cb902481fa3e9cc9ff99", size = 6979, upload-time = "2025-07-04T18:30:34.001Z" },
-]
-
-[[package]]
 name = "value-object-pattern"
-version = "1.41.0"
+version = "1.42.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "typing-extensions", marker = "python_full_version < '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3e/c5/e8d3bb271d6f1da510628ed272ba6351026adeddd44f599411e7b30d9854/value_object_pattern-1.41.0.tar.gz", hash = "sha256:574db2305e55626c6b888d8eda50b2f835a7de2e8491d0a5e309b300be3a12a2", size = 135522, upload-time = "2026-11-07T17:06:36.243Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fe/69/13fee92f4b4220f3d67d4ca599abcc487397777988d5a0595d1999aff5c0/value_object_pattern-1.42.1.tar.gz", hash = "sha256:997977104c932a636ae6f947b07c1f3548d09959e632bcb2a9cb872d3a310d87", size = 164068, upload-time = "2026-12-26T22:33:39.772Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/93/d68c20b125ecd92b509f3303b93925480127c1847c30c044bf75ac365f4a/value_object_pattern-1.41.0-py3-none-any.whl", hash = "sha256:681834fcc97ca211c1cdfe7c89db7c1ceb6c6dbabcfa2e60ab0fdeb5dbfc0ee2", size = 270366, upload-time = "2026-11-07T17:06:34.651Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/44/43cdf5c0574ecef46452021eaa529fb9c0efee9a54bb21e6b0071bd3938b/value_object_pattern-1.42.1-py3-none-any.whl", hash = "sha256:0ab5517f9e6578f3fdcaa9b76e0c25a36908708685bc240bf61ac17145faf9c1", size = 314034, upload-time = "2026-12-26T22:33:38.48Z" },
 ]
 
 [[package]]
 name = "virtualenv"
-version = "21.14.13"
+version = "21.19.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "distlib" },
@@ -1494,9 +1448,9 @@ dependencies = [
     { name = "platformdirs" },
     { name = "python-discovery" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/70/aa/bff50daee0488e16d611258a9b6c5a1d0c9e128f8ca424e9f4e1c0444ef2/virtualenv-21.14.13.tar.gz", hash = "sha256:de5307ba4b9a0001d9c8ea02832d38f63ca432880f416c1bface61c4323fd905", size = 5570301, upload-time = "2026-10-22T20:10:16.952Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/fe/7ffc0db3b7c8b7e0dcfbfd5e4299022eaf6d49dcb826fd7fb3e614bce2ba/virtualenv-21.19.0.tar.gz", hash = "sha256:123b198e16bd4700b02c01513d1c3c4e97fb0efb19cdb76c434bb1a3585e9d05", size = 3071369, upload-time = "2026-12-18T00:03:13.501Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/a9/c10d8a44a29fb94a18b43fdf11f38caca53ae7c9406f11a72b1cb8f624f1/virtualenv-21.14.13-py3-none-any.whl", hash = "sha256:5fbb04138a4861580b78ba9110d529a26bc48fcc93c8ec36bc0202eeed96a788", size = 5557094, upload-time = "2026-10-22T20:10:15.096Z" },
+    { url = "https://files.pythonhosted.org/packages/03/a2/03d05e41314b1367e214637e4a0fd1d9da95f419fe79207302cb6f5635ea/virtualenv-21.19.0-py3-none-any.whl", hash = "sha256:184ab6a8b4653ad148ab9bedab2c8b5c79c83736b3a7ece1d5c629780cccbb5b", size = 3015050, upload-time = "2026-12-18T00:03:11.133Z" },
 ]
 
 [[package]]
