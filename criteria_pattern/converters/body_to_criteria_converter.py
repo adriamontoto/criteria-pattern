@@ -447,13 +447,11 @@ class BodyToCriteriaConverter(BaseInputConverter):
         parsed_value = cls._apply_field_rule(field=field, operator=operator, value=parsed_value, rule=rule)
 
         try:
-            return Filter.from_primitives(
-                primitives={
-                    'field': field,
-                    'operator': operator,
-                    'value': parsed_value,
-                    'ignore_case': filter_body.get('ignore_case', False),
-                },
+            return Filter(
+                field=field,
+                operator=operator,
+                value=parsed_value,
+                ignore_case=filter_body.get('ignore_case', False),
             )
 
         except IntegrityError as error:
@@ -688,11 +686,12 @@ class BodyToCriteriaConverter(BaseInputConverter):
             raw_field = order_body['field']
             field = fields_mapping.get(raw_field, raw_field) if isinstance(raw_field, str) else raw_field
             orders.append(
-                Order.from_primitives(
-                    primitives={
-                        'field': field,
-                        'direction': cls._parse_direction(value=order_body['direction'], index=index),
-                    }
+                Order(
+                    field=field,
+                    direction=cls._parse_direction(
+                        value=order_body['direction'],
+                        index=index,
+                    ),
                 )
             )
 
