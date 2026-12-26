@@ -3,6 +3,7 @@ Shared helpers for converters that build Criteria objects from request input.
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from functools import cache
 from typing import Any, ClassVar, cast
 
 from criteria_pattern import Criteria, FieldReference, Filter, Operator
@@ -73,15 +74,29 @@ class BaseInputConverter(BaseConverter):
         Returns:
             dict[str, Operator]: The normalized operator mapping.
         """
+        operator_mapping = dict(cls._default_operator_mapping())
+        for alias, operator in (mapping or {}).items():
+            operator_mapping[cls._normalize_operator_key(operator=alias)] = operator
+
+        return operator_mapping
+
+    @classmethod
+    @cache
+    def _default_operator_mapping(cls) -> dict[str, Operator]:
+        """
+        Build the normalized default operator alias mapping once per converter class.
+
+        Callers must copy the returned mapping before changing it, because the cached dictionary is shared.
+
+        Returns:
+            dict[str, Operator]: The normalized default operator mapping.
+        """
         operator_mapping = {
             cls._normalize_operator_key(operator=operator): operator for operator in cls._OPERATOR_MAPPING.values()
         }
         operator_mapping.update(
             {cls._normalize_operator_key(operator=alias): operator for alias, operator in cls._OPERATOR_MAPPING.items()}
         )
-
-        for alias, operator in (mapping or {}).items():
-            operator_mapping[cls._normalize_operator_key(operator=alias)] = operator
 
         return operator_mapping
 

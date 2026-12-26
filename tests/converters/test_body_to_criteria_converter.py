@@ -2,6 +2,7 @@ from re import escape
 from typing import Any, cast
 from uuid import UUID
 
+from object_mother_pattern.mothers import StringMother
 from pytest import mark, raises as assert_raises
 from value_object_pattern import process, validation
 from value_object_pattern.usables import StringValueObject
@@ -369,6 +370,29 @@ def test_body_to_criteria_converter_with_custom_operator_override() -> None:
     )
 
     assert criteria == expected
+
+
+@mark.unit_testing
+def test_body_to_criteria_converter_custom_operator_mapping_does_not_leak_into_later_calls() -> None:
+    field = StringMother.alpha()
+    value = StringMother.alpha()
+    body = {'filters': [{'field': field, 'operator': 'equal', 'value': value}]}
+
+    BodyToCriteriaConverter.convert(
+        body=body,
+        operator_mapping={'EQUAL': Operator.CONTAINS},
+        check_field_injection=False,
+        check_operator_injection=False,
+        check_direction_injection=False,
+    )
+    criteria = BodyToCriteriaConverter.convert(
+        body=body,
+        check_field_injection=False,
+        check_operator_injection=False,
+        check_direction_injection=False,
+    )
+
+    assert criteria.filters == [Filter(field=field, operator=Operator.EQUAL, value=value)]
 
 
 @mark.unit_testing
