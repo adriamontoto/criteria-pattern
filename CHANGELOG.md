@@ -2,6 +2,53 @@
 
 <!-- version list -->
 
+## v5.0.1 (2026-12-26)
+
+### 🐛 Bug Fixes
+
+- Reject oversized numeric URL indexes with IntegrityError
+  ([`426d978`](https://github.com/adriamontoto/criteria-pattern/commit/426d978eba247470e59038499a1a9aa474c2cf08))
+
+### 📦 Build System
+
+- Update dependencies to latest versions and clean up unused constraints
+  ([`f02ffb2`](https://github.com/adriamontoto/criteria-pattern/commit/f02ffb2b61bb2226d5e8d83b1cc19525f99d4cc8))
+
+- Update ty to 0.0.115 and rename its rules
+  ([`f1f9d90`](https://github.com/adriamontoto/criteria-pattern/commit/f1f9d90c83af4a00bcc8ba4cd24a17f6b90f0c5e))
+
+### 🤖 Continuous Integration
+
+- Bump the actions-minor-patch group with 2 updates
+  ([#189](https://github.com/adriamontoto/criteria-pattern/pull/189),
+  [`1694aff`](https://github.com/adriamontoto/criteria-pattern/commit/1694aff4b910f0f5920dcee1c2eb7293661459e3))
+
+- Bump the actions-minor-patch group with 2 updates
+  ([#187](https://github.com/adriamontoto/criteria-pattern/pull/187),
+  [`d265b62`](https://github.com/adriamontoto/criteria-pattern/commit/d265b6231b99c1e817ef70a1cbe4a99cb71a74be))
+
+- Commits do not trigger a release by themselves
+  ([`1f511e8`](https://github.com/adriamontoto/criteria-pattern/commit/1f511e8eb418d891b23290641483614952964a0f))
+
+### 📚 Documentation
+
+- Remove tests docstrings
+  ([`2a595cf`](https://github.com/adriamontoto/criteria-pattern/commit/2a595cf99aa7d0c5fa3c7e16bfdf38ea12222606))
+
+### 🚀 Performance Improvements
+
+- Cache normalized default operator mapping per converter class
+  ([`cb41ef7`](https://github.com/adriamontoto/criteria-pattern/commit/cb41ef73f8f3bace732bfb4dc3a544ed2284c9a3))
+
+- Check IN list size before converting values
+  ([`5220877`](https://github.com/adriamontoto/criteria-pattern/commit/52208778010b1532c1e5b6605d61ea1f356ba655))
+
+- Construct filters and orders directly in BodyToCriteriaConverter
+  ([`df1c9b1`](https://github.com/adriamontoto/criteria-pattern/commit/df1c9b10f1c86af1bd83be789b4be2d2fbaeb0fa))
+
+- Read left pagination once in composed criteria
+  ([`27aef02`](https://github.com/adriamontoto/criteria-pattern/commit/27aef02fc691b4049d291c77fd99f8ced241e0ce))
+
 ## v5.0.0 (2026-12-12)
 
 ### 🐛 Bug Fixes
