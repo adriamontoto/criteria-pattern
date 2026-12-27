@@ -74,7 +74,7 @@ SQL converters escape LIKE wildcard characters in bound values for:
 
 LIKE-based predicates escape wildcard characters in the bound pattern. PostgreSQL and SQLite escape with `\`; MySQL and MariaDB escape with `!`. SQLite case-insensitive searches compare the literal term directly.
 
-Enable `allow_ignore_case=True` only on body endpoints that should accept the boolean. Keep the operator and field allowlists active. Case-insensitive searches also keep the search terms bound and literal.
+Enable `allow_ignore_case=True` only on request converters for endpoints that should accept the flag. Keep the operator and field allowlists active. Case-insensitive searches also keep the search terms bound and literal.
 
 ## Identifier Quoting
 
@@ -128,8 +128,7 @@ Request converters apply `fields_mapping` before validating request fields. Ther
 
 SQL converters apply `columns_mapping` before validating criteria fields and order fields. Therefore `valid_columns` must contain mapped SQL column names, not only public names.
 
-For a `FieldReference`, apply both checks to every operand, including references inside range or membership values. For example, when a public `deadlineDatetime` maps to internal `deadline` and then to SQL `due_datetime`, allow `deadline` in `valid_fields` and `due_datetime` in `valid_columns`. Leaving the referenced field out of either allowlist rejects the
-comparison with the corresponding check enabled.
+For a `FieldReference`, apply both checks to every operand, including references inside range or membership values. For example, when a public `deadlineDatetime` maps to internal `deadline` and then to SQL `due_datetime`, allow `deadline` in `valid_fields` and `due_datetime` in `valid_columns`. Leaving the referenced field out of either allowlist rejects the comparison with the corresponding check enabled.
 
 Keep `columns_mapping` in repository code. Allowlist the backing SQL column in `valid_columns` and the exposed filter name in the request converter. Bindings include the configured top-level key or its encoded path and comparison values.
 

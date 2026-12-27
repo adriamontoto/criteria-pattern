@@ -16,6 +16,8 @@ Key paths:
 - `criteria_pattern/errors/`: package-specific integrity, validation, and bounds errors.
 - `criteria_pattern/models/testing/mothers/`: object mother helpers used by tests and downstream users.
 - `tests/`: pytest suite organized to mirror `criteria_pattern/`.
+- `docs/`: user guides for usage, converters, security, and testing.
+- `skills/criteria-pattern/`: installable Agent Skill that mirrors the public API and usage guidance.
 - `pyproject.toml`: package metadata and tool configuration.
 - `Makefile`: canonical local workflow.
 
@@ -59,8 +61,10 @@ There is no database, message broker, or application server to start.
 - Add or update tests for behavior changes.
 - For public API changes, update exports in `criteria_pattern/__init__.py` or package `__init__.py` files as needed.
 - For public API, converter, operator, direction, security, documentation, or release-behavior changes, update the
-  installable AI skill under `skills/criteria-pattern/`, update its evals when behavior changes, and regenerate
-  `skills/criteria-pattern.skill`.
+  installable AI skill under `skills/criteria-pattern/` in the same change.
+- Document every public name in both `docs/` and `skills/criteria-pattern/`, and in the root README where it fits. Keep
+  the README short and put complete references in the guides.
+- Run changed documentation examples and copy their real output into the `# >>>` comments.
 - Keep `criteria_pattern/py.typed` present so package typing remains advertised.
 - This repository includes `uv.lock`; keep it aligned with `pyproject.toml` and avoid unrelated lockfile churn.
 - `make clean` removes configured virtual environments, caches, coverage files, and generated output. Treat it as destructive and do not run it unless the task calls for cleanup.
@@ -100,6 +104,7 @@ Test conventions:
 
 - Tests live under `tests/` and mirror package structure.
 - Test files use `test_*.py` naming.
+- Test modules, functions, and helpers carry no docstrings; name each test after the behavior it checks.
 - Existing tests use `pytest.mark.unit_testing`.
 - Assertions are plain `assert`; Ruff permits `assert` in test files.
 - When asserting an exception, use `assert_raises(expected_exception=..., match=...)` to check its message as well.
@@ -117,10 +122,10 @@ Coverage is configured in `pyproject.toml` with branch coverage enabled for `cri
 The canonical style is defined in `pyproject.toml`.
 
 - Format with Ruff: `make format`
-- Lint and type-check with Ruff and mypy: `make lint`
+- Lint and type-check with Ruff and ty: `make lint`
 - Ruff line length is `120`.
 - Ruff format uses single quotes and spaces for indentation.
-- Mypy runs in strict mode.
+- Ty runs with the project rules configured in `pyproject.toml`.
 - Imports are sorted by Ruff/isort with `criteria_pattern` as first-party.
 - Public modules and classes use docstrings following the existing PEP 257 style.
 - Keep runtime code compatible with Python `>=3.11`.

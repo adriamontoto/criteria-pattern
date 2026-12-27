@@ -9,6 +9,7 @@ from criteria_pattern.converters import (
     CriteriaToMysqlConverter,
     CriteriaToPostgresqlConverter,
     CriteriaToSqliteConverter,
+    FilterFieldRule,
     SimpleUrlToCriteriaConverter,
     UrlToCriteriaConverter,
 )
@@ -48,6 +49,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     max_criteria_depth=32,
     max_in_values=100,
     max_operator_allowlist=len(Operator),
+    field_rules=None,
 )
 ```
 

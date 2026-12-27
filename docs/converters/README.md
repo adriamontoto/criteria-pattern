@@ -20,8 +20,8 @@ SQL converters return a `(query, parameters)` tuple.
 
 | Converter | Placeholder style | Parameters type | Identifier style |
 | --- | --- | --- | --- |
-| `CriteriaToPostgresqlConverter` | `%(parameter_0)s` | `dict[str, object]` | quotes table and column identifiers |
-| `CriteriaToMysqlConverter` | `%s` | `list[object]` | renders identifiers as provided |
+| `CriteriaToPostgresqlConverter` | `%(parameter_0)s` | `dict[str, object]` | quotes table and column identifiers with double quotes |
+| `CriteriaToMysqlConverter` | `%s` | `list[object]` | quotes table and column identifiers with backticks |
 | `CriteriaToMariadbConverter` | `%s` | `list[object]` | inherits MySQL behavior |
 | `CriteriaToSqliteConverter` | `:parameter_0` | `dict[str, object]` | quotes table and column identifiers |
 
@@ -42,7 +42,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 print(query)
 print(parameters)
-# >>> SELECT * FROM "users" WHERE "name" LIKE '%%' || %(parameter_0)s || '%%';
+# >>> SELECT * FROM "users" WHERE "name" LIKE '%%' || %(parameter_0)s || '%%' ESCAPE '\';
 # >>> {'parameter_0': 'Doe'}
 ```
 
@@ -55,11 +55,15 @@ Common SQL converter arguments:
 | `columns` | Columns to select, defaults to `['*']` |
 | `columns_mapping` | Maps criteria field names to SQL column names or JSON targets |
 | `valid_tables` | Allowed table names when table validation is enabled |
-| `valid_columns` | Allowed column and criteria field names when column/criteria validation is enabled |
+| `valid_columns` | Allowed SQL column names for selected columns, filters and orders, after `columns_mapping` |
 | `valid_operators` | Allowed filter operators |
 | `valid_directions` | Allowed order directions |
 | `max_page_size` | Upper bound for page size when pagination bounds validation is enabled |
 | `max_page_number` | Upper bound for page number when pagination bounds validation is enabled |
+| `max_criteria_depth` | Maximum nesting of composed criteria, defaults to 32 |
+| `max_in_values` | Maximum values in each membership or overlap list, defaults to 100 |
+| `max_operator_allowlist` | Maximum length of `valid_operators`, defaults to `len(Operator)` |
+| `field_rules` | Operators allowed for each field, see [per-field filter rules](#per-field-filter-rules) |
 
 Validation flags are enabled by default. Pass explicit `valid_*` allowlists for user-facing inputs:
 
@@ -153,6 +157,7 @@ Body operator aliases are intentionally forgiving. `UrlToCriteriaConverter` acce
 | `CONTAINS`, `STARTS_WITH`, `ENDS_WITH` | Matching string operators |
 | `BETWEEN`, `NOT_BETWEEN` | Range operators |
 | `IN`, `NOT_IN` | List operators |
+| `OVERLAPS`, `NOT_OVERLAPS` | Array overlap operators |
 | `IS_NULL`, `IS_NOT_NULL` | Null operators |
 
 You can add or override aliases. `UrlToCriteriaConverter.convert` takes the same `operator_mapping` argument:
@@ -236,7 +241,7 @@ criteria = SimpleUrlToCriteriaConverter.convert(
 )
 ```
 
-Common suffixes:
+Suffixes:
 
 | Suffix | Operator |
 | --- | --- |
@@ -250,6 +255,7 @@ Common suffixes:
 | `_between`, `_not_between` | Range operators |
 | `_in`, `_not_in` | List operators |
 | `_is_null`, `_is_not_null` | Null operators |
+| `_overlaps`, `_not_overlaps` | Array overlap operators |
 
 List and range operators can use comma-separated values or repeated query parameters:
 
@@ -262,6 +268,57 @@ criteria = SimpleUrlToCriteriaConverter.convert(
     valid_fields=['status', 'price'],
     valid_operators=[Operator.IN, Operator.BETWEEN],
 )
+```
+
+Examples of parsed parameters:
+
+| URL parameter | Parsed filter |
+| --- | --- |
+| `name=Doe` | `Filter(field='name', operator=Operator.EQUAL, value='Doe')` |
+| `name_eq=Doe` | `Filter(field='name', operator=Operator.EQUAL, value='Doe')` |
+| `status_ne=DELETED` | `Filter(field='status', operator=Operator.NOT_EQUAL, value='DELETED')` |
+| `price_gt=10` | `Filter(field='price', operator=Operator.GREATER, value=10)` |
+| `price_gte=10` | `Filter(field='price', operator=Operator.GREATER_OR_EQUAL, value=10)` |
+| `price_lt=100` | `Filter(field='price', operator=Operator.LESS, value=100)` |
+| `price_lte=100` | `Filter(field='price', operator=Operator.LESS_OR_EQUAL, value=100)` |
+| `email_contains=gmail.com` | `Filter(field='email', operator=Operator.CONTAINS, value='gmail.com')` |
+| `name_starts_with=Ad` | `Filter(field='name', operator=Operator.STARTS_WITH, value='Ad')` |
+| `email_ends_with=.com` | `Filter(field='email', operator=Operator.ENDS_WITH, value='.com')` |
+| `price_between=10,100` | `Filter(field='price', operator=Operator.BETWEEN, value=[10, 100])` |
+| `age_not_between=18&age_not_between=30` | `Filter(field='age', operator=Operator.NOT_BETWEEN, value=[18, 30])` |
+| `status_in=ACTIVE&status_in=PENDING` | `Filter(field='status', operator=Operator.IN, value=['ACTIVE', 'PENDING'])` |
+| `status_not_in=DELETED` | `Filter(field='status', operator=Operator.NOT_IN, value=['DELETED'])` |
+| `regions_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])` |
+| `regions_not_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])` |
+| `deleted_datetime_is_null=true` | `Filter(field='deleted_datetime', operator=Operator.IS_NULL, value=None)` |
+| `deleted_datetime_is_not_null=true` | `Filter(field='deleted_datetime', operator=Operator.IS_NOT_NULL, value=None)` |
+
+You can map public field names to internal field names:
+
+```python
+criteria = SimpleUrlToCriteriaConverter.convert(
+    url='https://api.example.com/users?full_name_contains=Doe',
+    fields_mapping={'full_name': 'name'},
+    valid_fields=['name'],
+    valid_operators=[Operator.CONTAINS],
+)
+
+print(criteria.filters[0].field, criteria.filters[0].operator, criteria.filters[0].value)
+# >>> name CONTAINS Doe
+```
+
+You can also extend or override URL suffixes:
+
+```python
+criteria = SimpleUrlToCriteriaConverter.convert(
+    url='https://api.example.com/users?created_datetime_after=2026-05-18',
+    suffix_operator_mapping={'after': Operator.GREATER},
+    valid_fields=['created_datetime'],
+    valid_operators=[Operator.GREATER],
+)
+
+print(criteria.filters[0].field, criteria.filters[0].operator, criteria.filters[0].value)
+# >>> created_datetime GREATER 2026-05-18
 ```
 
 With `allow_ignore_case=True`, the reserved `ignore_case` parameter lists fields whose filters compare text without regard to case, for example `name_contains=macbook&ignore_case=name`. Use a comma-separated list or repeat the parameter. Values of those filters stay literal text. `ignore_case_fields` limits which mapped fields may be listed, and every listed field must have a filter in the URL. Because `ignore_case` is reserved, it cannot be used as a field name.
@@ -278,8 +335,8 @@ Request converters use `fields_mapping` to translate public field names into int
 criteria = BodyToCriteriaConverter.convert(
     body={'filters': [{'field': 'full_name', 'operator': 'contains', 'value': 'Doe'}]},
     fields_mapping={'full_name': 'name'},
-    check_field_injection=True,
     valid_fields=['name'],
+    valid_operators=[Operator.CONTAINS],
 )
 ```
 

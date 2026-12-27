@@ -68,6 +68,8 @@ filtered_criteria = CriteriaMother.with_filters(
 random_criteria = CriteriaMother.create()
 ```
 
+`CriteriaMother` also has `with_orders()`, `with_pagination()` and `without_pagination()`.
+
 ## Testing Converters
 
 When testing SQL or URL converter behavior:
@@ -91,7 +93,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     valid_operators=[Operator.CONTAINS],
 )
 
-assert query == 'SELECT * FROM "users" WHERE "name" LIKE \'%%\' || %(parameter_0)s || \'%%\';'
+assert query == 'SELECT * FROM "users" WHERE "name" LIKE \'%%\' || %(parameter_0)s || \'%%\' ESCAPE \'\\\';'
 assert parameters == {'parameter_0': 'Doe'}
 ```
 

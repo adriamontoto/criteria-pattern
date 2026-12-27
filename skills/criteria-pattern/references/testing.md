@@ -52,14 +52,13 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     valid_tables=['users'],
     valid_columns=['name'],
     valid_operators=[Operator.CONTAINS],
-    check_direction_injection=False,
 )
 
 assert query == 'SELECT * FROM "users" WHERE "name" LIKE \'%%\' || %(parameter_0)s || \'%%\' ESCAPE \'\\\';'
 assert parameters == {'parameter_0': 'Doe'}
 ```
 
-If a criteria has no orders, either pass `valid_directions=[Direction.ASC, Direction.DESC]` or disable direction checks in focused tests. For public-path integration tests, prefer passing the explicit allowlist.
+A criteria without orders does not need `valid_directions`. When it has orders, pass the explicit allowlist instead of disabling the check.
 
 ## Security Regression Tests
 
@@ -93,11 +92,11 @@ Useful cases:
 
 ## Package Maintenance Tests
 
-When changing package behavior, update skill evals too:
+When changing package behavior, update the matching reference and guide too:
 
-- Operator changes should update operator docs and at least one eval that asks for the operator list.
-- Converter default/signature changes should update converter docs and at least one secure conversion eval.
-- Security changes should update security docs and at least one rejected-input eval.
+- Operator changes: `references/operators-and-directions.md` and `docs/usage/README.md`.
+- Converter default or signature changes: `references/converters.md` and `docs/converters/README.md`.
+- Security changes: `references/security.md` and `docs/security/README.md`.
 
 Run normal project verification for package code changes:
 
@@ -108,4 +107,4 @@ make test
 make coverage
 ```
 
-For documentation-only skill updates, validate the skill and run the skill eval loop instead.
+For documentation-only skill updates, run the changed examples and compare their output with the documented output.

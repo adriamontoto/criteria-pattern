@@ -15,7 +15,7 @@ Structural limits also apply by default:
 - SQL converters cap boolean composition depth at `32` (`max_criteria_depth`) and `IN` list size at `100` (`max_in_values`).
 - Explicit `valid_operators` allowlists are capped by `max_operator_allowlist`, which defaults to `len(Operator)` (currently 22).
 - Pagination validation defaults to `max_page_size=1000` and `max_page_number=10000` unless you pass tighter limits.
-- Literal text searches keep `%` and `_` literal. LIKE-based predicates escape them in the bound pattern.
+- Text searches, including `LIKE`, keep `%` and `_` literal. LIKE-based predicates escape them in the bound pattern.
 
 SQL converters also quote identifiers in generated SQL:
 
@@ -108,7 +108,7 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
 
 ## Request Converter Validation
 
-Enable request converter checks when the client controls fields, operators, directions or pagination.
+Request converter checks are enabled by default. Pass the allowlists and limits for the fields, operators, directions and pagination the client controls.
 
 ```python
 criteria = BodyToCriteriaConverter.convert(
@@ -132,7 +132,7 @@ Request converters validate after applying `fields_mapping`, so `valid_fields` s
 
 ## SQL Converter Validation
 
-Enable SQL converter checks when table names, selected columns or criteria fields might be affected by request data.
+SQL converter checks are also enabled by default. Keep them on when request data can affect table names, selected columns or criteria fields.
 
 ```python
 query, parameters = CriteriaToPostgresqlConverter.convert(
@@ -162,9 +162,10 @@ For field-to-field comparisons, validate every operand. Include all mapped field
 
 Keep `columns_mapping` in repository configuration. For a JSON filter, allowlist its backing column in `valid_columns` and its public field name in the request converter's `valid_fields`. The SQL converter binds the configured top-level key or its encoded path and the comparison values as driver parameters.
 
-Set `allow_ignore_case=True` only on body endpoints that should accept the flag. Keep the existing field and
+Set `allow_ignore_case=True` only on request converters for endpoints that should accept the flag. Keep the existing field and
 operator allowlists on the request converter and the SQL converter. The body converter accepts an explicit JSON
-boolean on each opted-in filter.
+boolean on each opted-in filter, `UrlToCriteriaConverter` accepts `filters[n][ignore_case]=true`, and
+`SimpleUrlToCriteriaConverter` accepts `ignore_case=name`.
 
 ## Operator Allowlisting
 

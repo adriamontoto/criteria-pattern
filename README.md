@@ -20,17 +20,15 @@
     </a>
 </p>
 
-The **Criteria Pattern** is a Python 🐍 package that simplifies and standardizes criteria based filtering 🤏🏻, validation and selection. This package provides a set of prebuilt 👷🏻 objects and utilities that you can drop into your existing projects and not have to implement yourself.
-
-These utilities 🛠️ are useful when you need complex filtering logic. It also enforces 👮🏻 best practices so all your filtering processes follow a uniform standard.
-
-Easy to install and integrate, this is a must have for any Python developer looking to simplify their workflow, enforce design patterns and use the full power of modern ORMs and SQL 🗄️ in their projects 🚀.
+The **Criteria Pattern** is a Python 🐍 package for describing filters, sorting and pagination as typed, composable objects 🤏🏻. Build a criteria in code or parse it from a request body or URL, then convert it to parameterized SQL for PostgreSQL, MySQL, MariaDB or SQLite 🗄️. Allowlist validation is enabled by default, so an endpoint only accepts the fields, operators and directions you list.
 <br><br>
 
 ## Table of Contents
 
 - [📥 Installation](#installation)
 - [📚 Documentation](#documentation)
+- [⚡ Quick Start](#quick-start)
+- [🤔 Why Criteria?](#why-criteria)
 - [✨ Features](#features)
 - [💻 Utilization](#utilization)
   - [🧱 Core Concepts](#core-concepts)
@@ -78,11 +76,106 @@ Review the skill source in [`skills/criteria-pattern`](skills/criteria-pattern) 
 
 The root README is the entry point. Deeper guides live in this repository and are linked here:
 
+- [`📚 Documentation Hub`](docs/README.md): Guide index, public imports and recommended flow.
 - [`🧱 Usage Guide`](docs/usage/README.md): Core models, composition rules, operators and pagination.
 - [`🔄 Converter Guide`](docs/converters/README.md): SQL converters, request converters, placeholder styles and mapping.
 - [`🔐 Security Guide`](docs/security/README.md): User-facing criteria safety and injection prevention.
 - [`🧪 Testing Guide`](docs/testing/README.md): Object mother helpers and testing recommendations.
 - [`AI Skill`](skills/criteria-pattern/SKILL.md): Installable skill package that teaches AI agents how to use Criteria Pattern safely.
+
+<p align="right">
+    <a href="#readme-top">🔼 Back to top</a>
+</p><br><br>
+
+<a name="quick-start"></a>
+
+## ⚡ Quick Start
+
+Parse a request body, convert it to SQL and run it. This example uses the standard library `sqlite3` driver, so you can paste it into a Python shell:
+
+```python
+import sqlite3
+
+from criteria_pattern import Direction, Operator
+from criteria_pattern.converters import BodyToCriteriaConverter, CriteriaToSqliteConverter
+
+connection = sqlite3.connect(':memory:')
+connection.execute('CREATE TABLE users (name TEXT, age INTEGER)')
+connection.executemany('INSERT INTO users VALUES (?, ?)', [('Ada', 36), ('Alan', 41), ('Tim', 12)])
+
+criteria = BodyToCriteriaConverter.convert(
+    body={
+        'filters': [{'field': 'age', 'operator': 'gte', 'value': 18}],
+        'orders': [{'field': 'name', 'direction': 'desc'}],
+        'page_size': 10,
+    },
+    valid_fields=['name', 'age'],
+    valid_operators=[Operator.GREATER_OR_EQUAL],
+    valid_directions=[Direction.ASC, Direction.DESC],
+)
+
+query, parameters = CriteriaToSqliteConverter.convert(
+    criteria=criteria,
+    table='users',
+    columns=['name', 'age'],
+    valid_columns=['name', 'age'],
+    valid_operators=[Operator.GREATER_OR_EQUAL],
+    valid_directions=[Direction.ASC, Direction.DESC],
+)
+
+print(query)
+# >>> SELECT "name", "age" FROM "users" WHERE "age" >= :parameter_0 ORDER BY "name" DESC LIMIT :limit_1;
+print(parameters)
+# >>> {'parameter_0': 18, 'limit_1': 10}
+print(connection.execute(query, parameters).fetchall())
+# >>> [('Alan', 41), ('Ada', 36)]
+```
+
+<p align="right">
+    <a href="#readme-top">🔼 Back to top</a>
+</p><br><br>
+
+<a name="why-criteria"></a>
+
+## 🤔 Why Criteria?
+
+Search endpoints tend to grow one optional argument per filter, and each argument adds a branch that builds SQL by hand:
+
+```python
+def search_users(status: str | None = None, minimum_age: int | None = None) -> tuple[str, list[object]]:
+    conditions: list[str] = []
+    parameters: list[object] = []
+
+    if status is not None:
+        conditions.append('status = %s')
+        parameters.append(status)
+
+    if minimum_age is not None:
+        conditions.append('age >= %s')
+        parameters.append(minimum_age)
+
+    where = f' WHERE {" AND ".join(conditions)}' if conditions else ''
+
+    return f'SELECT * FROM users{where}', parameters
+```
+
+With a criteria, the repository method takes one argument, and a new filter does not change its signature:
+
+```python
+from criteria_pattern import Criteria, Operator
+from criteria_pattern.converters import CriteriaToMysqlConverter
+
+
+def search_users(criteria: Criteria) -> tuple[str, list[object]]:
+    return CriteriaToMysqlConverter.convert(
+        criteria=criteria,
+        table='users',
+        valid_columns=['status', 'age'],
+        valid_operators=[Operator.EQUAL, Operator.GREATER_OR_EQUAL],
+    )
+```
+
+Use a criteria when filters are optional, combined at runtime, or chosen by a client. Write plain SQL when a query is fixed, or when it needs joins, grouping or aggregates: the SQL converters only render `SELECT` queries over one table.
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
@@ -96,12 +189,16 @@ The root README is the entry point. Deeper guides live in this repository and ar
 
 - 🧱 **Composable criteria objects** with filters, orders, page size and page number.
 - 🔗 **Boolean composition** with `&`, `|` and `~` for `AND`, `OR` and `NOT` logic.
-- 🔎 **22 filter operators** covering equality, comparison, pattern matching, ranges, null checks and list membership.
+- 🔎 **22 filter operators** covering equality, comparison, text matching, ranges, null checks, list membership and array overlap.
+- 🔡 **Case-insensitive text matching** per filter with `ignore_case=True`.
+- ↔️ **Column comparisons** on the same row with `FieldReference`.
+- 🧬 **JSON text filters and sorting** on top-level keys with `JsonField`.
 - ↕️ **Ordering primitives** with duplicate order-field protection.
 - 📄 **Pagination primitives** that enforce positive integer values and consistent page-number usage.
 - 🗄️ **SQL converters** for PostgreSQL, MySQL, MariaDB and SQLite.
 - 🧾 **Request converters** for decoded request bodies, structured URL queries and compact suffix-based URL queries.
 - 🛡️ **Security-oriented allowlist validation** for tables, columns, fields, operators, directions and pagination bounds.
+- 🎯 **Per-field rules** with `FilterFieldRule` to limit operators and parse values, including with value objects.
 - 🧰 **Field and operator mapping** so public API names can be translated to internal model or database names.
 - 🧪 **Object mother testing helpers** for downstream projects that want realistic criteria fixtures.
 
@@ -188,8 +285,8 @@ Pagination is optional. `page_size` can be used alone for `LIMIT`, while `page_n
 | `GREATER_OR_EQUAL` | Field is greater than or equal to value | scalar |
 | `LESS` | Field is less than value | scalar |
 | `LESS_OR_EQUAL` | Field is less than or equal to value | scalar |
-| `LIKE` | SQL-like pattern match | scalar pattern |
-| `NOT_LIKE` | SQL-like pattern negation | scalar pattern |
+| `LIKE` | Field matches the whole value; `%` and `_` are escaped | scalar |
+| `NOT_LIKE` | Field does not match the whole value; `%` and `_` are escaped | scalar |
 | `CONTAINS` | Field contains value | scalar |
 | `NOT_CONTAINS` | Field does not contain value | scalar |
 | `STARTS_WITH` | Field starts with value | scalar |
@@ -204,6 +301,8 @@ Pagination is optional. `page_size` can be used alone for `LIMIT`, while `page_n
 | `NOT_IN` | Field is not one of many values | one or more values |
 | `OVERLAPS` | Array field shares at least one value with the requested list | one or more values |
 | `NOT_OVERLAPS` | Array field shares no values with the requested list | one or more values |
+
+Use `CONTAINS`, `STARTS_WITH` or `ENDS_WITH` for partial matches. Use `IS_NULL` to find nulls: `EQUAL` with `None` renders `= NULL`, which matches no rows.
 
 Set `ignore_case=True` on a `Filter` for literal text equality, substring, prefix, suffix, membership, and array overlap, including their negations. See [case-insensitive text matching](docs/usage/README.md#case-insensitive-text-matching).
 
@@ -264,8 +363,8 @@ The safest user-facing flow is:
 1. Keep allowlists in application code, not in request data.
 2. Parse request input with `BodyToCriteriaConverter`, `UrlToCriteriaConverter` or `SimpleUrlToCriteriaConverter`.
 3. Map public field names to internal field or column names with `fields_mapping`.
-4. Enable field, operator, direction and pagination validation in the request converter.
-5. Enable table, column, criteria, operator, direction and pagination validation again in the SQL converter.
+4. Pass the field, operator, direction and pagination limits to the request converter.
+5. Pass the table, column, operator, direction and pagination limits again to the SQL converter.
 
 ```python
 from criteria_pattern import Direction, Operator
@@ -287,10 +386,6 @@ valid_directions = [Direction.DESC]
 criteria = BodyToCriteriaConverter.convert(
     body=body,
     fields_mapping=fields_mapping,
-    check_field_injection=True,
-    check_operator_injection=True,
-    check_direction_injection=True,
-    check_pagination_bounds=True,
     valid_fields=valid_fields,
     valid_operators=valid_operators,
     valid_directions=valid_directions,
@@ -302,12 +397,6 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     criteria=criteria,
     table='users',
     columns=['id', 'name', 'created_datetime'],
-    check_table_injection=True,
-    check_column_injection=True,
-    check_criteria_injection=True,
-    check_operator_injection=True,
-    check_direction_injection=True,
-    check_pagination_bounds=True,
     valid_tables=['users'],
     valid_columns=['id', 'name', 'created_datetime'],
     valid_operators=valid_operators,
@@ -327,7 +416,7 @@ This keeps the public API flexible while ensuring SQL identifiers and query beha
 
 ### 🛡️ SQL Conversion And Safety
 
-Filter values are parameterized, which protects the values passed to predicates. Identifier validation is separate and must be enabled explicitly when identifiers can be influenced by users.
+Filter values are bound as parameters. Identifiers are checked against allowlists, and these checks are enabled by default. Use `columns_mapping` when criteria field names differ from your database column names:
 
 ```python
 from criteria_pattern import Criteria, Direction, Filter, Operator, Order
@@ -346,14 +435,8 @@ query, parameters = CriteriaToPostgresqlConverter.convert(
     table='users',
     columns=['id', 'name', 'email'],
     columns_mapping={'public_name': 'name'},
-    check_table_injection=True,
-    check_column_injection=True,
-    check_criteria_injection=True,
-    check_operator_injection=True,
-    check_direction_injection=True,
-    check_pagination_bounds=True,
     valid_tables=['users'],
-    valid_columns=['id', 'name', 'email', 'created_datetime', 'public_name'],
+    valid_columns=['id', 'name', 'email', 'created_datetime'],
     valid_operators=[Operator.CONTAINS],
     valid_directions=[Direction.DESC],
     max_page_size=100,
@@ -366,7 +449,7 @@ print(parameters)
 # >>> {'parameter_0': 'Doe', 'limit_1': 20, 'offset_2': 20}
 ```
 
-Use `columns_mapping` when your public API fields should not expose your database column names directly. When `check_criteria_injection` is enabled, include the accepted public criteria field names in `valid_columns` too.
+The mapping is applied before validation, so `valid_columns` contains database column names such as `name`, not the criteria field name `public_name`.
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>
@@ -399,10 +482,6 @@ body = {
 criteria = BodyToCriteriaConverter.convert(
     body=body,
     fields_mapping={'full_name': 'name'},
-    operator_mapping={'after': Operator.GREATER},
-    check_field_injection=True,
-    check_operator_injection=True,
-    check_direction_injection=True,
     valid_fields=['name', 'status', 'price', 'created_datetime'],
     valid_operators=[Operator.CONTAINS, Operator.IN, Operator.BETWEEN],
     valid_directions=[Direction.DESC],
@@ -503,6 +582,8 @@ query, parameters = service.build_query(only_active=True, corporate_domain='@acm
 
 print(query)
 print(parameters)
+# >>> SELECT * FROM "users" WHERE (("tenant_id" = %(parameter_0)s AND "email" LIKE '%%' || %(parameter_1)s ESCAPE '\') AND "is_active" = %(parameter_2)s) ORDER BY "created_datetime" DESC;
+# >>> {'parameter_0': 'tenant_123', 'parameter_1': '@acme.com', 'parameter_2': True}
 ```
 
 <p align="right">
@@ -536,69 +617,7 @@ print(criteria.page_size, criteria.page_number)
 # >>> 20 1
 ```
 
-Common suffixes:
-
-| URL parameter | Parsed filter |
-| --- | --- |
-| `name=Doe` | `Filter(field='name', operator=Operator.EQUAL, value='Doe')` |
-| `name_eq=Doe` | `Filter(field='name', operator=Operator.EQUAL, value='Doe')` |
-| `status_ne=DELETED` | `Filter(field='status', operator=Operator.NOT_EQUAL, value='DELETED')` |
-| `price_gt=10` | `Filter(field='price', operator=Operator.GREATER, value=10)` |
-| `price_gte=10` | `Filter(field='price', operator=Operator.GREATER_OR_EQUAL, value=10)` |
-| `price_lt=100` | `Filter(field='price', operator=Operator.LESS, value=100)` |
-| `price_lte=100` | `Filter(field='price', operator=Operator.LESS_OR_EQUAL, value=100)` |
-| `email_contains=gmail.com` | `Filter(field='email', operator=Operator.CONTAINS, value='gmail.com')` |
-| `name_starts_with=Ad` | `Filter(field='name', operator=Operator.STARTS_WITH, value='Ad')` |
-| `email_ends_with=.com` | `Filter(field='email', operator=Operator.ENDS_WITH, value='.com')` |
-| `price_between=10,100` | `Filter(field='price', operator=Operator.BETWEEN, value=[10, 100])` |
-| `age_not_between=18&age_not_between=30` | `Filter(field='age', operator=Operator.NOT_BETWEEN, value=[18, 30])` |
-| `status_in=ACTIVE&status_in=PENDING` | `Filter(field='status', operator=Operator.IN, value=['ACTIVE', 'PENDING'])` |
-| `status_not_in=DELETED` | `Filter(field='status', operator=Operator.NOT_IN, value=['DELETED'])` |
-| `regions_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.OVERLAPS, value=['spain', 'andorra'])` |
-| `regions_not_overlaps=spain,andorra` | `Filter(field='regions', operator=Operator.NOT_OVERLAPS, value=['spain', 'andorra'])` |
-| `deleted_datetime_is_null=true` | `Filter(field='deleted_datetime', operator=Operator.IS_NULL, value=None)` |
-| `deleted_datetime_is_not_null=true` | `Filter(field='deleted_datetime', operator=Operator.IS_NOT_NULL, value=None)` |
-
-Comma-separated values are also supported for list operators:
-
-```python
-criteria = SimpleUrlToCriteriaConverter.convert(
-    url='https://api.example.com/users?status_in=ACTIVE,PENDING,BLOCKED',
-    valid_fields=['status'],
-    valid_operators=[Operator.IN],
-)
-
-print(criteria.filters[0].value)
-# >>> ['ACTIVE', 'PENDING', 'BLOCKED']
-```
-
-You can map public field names to internal field names:
-
-```python
-criteria = SimpleUrlToCriteriaConverter.convert(
-    url='https://api.example.com/users?full_name_contains=Doe',
-    fields_mapping={'full_name': 'name'},
-    valid_fields=['name'],
-    valid_operators=[Operator.CONTAINS],
-)
-
-print(criteria.filters[0].field, criteria.filters[0].operator, criteria.filters[0].value)
-# >>> name CONTAINS Doe
-```
-
-You can also extend or override URL suffixes:
-
-```python
-criteria = SimpleUrlToCriteriaConverter.convert(
-    url='https://api.example.com/users?created_datetime_after=2026-05-18',
-    suffix_operator_mapping={'after': Operator.GREATER},
-    valid_fields=['created_datetime'],
-    valid_operators=[Operator.GREATER],
-)
-
-print(criteria.filters[0].field, criteria.filters[0].operator, criteria.filters[0].value)
-# >>> created_datetime GREATER 2026-05-18
-```
+See the [converter guide](docs/converters/README.md#simpleurltocriteriaconverter) for every suffix, list values, field mapping and custom suffixes.
 
 <p align="right">
     <a href="#readme-top">🔼 Back to top</a>

@@ -48,7 +48,7 @@ Useful properties and methods:
 | `criteria.clean_orders()` | Mutates the criteria, clears orders, and returns the same instance. |
 | `criteria.clean_pagination()` | Mutates the criteria, clears pagination, and returns the same instance. |
 | `criteria.to_primitives()` | Inherited value-object serializer. Use tests to confirm exact enum representation. |
-| `Criteria.from_primitives(...)` | Inherited constructor helper used by tests and downstream code. |
+| `Criteria.from_primitives(...)` | Builds a criteria from primitives, including filter and order dictionaries. It checks no allowlists and does not restore `FieldReference` values or criteria composed more than one level deep. |
 
 `page_size` without `page_number` is valid. `page_number` without `page_size` raises `IntegrityError`.
 
@@ -135,7 +135,7 @@ Properties:
 | `field` | Returns a string. |
 | `direction` | Returns `'ASC'` or `'DESC'`. |
 
-`Orders` rejects duplicate order fields so `ORDER BY` output stays deterministic.
+`Orders` rejects duplicate order fields within one `Criteria`. Composed criteria do not check duplicates across both sides.
 
 ## Pagination Value Objects
 

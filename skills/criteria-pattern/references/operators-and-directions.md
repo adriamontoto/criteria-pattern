@@ -18,8 +18,8 @@ from criteria_pattern import Direction, Operator
 | `Operator.GREATER_OR_EQUAL` | scalar | `>=` |
 | `Operator.LESS` | scalar | `<` |
 | `Operator.LESS_OR_EQUAL` | scalar | `<=` |
-| `Operator.LIKE` | scalar pattern | `LIKE value ESCAPE '\'` |
-| `Operator.NOT_LIKE` | scalar pattern | `NOT LIKE value ESCAPE '\'` |
+| `Operator.LIKE` | scalar, wildcards escaped | `LIKE value ESCAPE '\'` |
+| `Operator.NOT_LIKE` | scalar, wildcards escaped | `NOT LIKE value ESCAPE '\'` |
 | `Operator.CONTAINS` | scalar | `LIKE '%value%' ESCAPE '\'` |
 | `Operator.NOT_CONTAINS` | scalar | `NOT LIKE '%value%' ESCAPE '\'` |
 | `Operator.STARTS_WITH` | scalar | `LIKE 'value%' ESCAPE '\'` |
@@ -36,6 +36,10 @@ from criteria_pattern import Direction, Operator
 | `Operator.NOT_OVERLAPS` | non-empty homogeneous scalar list | arrays share no elements |
 
 PostgreSQL and SQLite use `ESCAPE '\'` as shown. MySQL and MariaDB use `ESCAPE '!'` and build wildcards with `CHAR(37 USING ascii)`, so the SQL is valid with or without `NO_BACKSLASH_ESCAPES` and safe for drivers that interpolate `%s`.
+
+`LIKE` escapes `%` and `_` in the value, so it compares the whole field value. Use `CONTAINS`, `STARTS_WITH`, or `ENDS_WITH` for partial matches. `EQUAL` with `None` renders `= NULL` and matches no rows; use `IS_NULL`.
+
+`Operator` methods classify members: `is_range()`, `is_membership()`, `is_overlap()`, `is_null_check()`, `accepts_reference_list()` (range and membership), and `supports_ignore_case()`.
 
 The base `Filter` model stores the value as supplied. Request converters normalize value shapes for range, list, null, boolean, numeric, and null-like strings.
 
