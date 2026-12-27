@@ -258,5 +258,6 @@ clean: # It cleans up the project, removing the virtual environment and some fil
 	$(call quiet, rm -rf coverage)
 	$(call quiet, rm -rf coverage.xml)
 	$(call quiet, rm -rf htmlcov)
+	$(call quiet, rm -rf dist)
 
 	@echo -e "\n✅ Run 'deactivate' to deactivate the virtual environment.\n"
